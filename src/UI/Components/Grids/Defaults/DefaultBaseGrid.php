@@ -6,7 +6,7 @@ namespace ADT\FancyAdmin\UI\Components\Grids\Defaults;
 
 use ADT\Datagrid\Component\DataGrid;
 use ADT\DoctrineComponents\Entities\Entity;
-use ADT\FancyAdmin\Model\Entities\GridFilter;
+use ADT\Datagrid\Model\Entities\GridFilter;
 use ADT\FancyAdmin\UI\Components\Grids\BaseGridTrait;
 use Nette\Application\UI\Presenter;
 

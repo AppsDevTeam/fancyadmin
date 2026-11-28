@@ -767,7 +767,13 @@ class RouterFactory
 > zaregistruje rozšíření výchozí třídu z `…\UI\Components\Forms\Defaults`, resp. `…\Grids\Defaults`, když projekt
 > vlastní továrnu nemá a má entitu, na které formulář nebo grid stojí. Výchozí formuláře mají renderer
 > s `data-adt-submit-form`, výchozí gridy berou hledaný výraz z adresy jako filtr `search`. Vlastní třída
-> projektu (a její továrna v `search` neonu) má přednost - píší se jen ty, které projekt mění.
+> projektu (a její továrna v `search` neonu) má přednost - píší se jen ty, které projekt mění. Továrnu musí
+> zaregistrovat `services`/`search` nebo rozšíření v `loadConfiguration` - továrnu přidanou až v `beforeCompile`
+> jiného rozšíření výchozí třídy nevidí a kontejner skončí na dvou službách téhož typu.
+>
+> Formulář projektu může dědit z `Defaults\DefaultBaseForm`, resp. grid z `Defaults\DefaultBaseGrid` místo
+> vlastních základů. EntityManager je tam `$this->getEntityManager()` (property `$em` vlastního `BaseForm`
+> projektu v nich není).
 
 ## 14. Portal Presentery
 

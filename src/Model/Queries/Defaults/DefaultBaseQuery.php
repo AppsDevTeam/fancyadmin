@@ -42,6 +42,14 @@ abstract class DefaultBaseQuery extends QueryObject implements BaseQuery
 		return $this->entityClass;
 	}
 
+	/**
+	 * @return array<scalar, mixed>
+	 */
+	public function fetchPairs(?string $value = 'name', ?string $key = 'id'): array
+	{
+		return parent::fetchPairs($value, $key);
+	}
+
 	protected function applySecurityFilter(): void
 	{
 	}

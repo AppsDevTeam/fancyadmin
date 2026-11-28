@@ -30,6 +30,6 @@ trait AccountFormTrait
 	 */
 	public function processForm(): void
 	{
-		$this->em->flush();
+		$this->_em->flush();
 	}
 }

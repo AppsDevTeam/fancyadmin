@@ -8,13 +8,17 @@ use ADT\DoctrineForms\Form;
 use ADT\FancyAdmin\UI\Components\Forms\BaseForm;
 use ADT\FancyAdmin\UI\Components\Forms\BaseFormTrait;
 use ADT\DoctrineComponents\EntityManager;
+use Kdyby\Autowired\AutowireComponentFactories;
+use Kdyby\Autowired\AutowireProperties;
 
 /**
  * Základ výchozích formulářů balíčku, které DI rozšíření zaregistruje, když projekt vlastní
- * formulář (továrnu) nemá. Závislosti dostane přes inject metody BaseFormTrait.
+ * formulář (továrnu) nemá.
  */
 abstract class DefaultBaseForm extends \ADT\DoctrineForms\BaseForm implements BaseForm
 {
+	use AutowireProperties;
+	use AutowireComponentFactories;
 	use BaseFormTrait {
 		createComponentForm as private createComponentFormTrait;
 	}
@@ -29,5 +33,21 @@ abstract class DefaultBaseForm extends \ADT\DoctrineForms\BaseForm implements Ba
 		$form = $this->createComponentFormTrait();
 		$form->setRenderer(new SubmitFormRenderer($form));
 		return $form;
+	}
+
+	/**
+	 * Traity balíčku vracejí z getEntityClass() i rozhraní (ConfigurationFormTrait) - instanci
+	 * dostane entita projektu, která ho implementuje.
+	 */
+	protected function createEntity(): ?object
+	{
+		$class = $this->getEntityClass();
+		if ($class === null) {
+			return null;
+		}
+		if (interface_exists($class)) {
+			$class = $this->_em->findEntityClassByInterface($class);
+		}
+		return new $class();
 	}
 }

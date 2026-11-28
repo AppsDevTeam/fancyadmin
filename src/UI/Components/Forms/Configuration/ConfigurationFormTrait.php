@@ -152,7 +152,7 @@ trait ConfigurationFormTrait
 			$fileUpload = $inputs['_file'];
 
 			/** @var File $fileEntity */
-			$fileEntity = new ($this->em->findEntityClassByInterface(File::class));
+			$fileEntity = new ($this->_em->findEntityClassByInterface(File::class));
 			$fileEntity->setTemporaryFile($fileUpload->getTemporaryFile(), $fileUpload->getUntrustedName());
 
 			$entity->setFile($fileEntity);

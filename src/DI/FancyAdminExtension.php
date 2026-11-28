@@ -166,7 +166,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		Factories\AuthLogQueryFactory::class => [Defaults\AuthLogQuery::class, null],
 		Factories\ChangeLogQueryFactory::class => [Defaults\ChangeLogQuery::class, null],
 		Factories\ConfigurationQueryFactory::class => [Defaults\ConfigurationQuery::class, Entities\Configuration::class],
-		\ADT\Datagrid\Model\Queries\GridFilterQueryFactory::class => [Defaults\GridFilterQuery::class, Entities\GridFilter::class],
+		\ADT\Datagrid\Model\Queries\GridFilterQueryFactory::class => [Defaults\GridFilterQuery::class, \ADT\Datagrid\Model\Entities\GridFilter::class],
 		Factories\IdentityQueryFactory::class => [Defaults\IdentityQuery::class, Entities\Identity::class],
 		Factories\PasskeyQueryFactory::class => [Defaults\PasskeyQuery::class, Entities\Passkey::class],
 		Factories\ProfileQueryFactory::class => [Defaults\ProfileQuery::class, Entities\Profile::class],
@@ -196,7 +196,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		\ADT\FancyAdmin\UI\Components\Forms\Sso\SsoFormFactory::class => [DefaultForms\SsoForm::class, Entities\Sso::class],
 		\ADT\FancyAdmin\UI\Components\Forms\Tablet\TabletFormFactory::class => [DefaultForms\TabletForm::class, Entities\Tablet::class],
 		\ADT\FancyAdmin\UI\Components\Forms\TwoFactor\TwoFactorFormFactory::class => [DefaultForms\TwoFactorForm::class, Entities\Identity::class],
-		\ADT\Datagrid\Component\GridFilter\GridFilterFormFactory::class => [DefaultForms\GridFilterForm::class, Entities\GridFilter::class],
+		\ADT\Datagrid\Component\GridFilter\GridFilterFormFactory::class => [DefaultForms\GridFilterForm::class, \ADT\Datagrid\Model\Entities\GridFilter::class],
 		\ADT\FancyAdmin\UI\Components\Grids\Account\AccountGridFactory::class => [DefaultGrids\AccountGrid::class, Entities\Account::class],
 		\ADT\FancyAdmin\UI\Components\Grids\AclRole\AclRoleGridFactory::class => [DefaultGrids\AclRoleGrid::class, Entities\AclRole::class],
 		\ADT\FancyAdmin\UI\Components\Grids\AiConversation\AiConversationGridFactory::class => [DefaultGrids\AiConversationGrid::class, Entities\AiConversation::class],
@@ -496,6 +496,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		$builder = $this->getContainerBuilder();
 		$this->config = (new Processor)->process($this->getConfigSchema(), $this->config);
 
+		$this->addDefaultPresenterDefinitions();
+
 		$builder->addFactoryDefinition($this->prefix('sidePanelControlFactory'))
 			->setImplement(SidePanelControlFactory::class)
 			->getResultDefinition()
@@ -701,6 +703,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		foreach ($defs as $_def) {
 			$_def->addSetup('setLocksDir', [$this->config->locksDir]);
 		}
+
+		$this->registerDefaults();
 	}
 
 	/**
@@ -998,7 +1002,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 	{
 		$builder = $this->getContainerBuilder();
 
-		$this->registerDefaults();
+		$this->registerDefaultPresenters();
 		$this->checkSignalCsrfRouter();
 
 		$builder->getDefinition($this->prefix('gridExports'))
@@ -1097,6 +1101,11 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 	/**
 	 * Výchozí query (DEFAULT_QUERIES) tam, kde projekt vlastní továrnu nemá - projekt pak píše
 	 * jen query, které opravdu mění. Vlastní továrna projektu (search v neonu) má vždy přednost.
+	 *
+	 * Volá se z loadConfiguration, ne z beforeCompile: decorator a inject zpracují definice ve
+	 * svém beforeCompile, který běží před naším, a výchozí formuláře by zůstaly bez závislostí
+	 * i bez decoratoru projektu. Továrny projektu ze services i search už v tu chvíli jsou
+	 * (jejich rozšíření jsou registrovaná dřív), továrnu přidanou až v beforeCompile nevidíme.
 	 */
 	private function registerDefaults(): void
 	{
@@ -1113,14 +1122,29 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			static fn(string $factory): bool => $builder->findByType($factory) !== [],
 			$findEntities,
 		));
-
-		$this->registerDefaultPresenters();
 	}
 
 	/**
 	 * Výchozí presentery přes FancyAdminPresenterFactory místo PresenterFactory z Nette. Projekt
 	 * s vlastní továrnou presenterů (jiná třída) je bez výchozích presenterů - stejně jako dřív.
 	 */
+	/**
+	 * Už v loadConfiguration: ApplicationExtension označí presentery (inject, autowired: false)
+	 * ve svém beforeCompile, který běží před naším. Hledání presenterů je najít nemusí -
+	 * projekty mívají scanComposer: false. Presenter projektu, který výchozí dědí, nevadí:
+	 * PresenterFactoryCallback při víc službách vybere tu s přesným typem.
+	 */
+	private function addDefaultPresenterDefinitions(): void
+	{
+		$builder = $this->getContainerBuilder();
+		foreach (self::DEFAULT_PRESENTERS as $role => $presenters) {
+			foreach ($presenters as $presenter => $class) {
+				$builder->addDefinition($this->prefix('defaultPresenter.' . $role . '.' . $presenter))
+					->setType($class);
+			}
+		}
+	}
+
 	private function registerDefaultPresenters(): void
 	{
 		$builder = $this->getContainerBuilder();

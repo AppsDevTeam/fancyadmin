@@ -139,6 +139,69 @@ test('kontejner: výchozí formulář a grid se vytvoří a dostanou injekci zá
 });
 
 
+
+test('plán: uložené filtry stačí entitě s rozhraním datagridu (projekty fancyadminové rozhraní nemají)', function () {
+	$findEntities = static fn(string $interface): array => $interface === \ADT\Datagrid\Model\Entities\GridFilter::class ? ['App\GridFilter'] : [];
+
+	$queries = FancyAdminExtension::planDefaultQueries(static fn(): bool => false, $findEntities);
+	Assert::same([Defaults\GridFilterQuery::class, 'App\GridFilter'], $queries[GridFilterQueryFactory::class]);
+
+	$components = FancyAdminExtension::planDefaultComponents(static fn(): bool => false, $findEntities);
+	Assert::true(isset($components[\ADT\Datagrid\Component\GridFilter\GridFilterFormFactory::class]));
+});
+
+
+test('rozšíření: výchozí třídy a presentery jsou v kontejneru už po loadConfiguration', function () {
+	// decorator a inject zpracují definice v beforeCompile, který běží před naším - definice
+	// přidaná až v našem beforeCompile by zůstala bez závislostí i bez decoratoru projektu
+	$builder = new ContainerBuilder();
+	$builder->parameters['appDir'] = sys_get_temp_dir() . '/fancyadmin-no-app';
+	$extension = new FancyAdminExtension();
+	$extension->setCompiler(new Compiler($builder), 'fancyadmin');
+	$extension->setConfig(['locksDir' => '/var/lock', 'colors' => array_fill_keys([
+		'backgroundColor', 'dashboardAccentColor', 'primaryColor', 'primaryColorDark', 'primaryColorDark20',
+		'secondaryColor', 'secondaryColorDark', 'secondaryColorDarker', 'ternaryColor', 'ternaryTextColor',
+		'loginBackground', 'loginInputTextColor', 'loginBackgroundInput', 'loginBackgroundInputFocus',
+		'inputBorder', 'inputFocusBorder', 'inputFocusBackground',
+	], '#000000')]);
+	$extension->loadConfiguration();
+
+	Assert::true($builder->hasDefinition('fancyadmin.defaultComponent.changeLogGrid'));
+	Assert::true($builder->hasDefinition('fancyadmin.defaultQuery.changeLogQuery'));
+	// presentery najde Nette jen se scanComposer, projekty ho mívají vypnutý
+	Assert::same(
+		\ADT\FancyAdmin\UI\Presenters\Defaults\Portal\SignPresenter::class,
+		$builder->getDefinition('fancyadmin.defaultPresenter.portal.Sign')->getType(),
+	);
+});
+
+
+test('výchozí formulář: závislosti přes Kdyby Autowired, nová entita i z rozhraní balíčku', function () {
+	Assert::contains(\Kdyby\Autowired\AutowireProperties::class, class_uses(\ADT\FancyAdmin\UI\Components\Forms\Defaults\DefaultBaseForm::class));
+
+	// ConfigurationFormTrait vrací z getEntityClass() rozhraní
+	$form = new \ADT\FancyAdmin\UI\Components\Forms\Defaults\ConfigurationForm();
+	(fn() => $this->_em = new TestEntityManager([TestConfiguration::class]))->call($form);
+	Assert::type(TestConfiguration::class, (fn() => $this->createEntity())->call($form));
+});
+
+
+test('traity formulářů sahají na EntityManager přes _em z BaseFormTrait, ne na $em projektu', function () {
+	$offenders = [];
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../src/UI/Components/Forms')) as $file) {
+		if ($file->isFile() && preg_match('/\$this->em->/', (string) file_get_contents($file->getPathname()))) {
+			$offenders[] = $file->getFilename();
+		}
+	}
+	Assert::same([], $offenders);
+});
+
+
+test('výchozí AuthPresenter má $entity, kterou plní traity bočního panelu', function () {
+	Assert::true(property_exists(\ADT\FancyAdmin\UI\Presenters\Defaults\AuthPresenter::class, 'entity'));
+});
+
+
 function compileContainer(ContainerBuilder $builder): Container
 {
 	$builder->complete();

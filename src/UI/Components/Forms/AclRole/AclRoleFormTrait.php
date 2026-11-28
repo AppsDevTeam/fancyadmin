@@ -94,6 +94,6 @@ trait AclRoleFormTrait
 			$entity->setContext($this->_fancyAdmin->getContext());
 		}
 
-		$this->em->flush();
+		$this->_em->flush();
 	}
 }

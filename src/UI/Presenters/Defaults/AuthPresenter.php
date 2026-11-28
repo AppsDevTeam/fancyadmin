@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ADT\FancyAdmin\UI\Presenters\Defaults;
 
+use ADT\DoctrineComponents\Entities\Entity;
 use ADT\FancyAdmin\UI\Presenters\AuthPresenterTrait;
 
 /**
@@ -19,6 +20,8 @@ abstract class AuthPresenter extends BasePresenter implements \ADT\FancyAdmin\UI
 	use AuthPresenterTrait {
 		getMenuFactoryNamespace as private getMenuFactoryNamespaceByClass;
 	}
+
+	protected ?Entity $entity = null;
 
 	/** Třída presenteru projektu podle mapování (nemusí existovat), nastavuje FancyAdminPresenterFactory */
 	private ?string $projectPresenterClass = null;
