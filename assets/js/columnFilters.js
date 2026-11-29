@@ -557,7 +557,24 @@ document.addEventListener('hidden.bs.dropdown', (e) => {
 	}
 });
 
+// Panel začíná pod tlačítkem, výška podle okna by ho na nízké obrazovce nechala přetéct pod
+// spodní okraj a Použít by nešlo stisknout (stránka se pod pevně umístěným panelem neposune)
+function fitToViewport(menu) {
+	menu.style.removeProperty('--fa-filters-panel-max-height');
+	const rect = menu.getBoundingClientRect();
+	const space = menu.dataset.popperPlacement?.startsWith('top') ? rect.bottom : window.innerHeight - rect.top;
+	menu.style.setProperty('--fa-filters-panel-max-height', Math.max(space - 8, 200) + 'px');
+}
+
+window.addEventListener('resize', () => {
+	document.querySelectorAll('.fa-filters-panel.show').forEach(fitToViewport);
+});
+
 document.addEventListener('shown.bs.dropdown', (e) => {
+	const menu = menuOf(e.target);
+	if (menu?.matches('.fa-filters-panel')) {
+		fitToViewport(menu);
+	}
 	const panel = e.target.matches(TOGGLE) ? panelOf(e.target) : null;
 	if (!panel) {
 		return;

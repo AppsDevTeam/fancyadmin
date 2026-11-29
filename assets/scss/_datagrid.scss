@@ -635,12 +635,15 @@ $datagridPageHeaderAnimation: .25s;
 
 .datagrid-page-header-instant > #content > .header,
 .datagrid-page-header-instant .datagrid-infinite-scroll .main-search-filter,
+.datagrid-page-header-instant .datagrid-infinite-scroll .fa-filters-bar,
 .datagrid-page-header-instant .datagrid-infinite-scroll .datagrid-sticky-thead {
 	transition: none !important;
 }
 
 .datagrid-infinite-scroll {
-	.main-search-filter {
+	// .fa-filters-bar = lišta gridu s filtry v hlavičce sloupce (ColumnFiltersTrait)
+	.main-search-filter,
+	.fa-filters-bar {
 		position: sticky;
 		top: calc(var(--datagridStickyTop, 0px) + var(--datagridStickyFilterTop, 0px));
 		z-index: 20;

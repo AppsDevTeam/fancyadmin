@@ -147,7 +147,7 @@ function updateStickyOffsets(container, grid) {
 	const headerHeight = headerVisible ? header.offsetHeight : 0;
 	target.style.setProperty('--datagridStickyFilterTop', headerHeight + 'px');
 
-	const filter = grid.querySelector('.main-search-filter');
+	const filter = grid.querySelector('.main-search-filter, .fa-filters-bar');
 	target.style.setProperty('--datagridStickyFilterHeight', (filter ? filter.offsetHeight : 0) + 'px');
 
 	updateStickyThead(grid);

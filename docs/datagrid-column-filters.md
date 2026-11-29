@@ -103,6 +103,10 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
     filtr bez sloupce mít nechce, si to hlídá sám (testem nad gridy).
 - **Kdy se filtruje.** Až tlačítkem **Použít** (nebo Enter v textovém poli). Trait vypíná autosubmit knihovny.
   Zavření panelu bez Použít (Esc, klik mimo) vrátí pole na hodnoty ze serveru.
+  Panel je vysoký nejvýš do spodního okraje okna (výšku dopočítá `columnFilters.js` podle místa pod
+  tlačítkem), delší obsah se posouvá a patička s Použít zůstává přilepená dole.
+- **Načítání při scrollu** (`datagrid-infinite-scroll`): lišta `.fa-filters-bar` zůstává přilepená nahoře
+  stejně jako dřív `.main-search-filter` a hlavička tabulky se přilepí pod ni.
 - **Zrušit filtr** v panelu vyprázdní jeho pole a odešle formulář, křížek u čipu volá `resetColumnFilter!`,
   „Zrušit filtry“ v pruhu `resetFilter!` (vrátí i výchozí filtr).
 - **Počet** „X z Y“ je jen v pruhu a pruh je jen s aktivním filtrem sloupce. Bez filtru se počet nezobrazuje.
