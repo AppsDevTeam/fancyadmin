@@ -95,6 +95,7 @@ use ADT\BiometricSignature\BiometricSigning;
 use ADT\BiometricSignature\Evidence\EvidenceVerifier;
 use ADT\BiometricSignature\SigningPolicy;
 use ADT\LogSanitizer\SensitiveDataSanitizer;
+use ADT\Forms\DI\NetteFormsComponentsExtension;
 use Contributte\Translation\DI\TranslationProviderInterface;
 use Doctrine\Migrations\DependencyFactory;
 use Nette\DI\CompilerExtension;
@@ -1369,6 +1370,14 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 
 	public function getTranslationResources(): array
 	{
-		return [__DIR__ . '/../lang'];
+		$resources = [__DIR__ . '/../lang'];
+
+		// Výchozí validační hlášky Nette Forms (Toto pole je povinné ...) - bez nich je formuláře
+		// portalu vypíšou anglicky, když projekt NetteFormsComponentsExtension nezaregistruje sám
+		if (class_exists(NetteFormsComponentsExtension::class) && !(isset($this->compiler) && $this->compiler->getExtensions(NetteFormsComponentsExtension::class))) {
+			$resources[] = dirname((string) (new ReflectionClass(NetteFormsComponentsExtension::class))->getFileName(), 2) . '/lang';
+		}
+
+		return $resources;
 	}
 }
