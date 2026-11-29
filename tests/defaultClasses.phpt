@@ -94,6 +94,35 @@ test('kontejner: továrny vytvoří výchozí query s entitou projektu a uživat
 });
 
 
+interface ProjectAccountQueryFactory extends Factories\AccountQueryFactory
+{
+}
+
+
+test('kontejner: továrna projektu ze services přebije výchozí query, kterou loadConfiguration ještě nevidělo', function () {
+	// Nette načítá services projektu až po loadConfiguration rozšíření - výchozí query tak vznikne
+	// vedle továrny projektu a beforeCompile ji musí odebrat
+	$builder = new ContainerBuilder();
+	$builder->addDefinition('em')->setType(EntityManagerInterface::class)->setFactory(TestEntityManager::class);
+	$builder->addDefinition('securityUser')->setType(SecurityUser::class)->setFactory(TestSecurityUser::class);
+	FancyAdminExtension::addDefaultQueryDefinitions($builder, 'fancyadmin.defaultQuery', [
+		Factories\AccountQueryFactory::class => [Defaults\AccountQuery::class, TestAccount::class],
+		Factories\ChangeLogQueryFactory::class => [Defaults\ChangeLogQuery::class, null],
+	]);
+	$builder->addFactoryDefinition('accountQueryFactory')
+		->setImplement(ProjectAccountQueryFactory::class)
+		->getResultDefinition()
+		->setFactory(Defaults\AccountQuery::class, ['entityClass' => TestAccount::class]);
+
+	FancyAdminExtension::removeOverriddenDefaults($builder, ['fancyadmin.defaultQuery.', 'fancyadmin.defaultComponent.']);
+
+	Assert::false($builder->hasDefinition('fancyadmin.defaultQuery.accountQuery'));
+	Assert::true($builder->hasDefinition('fancyadmin.defaultQuery.changeLogQuery'));
+	$container = compileContainer($builder);
+	Assert::same('accountQueryFactory', $container->findByType(Factories\AccountQueryFactory::class)[0]);
+});
+
+
 test('každý výchozí formulář a grid implementuje rozhraní své továrny', function () {
 	foreach (FancyAdminExtension::DEFAULT_COMPONENTS as $factory => [$class]) {
 		$returnType = (string) new ReflectionMethod($factory, 'create')->getReturnType();
