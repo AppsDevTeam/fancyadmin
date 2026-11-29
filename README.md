@@ -263,7 +263,7 @@ declare(strict_types=1);
 namespace App\Model\Entities;
 
 use ADT\FancyAdmin\Model\Entities\AclTrait;
-use ADT\FancyAdmin\Model\Entities\Traits\CreatedByInterface;
+use ADT\FancyAdmin\Model\Entities\Traits\CreatedByNullableInterface;
 use ADT\FancyAdmin\Model\Entities\Traits\UpdatedByInterface;
 use App\Model\Entities\Abstract\BaseEntity;
 use Doctrine\ORM\Mapping as ORM;
@@ -271,14 +271,15 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 class Acl extends BaseEntity
     implements \ADT\FancyAdmin\Model\Entities\Acl,
-               CreatedByInterface,
+               CreatedByNullableInterface,
                UpdatedByInterface
 {
 	use AclTrait;
 }
 ```
 
-**AclTrait poskytuje:** `role` (N:1 AclRole), `resource` (N:1 AclResource), `isActive`, timestamps
+**AclTrait poskytuje:** `role` (N:1 AclRole), `resource` (N:1 AclResource), `isActive`, timestamps.
+Autor je nepovinný (ACL vzniká i bez přihlášeného uživatele - seed, migrace, konzole), `acl.created_by_id` je nullable.
 
 ### 3.7 Configuration
 
