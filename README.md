@@ -412,7 +412,7 @@ public function actionExport(): void {}
 > zaregistruje rozšíření výchozí třídu z `ADT\FancyAdmin\Model\Queries\Defaults` (i s továrnou), když projekt
 > vlastní továrnu nemá a v `%appDir%/Model/Entities` má právě jednu entitu s odpovídajícím rozhraním. Projekt tak
 > píše jen query, které opravdu mění (filtr podle uživatele nebo účtu, výchozí řazení, vlastní metody) - třída
-> a továrna podle příkladů níže, vlastní továrna (`search` v neonu) má vždy přednost. Výchozí query mají prázdný
+> a továrna podle příkladů níže, vlastní továrna (`search` i `services` v neonu) má vždy přednost. Výchozí query mají prázdný
 > filtr podle uživatele i účtu (kromě těch, kde ho definuje trait, např. `AclRoleQueryTrait`). Dvě entity se
 > stejným rozhraním jsou chyba při kompilaci kontejneru - pak je potřeba vlastní query.
 
@@ -768,7 +768,7 @@ class RouterFactory
 > zaregistruje rozšíření výchozí třídu z `…\UI\Components\Forms\Defaults`, resp. `…\Grids\Defaults`, když projekt
 > vlastní továrnu nemá a má entitu, na které formulář nebo grid stojí. Výchozí formuláře mají renderer
 > s `data-adt-submit-form`, výchozí gridy berou hledaný výraz z adresy jako filtr `search`. Vlastní třída
-> projektu (a její továrna v `search` neonu) má přednost - píší se jen ty, které projekt mění. Továrnu musí
+> projektu (a její továrna v `search` nebo `services` neonu) má přednost - píší se jen ty, které projekt mění. Továrnu musí
 > zaregistrovat `services`/`search` nebo rozšíření v `loadConfiguration` - továrnu přidanou až v `beforeCompile`
 > jiného rozšíření výchozí třídy nevidí a kontejner skončí na dvou službách téhož typu.
 >

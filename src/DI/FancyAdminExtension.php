@@ -101,6 +101,7 @@ use Nette\DI\CompilerExtension;
 use Nette\DI\ContainerBuilder;
 use Nette\DI\Extensions\InjectExtension;
 use Nette\DI\Config\Loader;
+use Nette\DI\Definitions\FactoryDefinition;
 use Nette\DI\Definitions\Statement;
 use Nette\Loaders\RobotLoader;
 use Nette\PhpGenerator\ClassType;
@@ -116,6 +117,9 @@ use Tracy\ILogger;
 
 class FancyAdminExtension extends CompilerExtension implements TranslationProviderInterface
 {
+	/** @var array<class-string, string> továrna => chyba, viz registerDefaults() */
+	private array $ambiguousDefaultQueries = [];
+
 	/** Viz getAiExcludedEntities(); neexistující třídy policy ignoruje. */
 	/** Výchozí české kotvy pseudonymizace (ai.pseudonymization.labels), projekt je může přepsat */
 	public const array AI_PSEUDONYMIZATION_LABELS = [
@@ -1002,6 +1006,13 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 	{
 		$builder = $this->getContainerBuilder();
 
+		self::removeOverriddenDefaults($builder, [$this->prefix('defaultQuery.'), $this->prefix('defaultComponent.')]);
+		foreach ($this->ambiguousDefaultQueries as $factory => $message) {
+			if ($builder->findByType($factory) === []) {
+				throw new RuntimeException($message);
+			}
+		}
+
 		$this->registerDefaultPresenters();
 		$this->checkSignalCsrfRouter();
 
@@ -1100,28 +1111,73 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 
 	/**
 	 * Výchozí query (DEFAULT_QUERIES) tam, kde projekt vlastní továrnu nemá - projekt pak píše
-	 * jen query, které opravdu mění. Vlastní továrna projektu (search v neonu) má vždy přednost.
+	 * jen query, které opravdu mění. Vlastní továrna projektu (services i search v neonu) má vždy přednost.
 	 *
 	 * Volá se z loadConfiguration, ne z beforeCompile: decorator a inject zpracují definice ve
 	 * svém beforeCompile, který běží před naším, a výchozí formuláře by zůstaly bez závislostí
-	 * i bez decoratoru projektu. Továrny projektu ze services i search už v tu chvíli jsou
-	 * (jejich rozšíření jsou registrovaná dřív), továrnu přidanou až v beforeCompile nevidíme.
+	 * i bez decoratoru projektu. Továrny ze search tu už jsou, ze services projektu ne - Nette
+	 * načítá sekci services až po loadConfiguration všech rozšíření. Výchozí třídu, kterou projekt
+	 * přebil v services, proto odebere až beforeCompile (removeOverriddenDefaults()) a chybu
+	 * výchozí query nad víc entitami hlásí až tam, když projekt vlastní továrnu opravdu nemá.
 	 */
 	private function registerDefaults(): void
 	{
 		$builder = $this->getContainerBuilder();
 		$appDir = $builder->parameters['appDir'] ?? null;
-		$plan = self::planDefaultQueries(
-			static fn(string $factory): bool => $builder->findByType($factory) !== [],
-			static fn(string $interface): array => self::findProjectEntityClasses(is_string($appDir) ? $appDir : null, $interface),
-		);
-		self::addDefaultQueryDefinitions($builder, $this->prefix('defaultQuery'), $plan);
-
 		$findEntities = static fn(string $interface): array => self::findProjectEntityClasses(is_string($appDir) ? $appDir : null, $interface);
-		self::addDefaultComponentDefinitions($builder, $this->prefix('defaultComponent'), self::planDefaultComponents(
-			static fn(string $factory): bool => $builder->findByType($factory) !== [],
+		$hasFactory = static fn(string $factory): bool => $builder->findByType($factory) !== [];
+
+		foreach (self::DEFAULT_QUERIES as $factory => [$query, $entityInterface]) {
+			if ($entityInterface !== null && !$hasFactory($factory) && count($entityClasses = $findEntities($entityInterface)) > 1) {
+				$this->ambiguousDefaultQueries[$factory] = self::ambiguousDefaultMessage($query, $entityInterface, $entityClasses, $factory);
+			}
+		}
+		$ambiguous = $this->ambiguousDefaultQueries;
+		self::addDefaultQueryDefinitions($builder, $this->prefix('defaultQuery'), self::planDefaultQueries(
+			static fn(string $factory): bool => isset($ambiguous[$factory]) || $hasFactory($factory),
 			$findEntities,
 		));
+
+		self::addDefaultComponentDefinitions($builder, $this->prefix('defaultComponent'), self::planDefaultComponents($hasFactory, $findEntities));
+	}
+
+	/**
+	 * Odebere výchozí query, formuláře a gridy (definice s prefixem z $prefixes), jejichž továrnu
+	 * má v kontejneru i projekt - typicky ze services, které registerDefaults() ještě nevidělo.
+	 * Bez toho je továrna v kontejneru dvakrát a autowiring skončí na "Multiple services of type".
+	 *
+	 * @param string[] $prefixes
+	 */
+	public static function removeOverriddenDefaults(ContainerBuilder $builder, array $prefixes): void
+	{
+		$isDefault = static function (string $name) use ($prefixes): bool {
+			foreach ($prefixes as $prefix) {
+				if (str_starts_with($name, $prefix)) {
+					return true;
+				}
+			}
+			return false;
+		};
+
+		foreach ($builder->getDefinitions() as $name => $definition) {
+			if (!$isDefault($name) || !$definition instanceof FactoryDefinition || $definition->getImplement() === null) {
+				continue;
+			}
+			foreach (array_keys($builder->findByType($definition->getImplement())) as $other) {
+				if (!$isDefault($other)) {
+					$builder->removeDefinition($name);
+					break;
+				}
+			}
+		}
+	}
+
+	/**
+	 * @param class-string[] $entityClasses
+	 */
+	private static function ambiguousDefaultMessage(string $class, string $entityInterface, array $entityClasses, string $factory): string
+	{
+		return 'fancyadmin: výchozí ' . $class . ' neví, kterou entitu použít - ' . $entityInterface . ' implementují ' . implode(', ', $entityClasses) . '. Vytvořte vlastní třídu a ' . $factory . ' podle README.';
 	}
 
 	/**
@@ -1224,7 +1280,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			if ($entityInterface !== null) {
 				$entityClasses = $findEntities($entityInterface);
 				if ($requireSingle && count($entityClasses) > 1) {
-					throw new RuntimeException('fancyadmin: výchozí ' . $class . ' neví, kterou entitu použít - ' . $entityInterface . ' implementují ' . implode(', ', $entityClasses) . '. Vytvořte vlastní třídu a ' . $factory . ' podle README.');
+					throw new RuntimeException(self::ambiguousDefaultMessage($class, $entityInterface, $entityClasses, $factory));
 				}
 				if ($entityClasses === []) {
 					continue;
