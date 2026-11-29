@@ -1,3 +1,5 @@
+import { onContentLoaded } from './naja';
+
 const GRID_SELECTOR = '.datagrid.datagrid-infinite-scroll';
 const LOAD_MORE_SELECTOR = '[data-datagrid-infinite-scroll]';
 
@@ -199,6 +201,8 @@ function buildStickyThead(grid) {
 
 	const cloneTable = document.createElement('table');
 	cloneTable.className = parts.table.className;
+	// Stíny přilepených sloupců jsou proměnné v inline stylu tabulky (tableActionsShadow.js)
+	cloneTable.style.cssText = parts.table.style.cssText;
 	cloneTable.appendChild(clone);
 
 	const inner = document.createElement('div');
@@ -287,7 +291,7 @@ window.addEventListener('resize', () => {
 	scheduleUpdate();
 });
 
-$.nette.ext('live').after(function ($el) {
+onContentLoaded(function ($el) {
 	widthsDirty = true;
 	observeLoadMore($el[0] || document);
 	bindScroll();

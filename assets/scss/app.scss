@@ -1,13 +1,17 @@
 @use 'variables';
 @forward 'fontawesome';
 
-//@use 'select2/src/scss/core';
-//@use 'select2-bootstrap-5-theme/src/include-all';
 //@use 'daterangepicker';
 @use 'jquery-ui/datepicker';
 
 @use 'base';
 @use 'buttons';
+@use 'tabs';
+@use 'accordion';
+@use 'modal';
+@use 'widgets';
+@use 'viewSwitch';
+@use 'selectFilter';
 
 @use 'fonts';
 @use 'layout';
@@ -17,6 +21,15 @@
 @use 'navbar';
 @use 'datagrid';
 @use 'datagridTree';
+@use 'datagridCompact';
+@use 'datagridDetail';
+@use 'datagridColumnFilters';
 @use 'theme';
-@use 'select2';
+@use 'dropdownActions';
+@use 'tooltip';
+@use 'tomSelect';
 @use 'structured-filter';
+@use 'summernote';
+@use 'quickbar';
+@use 'tablets';
+@use 'print';

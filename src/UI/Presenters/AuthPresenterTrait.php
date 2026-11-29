@@ -24,6 +24,7 @@ use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\InvalidLinkException;
 use Nette\Http\FileUpload;
 use Nette\Security\AuthenticationException;
+use LogicException;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
@@ -65,9 +66,9 @@ trait AuthPresenterTrait
 
 				// Token vydava i API pokladny, kam se prihlasi i obsluha bez prava do portalu.
 				// Autentizator to nehlida, viz AuthenticatorTrait::validateIdentity().
-				if (!$this->_fancyAdmin->canSignIn($this->getUser()->getIdentity())) {
+				if (!$this->_fancyAdmin->canSignIn($this->getPortalUser()->getIdentity())) {
 					$this->flashMessageError('fcadmin.appGeneral.exceptions.noPermission');
-					$this->getUser()->logout(true);
+					$this->getPortalUser()->logout(true);
 					$this->redirect(':Portal:Sign:in');
 				}
 
@@ -79,7 +80,7 @@ trait AuthPresenterTrait
 			} catch (AuthenticationException) {}
 		}
 
-		if (!$this->getUser()->isLoggedIn()) {
+		if (!$this->getPortalUser()->isLoggedIn()) {
 			$parameters = array_merge($this->getRequest()->getParameters());
 			unset($parameters['token']);
 
@@ -101,21 +102,21 @@ trait AuthPresenterTrait
 		// Single-tenant účet nevybírá, vynuloval ho už checkRequirements()
 		if ($this->_fancyAdmin->isMultiTenant()) {
 			if ($this->getParameter('selectedAccount')) {
-				if ($this->getUser()->getIdentity()->getSelectedAccount()?->getId() !== $this->getParameter('selectedAccount')) {
-					$this->getUser()->getIdentity()->setSelectedAccount($this->_accountQueryFactory->create()->disableAccountFilter()->byId($this->getParameter('selectedAccount'))->fetchOne());
+				if ($this->getPortalUser()->getIdentity()->getSelectedAccount()?->getId() !== $this->getParameter('selectedAccount')) {
+					$this->getPortalUser()->getIdentity()->setSelectedAccount($this->_accountQueryFactory->create()->disableAccountFilter()->byId($this->getParameter('selectedAccount'))->fetchOne());
 					$this->_em->flush();
 				}
-			} elseif ($this->getUser()->isAllowed($this->_fancyAdmin->getBackofficeAclResource())) {
-				if ($this->getUser()->getIdentity()->getSelectedAccount()) {
-					$this->getUser()->getIdentity()->setSelectedAccount(null);
+			} elseif ($this->getPortalUser()->isAllowed($this->_fancyAdmin->getBackofficeAclResource())) {
+				if ($this->getPortalUser()->getIdentity()->getSelectedAccount()) {
+					$this->getPortalUser()->getIdentity()->setSelectedAccount(null);
 					$this->_em->flush();
 				}
-			} elseif ($this->getUser()->getIdentity()->getSelectedAccount()) {
+			} elseif ($this->getPortalUser()->getIdentity()->getSelectedAccount()) {
 				// TODO odstranit
 				try {
-					$this->redirect(':PortalCustomer:Home:', ['selectedAccount' => $this->getUser()->getIdentity()->getSelectedAccount()->getId()]);
+					$this->redirect(':PortalCustomer:Home:', ['selectedAccount' => $this->getPortalUser()->getIdentity()->getSelectedAccount()->getId()]);
 				} catch (InvalidLinkException) {
-					$this->redirect(':Portal:Home:', ['selectedAccount' => $this->getUser()->getIdentity()->getSelectedAccount()->getId()]);
+					$this->redirect(':Portal:Home:', ['selectedAccount' => $this->getPortalUser()->getIdentity()->getSelectedAccount()->getId()]);
 				}
 			} else {
 				// TODO odstranit
@@ -142,7 +143,7 @@ trait AuthPresenterTrait
 	 */
 	private function clearSelectedAccount(): void
 	{
-		$identity = $this->getUser()->getIdentity();
+		$identity = $this->getPortalUser()->getIdentity();
 
 		// Účet vybraný z doby před přepnutím do single-tenant režimu - dotazy ho sice
 		// ignorují, ale formuláře a šablony se na něj ptají (pole účtu, barvy účtu)
@@ -163,7 +164,7 @@ trait AuthPresenterTrait
 	 */
 	private function enforcePasskeyLogin(): void
 	{
-		$identity = $this->getUser()->getIdentity();
+		$identity = $this->getPortalUser()->getIdentity();
 
 		// Session z jednorázového kódu druhým faktorem prošla, takže se nesmí propadnout do
 		// kontroly níž, která by ji jako „heslovou" odhlásila. Na Profilu ji drží jen
@@ -186,7 +187,7 @@ trait AuthPresenterTrait
 			!$this->_passkeyService->isPasskeySession()
 		) {
 			$this->flashMessageError('fcadmin.passkeys.errors.passwordSessionRevoked');
-			$this->getUser()->logout(true);
+			$this->getPortalUser()->logout(true);
 			$this->redirect(':Portal:Sign:in');
 		}
 
@@ -208,12 +209,12 @@ trait AuthPresenterTrait
 	 */
 	private function getFirstActiveAccountId(): int
 	{
-		if ($account = $this->getUser()->getIdentity()->getActiveAccounts()[0] ?? null) {
+		if ($account = $this->getPortalUser()->getIdentity()->getActiveAccounts()[0] ?? null) {
 			return $account->getId();
 		}
 
 		$this->flashMessageError('fcadmin.appGeneral.exceptions.noPermission');
-		$this->getUser()->logout(true);
+		$this->getPortalUser()->logout(true);
 		$this->redirect(':Portal:Sign:in');
 	}
 
@@ -231,7 +232,7 @@ trait AuthPresenterTrait
 	public function checkRequirements($element): void
 	{
 		parent::checkRequirements($element);
-		if ($this->getUser()->isLoggedIn()) {
+		if ($this->getPortalUser()->isLoggedIn()) {
 			// Dřív než se kontrolují práva - role profilu na vybraném účtu by se do nich započítaly
 			if (!$this->_fancyAdmin->isMultiTenant()) {
 				$this->clearSelectedAccount();
@@ -245,10 +246,10 @@ trait AuthPresenterTrait
 			if (
 				!$this->_fancyAdmin->isMultiTenant()
 				&&
-				!$this->getUser()->isAllowed($this->_fancyAdmin->getBackofficeAclResource())
+				!$this->getPortalUser()->isAllowed($this->_fancyAdmin->getBackofficeAclResource())
 			) {
 				$this->flashMessageError('fcadmin.appGeneral.exceptions.noPermission');
-				$this->getUser()->logout(true);
+				$this->getPortalUser()->logout(true);
 				$this->redirect(':Portal:Sign:in');
 			}
 
@@ -257,7 +258,7 @@ trait AuthPresenterTrait
 				&&
 				$this->isLinkCurrent($this->_fancyAdmin->getDefaultBackofficeRoute())
 				&&
-				!$this->getUser()->isAllowed($this->_fancyAdmin->getBackofficeAclResource())
+				!$this->getPortalUser()->isAllowed($this->_fancyAdmin->getBackofficeAclResource())
 			) {
 				$this->redirect($this->_fancyAdmin->getDefaultCustomerRoute(), ['selectedAccount' => $this->getFirstActiveAccountId()]);
 			}
@@ -274,11 +275,20 @@ trait AuthPresenterTrait
 	 * @throws ReflectionException
 	 * @throws ForbiddenRequestException
 	 * @return bool Whether a SecurityCheckAttribute was found and processed on the action method
+	 *              (render method for an action without one)
 	 */
 	private function validateSecurityAttributes(ReflectionClass|ReflectionMethod $element): bool
 	{
 		$reflection = new ReflectionClass($this->getPresenter()::class);
-		$found = $this->validateSecurityAttributesOfMethod($reflection->getMethod(static::ActionKey . ucfirst($this->getAction())));
+
+		// Akce nemusí mít action<Name>(), stačí jí render<Name>() - i ten může nést atribut
+		$found = false;
+		foreach ([static::formatActionMethod($this->getAction()), static::formatRenderMethod($this->getAction())] as $method) {
+			if ($reflection->hasMethod($method)) {
+				$found = $this->validateSecurityAttributesOfMethod($reflection->getMethod($method));
+				break;
+			}
+		}
 
 		if ($element instanceof ReflectionMethod && str_starts_with($element->getName(), self::SIGNAL_METHOD_PREFIX)) {
 			$this->validateSecurityAttributesOfMethod($element);
@@ -297,7 +307,7 @@ trait AuthPresenterTrait
 		foreach ($reflectionMethod->getAttributes(SecurityCheckAttribute::class) as $attribute) {
 			$found = true;
 
-			if (!$this->getUser()->isAllowed($attribute->newInstance()->getResourceName())) {
+			if (!$this->getPortalUser()->isAllowed($attribute->newInstance()->getResourceName())) {
 				throw new ForbiddenRequestException();
 			}
 		}
@@ -320,7 +330,7 @@ trait AuthPresenterTrait
 		$parts = explode(':', $this->getName());
 		$resource = lcfirst($parts[0]) . '.' . lcfirst($parts[1]);
 
-		if (!$this->getUser()->isAllowed($resource)) {
+		if (!$this->getPortalUser()->isAllowed($resource)) {
 			throw new ForbiddenRequestException();
 		}
 	}
@@ -368,11 +378,9 @@ trait AuthPresenterTrait
 	public function beforeRender(): void
 	{
 		parent::beforeRender();
-		// Menu lezi vedle presenteru modulu (`<modul>\Presenters\NavbarMenuFactory`). Namespace
-		// se bere z tridy presenteru, ne natvrdo - projekt nemusi zit pod `App\UI\Portal`.
-		$presentersNamespace = substr(static::class, 0, strpos(static::class, '\\Presenters\\') + strlen('\\Presenters'));
-		$className = $presentersNamespace . '\\NavbarMenuFactory';
-		$userMenuClassName = $presentersNamespace . '\\UserMenuFactory';
+		$menuNamespace = $this->getMenuFactoryNamespace();
+		$className = $menuNamespace . '\\NavbarMenuFactory';
+		$userMenuClassName = $menuNamespace . '\\UserMenuFactory';
 		// Factory se skladaji pres DI kontejner, aby si mohly injectnout sluzby (prihlaseneho
 		// uzivatele, prekladac) - trida bez konstruktoru vznikne stejne jako pres `new`.
 		/** @var NavbarMenuFactory $navbarMenuFactory */
@@ -385,6 +393,20 @@ trait AuthPresenterTrait
 			->resolveAclResources($module);
 		$this->getTemplate()->userMenu = $userMenuFactory->create()->setLinkGenerator($this->_linkGenerator);
 		$this->getTemplate()->summernoteUpload = $this->getPresenter()->link('summernoteUpload!');
+	}
+
+	/**
+	 * Namespace, ve kterém leží `NavbarMenuFactory` a `UserMenuFactory` modulu. Výchozí je
+	 * `<modul>\Presenters` podle třídy presenteru; projekt s jinou strukturou namespace přepíše.
+	 */
+	protected function getMenuFactoryNamespace(): string
+	{
+		$position = strpos(static::class, '\\Presenters\\');
+		if ($position === false) {
+			throw new LogicException(static::class . ' neleží v namespace `…\\Presenters\\…`, přepište getMenuFactoryNamespace().');
+		}
+
+		return substr(static::class, 0, $position + strlen('\\Presenters'));
 	}
 
 	/**

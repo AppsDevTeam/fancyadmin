@@ -1,4 +1,6 @@
 import { showSortableError } from '../flashes';
+// nastaví window.naja dřív, než se níž rozhodne mezi Naja a nette.ajax
+import '../naja';
 import { confirmClick, isConfirmed } from '../dialog';
 
 var dataGridRegisterExtension, dataGridRegisterAjaxCall, dataGridLoad, dataGridSubmitForm;
@@ -91,7 +93,7 @@ if (typeof naja !== "undefined") {
 	};
 
 	dataGridLoad = function () {
-		naja.load();
+		naja.uiHandler.bindUI(document.body);
 	};
 
 	dataGridSubmitForm = function (form) {
@@ -168,6 +170,12 @@ $(document).on('change', 'select[data-autosubmit-per-page]', function() {
 			return dataGridSubmitForm($this.closest('form').first());
 		};
 	})(this), 200);
+}).on('search', 'input[type=search][data-autosubmit]', function() {
+	// Nativní křížek pole hledání; Enter odešle keyup níž
+	if (this.value === '') {
+		clearTimeout(window.datagrid_autosubmit_timer);
+		return dataGridSubmitForm($(this).closest('form').first());
+	}
 }).on('keyup', 'input[data-autosubmit]', function(e) {
 	var $this, code;
 	code = e.which || e.keyCode || 0;
@@ -279,9 +287,11 @@ document.addEventListener('change', function(e) {
 	grid = e.target.getAttribute('data-check');
 	if (grid) {
 		checked_inputs = document.querySelectorAll('input[data-check-all-' + grid + ']:checked');
-		select = document.querySelector('.datagrid-' + grid + ' select[name="group_action[group_action]"]');
-		buttons = document.querySelectorAll('.datagrid-' + grid + ' .row-group-actions *[type="submit"]');
-		counter = document.querySelector('.datagrid-' + grid + ' .datagrid-selected-rows-count');
+		// data-check nese plné jméno gridu, třída datagrid-{jméno} jen krátké - kořen gridu se proto hledá podle data-datagrid-name
+		var root = '[data-datagrid-name="' + CSS.escape(grid) + '"]';
+		select = document.querySelector(root + ' select[name="group_action[group_action]"]');
+		buttons = document.querySelectorAll(root + ' .row-group-actions *[type="submit"]');
+		counter = document.querySelector(root + ' .datagrid-selected-rows-count');
 
 		if (checked_inputs.length) {
 			if (buttons) {
@@ -550,7 +560,7 @@ dataGridRegisterExtension('datagrid.sortable', {
 dataGridRegisterExtension('datagrid.forms', {
 	success: function() {
 		return $('.datagrid').find('form').each(function() {
-			return window.Nette.initForm(this);
+			return window.Nette?.initForm(this);
 		});
 	}
 });
@@ -570,9 +580,10 @@ dataGridRegisterExtension('datagrid.url', {
 				}
 				url += window.location.hash;
 				if (window.location.href !== url) {
-					return window.history.replaceState({
-						path: url
-					}, '', url);
+					// stav Naja zůstane, jinak by návrat zpět na tenhle záznam nic nenačetl
+					return window.history.replaceState(Object.assign({}, window.history.state, {
+						href: url
+					}), '', url);
 				}
 			}
 		}

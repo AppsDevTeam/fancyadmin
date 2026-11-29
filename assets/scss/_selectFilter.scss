@@ -1,0 +1,55 @@
+@use 'variables' as *;
+
+// Místo vpravo pro šipku Tom Selectu (16 px + mezera 8 px, viz _tomSelect.scss)
+$select-filter-arrow-space: 24px;
+
+// Filtr = podmnožina téhož seznamu: select s vždy viditelným popiskem
+.select-filter {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+
+	> .form-label {
+		margin-bottom: 0;
+		white-space: nowrap;
+	}
+
+	@include media-breakpoint-down(sm) {
+		width: 100%;
+	}
+}
+
+// :root body - pravidlo pole v _tomSelect.scss má stejnou předponu a width: 100 %
+:root body .select-filter > .ts-wrapper {
+	// Šířka textu nejdelší volby z js/selectFilter.js + odsazení z obou stran, šipka a rámeček; strop 240 px
+	flex: none;
+	width: calc(var(--select-filter-text-width, 0px) + var(--control-padding-x) * 2 + #{$select-filter-arrow-space} + 2px);
+	max-width: 240px;
+
+	@include media-breakpoint-down(sm) {
+		flex: 1;
+		min-width: 0;
+		width: auto;
+		max-width: none;
+	}
+}
+
+// Otevřený seznam smí být širší než pole (dropdownClass "ts-dropdown select-filter-dropdown"); dlouhé volby se zalomí
+:root body .ts-dropdown.select-filter-dropdown {
+	right: auto;
+	width: max-content;
+	min-width: 100%;
+	max-width: 320px;
+
+	.option {
+		white-space: normal;
+	}
+}
+
+.select-filter .ts-dropdown {
+	max-width: 320px;
+
+	.option {
+		white-space: normal;
+	}
+}

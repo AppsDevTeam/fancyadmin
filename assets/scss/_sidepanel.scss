@@ -1,155 +1,1069 @@
 @use 'variables' as *;
 
-.side-panel {
-	position: fixed;
-	left: 0;
-	top: 0;
-	height: 100%;
-	width: var(--side-panel-width);
-	display: flex;
-	flex-direction: column;
-	background-color: $secondary;
+// === Boční menu — wide layout ===
+// Sidebar má dva režimy: rozbaleno (--side-panel-width: 200px) a sbaleno (80px).
+// Rozbaleno: item = ikonka vlevo + text vpravo, skupiny s uppercase heading, level 3 inline pod parent itemem.
+// Sbaleno: item = stacked ikonka nahoře + text dole, level 2 v popoveru vpravo od skupiny (hover), level 3 pod subheadingem.
+//
+// Barvy jsou přes --menu-wide-* CSS proměnné s defaulty; projekt může override v body.menu-wide { ... }.
+// Akcent aktivní položky jede z --primaryColor (fancyadmin colors).
 
-	.menu {
-		flex: 1;
+body.menu-wide {
+	--side-panel-width: 200px;
+	--menu-wide-padding: 6px;
+	// Rozestup mezi položkami menu (stejný v rozbaleném i sbaleném režimu)
+	--menu-wide-item-gap: 6px;
+
+	// Logo má kolem sebe stejnou mezeru, jakou má obsah stránky od horní lišty
+	// (1rem) - odstup první položky menu od loga pak sedí s odstupem obsahu od lišty.
+	// Pás pro logo se z těch dvou čísel dopočítá, aby se zarovnání nerozsypalo při
+	// ladění paddingů uvnitř hlavičky.
+	--menu-wide-logo-height: 32px;
+	--menu-wide-logo-max-width: 100%;
+	--menu-wide-logo-gap: 18px;
+
+	// Palette (projekt může přepsat na vlastní design tokeny)
+	--menu-wide-bg: #{$background};
+	// Vnější okraj sidebaru
+	--menu-wide-border: #{$color-light-gray};
+	// Vnitřní předěly (pod logem, nad uživatelem, čára u submenu, divider v user menu).
+	// Záměrně se počítají z barev menu a ne z --menu-wide-border: projekty ten token
+	// typicky mapují na svůj "jemný oddělovač", který na podkladu menu zanikne. Takhle
+	// má čára zaručený kontrast v jakémkoli tématu i v tmavém režimu (text a bg se
+	// prohodí, mix zůstane čitelný). Projekt může přepsat, když chce jinou.
+	--menu-wide-divider: color-mix(in srgb, var(--menu-wide-text) 15%, var(--menu-wide-bg));
+	--menu-wide-text: #{$text-primary};
+	--menu-wide-muted: var(--fa-text-muted);
+	// Verzálkové podnadpisy submenu — nádech primární barvy je odliší od šedých položek
+	--menu-wide-subheading: color-mix(in srgb, var(--primaryColor) 60%, var(--menu-wide-muted));
+	--menu-wide-text-strong: #{$heading-color};
+	--menu-wide-hover-bg: var(--fa-surface-hover);
+	--menu-wide-hover-text: var(--primaryColorDark);
+	--menu-wide-active-bg: var(--primaryColor);
+	--menu-wide-active-text: #fff;
+	--menu-wide-item-radius: var(--bs-border-radius-xs);
+	--menu-wide-popover-radius: var(--overlay-radius);
+	--menu-wide-popover-bg: #{$background};
+	--menu-wide-popover-border: var(--fa-line);
+	--menu-wide-popover-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+	--menu-wide-avatar-bg: var(--fa-tint-primary, color-mix(in srgb, var(--primaryColor) 12%, var(--fa-surface)));
+	--menu-wide-avatar-icon: var(--primaryColor);
+	--menu-wide-danger: #{$error};
+}
+
+// Tmavý režim - světlé odstíny palety výše by na tmavé ploše svítily
+:root[data-bs-theme="dark"] body.menu-wide {
+	--menu-wide-muted: var(--fa-text-muted);
+	--menu-wide-hover-bg: var(--fa-surface-hover);
+	--menu-wide-popover-border: var(--fa-border);
+	--menu-wide-popover-shadow: 0 8px 28px var(--fa-shadow-color);
+	--menu-wide-avatar-bg: var(--fa-surface-active);
+}
+
+body.menu-wide.menu-collapsed {
+	--side-panel-width: 76px;
+	--menu-wide-collapsed-item-height: 56px;
+	// Menší logo, mezera kolem něj zůstává stejná - pás nad položkami je proto nižší
+	--menu-wide-logo-height: 24px;
+	// Široké logo by jinak vyplnilo celý pás
+	--menu-wide-logo-max-width: 45px;
+}
+
+// Na mobilu je boční menu skryté (_theme.scss), obsah i okna lišty začínají u kraje
+@include media-breakpoint-down(sm) {
+	body.menu-wide,
+	body.menu-wide.menu-collapsed {
+		--side-panel-width: 0px;
+	}
+}
+
+body.menu-wide .side-panel-wide {
+	position: fixed;
+	top: 0;
+	left: 0;
+	bottom: 0;
+	// width je nastavená inline v JS (applyState v sideMenu.js) - Chrome
+	// nespolehlivě invaliduje sidebar width po toggle body.menu-collapsed
+	// (přechod 84 → 200 zůstane zaseknutý ve staré šířce). Fallback na CSS var
+	// pro první render před spuštěním JS.
+	width: var(--side-panel-width);
+	background: var(--menu-wide-bg);
+	border-right: 1px solid var(--menu-wide-border);
+	// overflow visible, aby popovery a user dropdown mohly vylézt z boku sidebaru
+	overflow: visible;
+	z-index: 1000;
+
+	// transition jen po dokončení initial page loadu - .delay-animate class
+	// je iniciálně na sidebar a odstraňuje ji toggleMenu.js po ready.
+	// Bez toho by inline preload script v layout.latte animoval width z 200 na 84
+	// při každém F5 (viditelný FOUC v collapsed režimu).
+	&:not(.delay-animate) {
+		transition: width 180ms ease;
+	}
+
+	// Menu = flex sloupec vysoký přes celou výšku sidebaru.
+	// Header a footer sticky (flex: 0 0 auto), střed (menu-body) scrollovatelný přes overflow-y.
+	> .menu {
 		display: flex;
 		flex-direction: column;
-		border-right: 1px solid $secondary-darker;
+		height: 100%;
+		padding: var(--menu-wide-padding);
+	}
 
-		&.bg {
-			background-color: $background;
-			border-right: solid 1px $background-darker;
+	// Pás s logem = logo + mezera nad a pod. Výška pásu, ne padding + border + margin:
+	// ta tři čísla se při každém ladění rozcházela a posouvala start menu.
+	.side-panel-header {
+		flex: 0 0 auto;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		height: calc(var(--menu-wide-logo-height) + 2 * var(--menu-wide-logo-gap));
+		padding: 0;
+		margin: 0;
 
-			.submenu {
+		.logo {
+			display: inline-flex;
+			align-items: center;
+			max-width: 100%;
 
+			img,
+			svg {
+				max-height: var(--menu-wide-logo-height);
+				max-width: var(--menu-wide-logo-max-width);
+				width: auto;
+				transition: max-height 180ms ease;
+			}
+		}
+	}
+
+	// Padding, gap i šířka ikony shodné s .item výše, aby to sedělo do sloupce menu
+	.side-panel-toggle {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		width: 100%;
+		background: transparent;
+		border: 0;
+		color: var(--menu-wide-muted);
+		padding: 10px 14px;
+		border-radius: var(--menu-wide-item-radius);
+		cursor: pointer;
+		line-height: 1;
+		text-align: left;
+
+		&:hover {
+			background: var(--menu-wide-hover-bg);
+			color: var(--menu-wide-text);
+		}
+
+		i {
+			flex: 0 0 auto;
+			width: 20px;
+			text-align: center;
+			font-size: 0.8rem;
+			transition: transform 180ms ease;
+		}
+	}
+
+	.side-panel-toggle-label {
+		min-width: 0;
+		font-size: 0.85rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	// Prostor s položkami menu (mezi headerem a footerem). Overflow-y auto zajistí,
+	// že footer zůstane fixovaný na spodku sidebaru i při přetečení; scrollbar schováváme
+	// vizuálně, ale scroll (touch/wheel) funguje.
+	.menu-body {
+		flex: 1 1 auto;
+		display: flex;
+		flex-direction: column;
+		gap: var(--menu-wide-item-gap);
+		overflow-y: auto;
+		scrollbar-width: none;
+		&::-webkit-scrollbar {
+			display: none;
+		}
+
+		// Bez tohohle flex při nízkém okně položky smrskne (height je pro flex item
+		// jen preferovaná velikost) - horní boxíky by byly nižší než spodní.
+		// Místo zmenšování chceme scroll, ten zajišťuje overflow-y výše.
+		> * {
+			flex-shrink: 0;
+		}
+	}
+
+	.side-panel-footer {
+		flex: 0 0 auto;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		margin-top: 0;
+		padding-top: 8px;
+
+		.bottom-menu {
+			min-width: 0;
+		}
+	}
+
+	.group {
+		position: relative;
+	}
+
+	// Rozbalený režim: skupinová hlavička = uppercase label, ikona skryta (ta je jen ve sbaleném)
+	.group-heading {
+		font-size: 0.72rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--menu-wide-muted);
+		padding: 16px 12px 6px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+
+		.icon {
+			display: none;
+		}
+	}
+
+	.group.toggleable .group-heading {
+		cursor: pointer;
+		user-select: none;
+
+		.group-heading-chevron {
+			font-size: 0.8rem;
+		}
+	}
+
+	.item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 12px;
+		height: auto;
+		padding: 10px 14px;
+		color: var(--menu-wide-text);
+		text-decoration: none;
+		border-radius: var(--menu-wide-item-radius);
+		position: relative;
+
+		.icon {
+			width: 20px;
+			display: inline-flex;
+			justify-content: center;
+			color: var(--menu-wide-muted);
+		}
+
+		.title {
+			flex: 1;
+			font-size: 0.9rem;
+			// Variabilní mezistupeň: 500 vedle obrysových ikon těžkne, 400 se v 10px rozpadá
+			font-weight: 450;
+			text-align: left;
+		}
+
+		// Zavřené podmenu = šipka doprava (chevron-down otočený o -90°), otevřené = dolů
+		.submenu-chevron {
+			font-size: 0.8rem;
+			color: var(--menu-wide-muted);
+			transform: rotate(-90deg);
+		}
+
+		&:hover {
+			background: var(--menu-wide-hover-bg);
+			color: var(--menu-wide-hover-text);
+
+			.icon {
+				color: var(--menu-wide-hover-text);
 			}
 		}
 
-		> .logo {
-			height: 70px;
-			width: 100%;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			margin-bottom: 18px;
+		&.active {
+			background: var(--menu-wide-active-bg);
+			color: var(--menu-wide-active-text);
+
+			.icon,
+			.submenu-chevron {
+				color: var(--menu-wide-active-text);
+			}
 		}
 
-		> .item {
-			height: 60px;
-			width: 100%;
-			display: flex;
+		// has-submenu = span s inner .item-header (klikací řádek) + .submenu (rozklikávané items).
+		// Parent span je flex column, padding jde na item-header (aby active bg/hover byly jen tam).
+		&.has-submenu {
+			cursor: pointer;
 			flex-direction: column;
-			align-items: center;
-			justify-content: center;
-			color: var(--sidePanelItemColor, #{$black});
-			transition: width .5s ease;
-			text-decoration: none;
+			align-items: stretch;
+			padding: 0;
+			gap: 0;
+			background: transparent;
 
-			> i {
-				font-size: 20px;
-				transition: font-size .5s ease;
+			> .item-header {
+				display: flex;
+				flex-direction: row;
+				align-items: center;
+				gap: 12px;
+				padding: 10px 14px;
+				border-radius: var(--menu-wide-item-radius);
 			}
 
+			// Ne &:hover > .item-header - to platí i při přejezdu přes submenu uvnitř
+			// wrapperu a podsvítilo by rodiče zároveň s podpoložkou
+			> .item-header:hover {
+				background: var(--menu-wide-hover-bg);
+				color: var(--menu-wide-hover-text);
+
+				.icon {
+					color: var(--menu-wide-hover-text);
+				}
+			}
+
+			// Otevřené podmenu ukazuje aktivní podpoložku, zavřené ji zastoupí rodičem
+			&.active:not(.open) > .item-header {
+				background: var(--menu-wide-active-bg);
+				color: var(--menu-wide-active-text);
+
+				.icon,
+				.submenu-chevron {
+					color: var(--menu-wide-active-text);
+				}
+			}
+
+			// zbylo z base .item.hover, nemá se aplikovat na wrapper span
 			&:hover {
-				background-color: $secondary-dark;
+				background: transparent;
+				color: inherit;
 			}
 
 			&.active {
-				color: $primary;
-				box-shadow: inset 5px 0 0 0 $primary;
-			}
+				background: transparent;
+				color: inherit;
 
-			.title {
-				font-size: 10px;
-				font-style: normal;
-				font-weight: 400;
-				line-height: normal;
-				text-align: center;
-			}
-
-			> .submenu {
-				background-color: white;
-				left: var(--side-panel-width);
-				//border-right: 1px solid $secondary-dark;
-
-				> .item > .submenu {
-					left: var(--side-panel-width) + 200px;
-				}
-
-				.item:has(.submenu):after {
-					content: "\f054";
-					font-family: "Font Awesome 6 Pro";
-					font-size: 18px;
-					margin-right: 20px;
+				.icon,
+				.submenu-chevron {
+					color: var(--menu-wide-muted);
 				}
 			}
+
+			&.open .submenu-chevron {
+				transform: rotate(0deg);
+			}
+
+			.submenu {
+				display: none;
+				position: static;
+				background: transparent;
+				box-shadow: none;
+				padding: 4px 0 8px 14px;
+
+				.submenu-heading {
+					display: none;
+				}
+
+				.item {
+					padding: 8px 12px;
+					font-size: 0.85rem;
+					font-weight: 450;
+					background: transparent;
+					color: var(--menu-wide-text);
+
+					.item-title {
+						flex: 1;
+					}
+
+					&:hover {
+						background: var(--menu-wide-hover-bg);
+						color: var(--menu-wide-hover-text);
+					}
+
+					&.active {
+						background: var(--menu-wide-active-bg);
+						color: var(--menu-wide-active-text);
+					}
+				}
+
+				// Podbarvené aktivní podpoložky by se jinak dotýkaly sousedů
+				.item + .item {
+					margin-top: 3px;
+				}
+			}
+
+			// Otevřený stav řídí JS (třída .open) - inicializuje se na true když je item .active,
+			// ale uživatel může kliknutím zavřít (persistuje v localStorage)
+			&.open .submenu {
+				display: block;
+			}
+		}
+	}
+}
+
+// Toggleable collapsed - jen v rozbaleném módu; ve sbaleném by to blokovalo popover ze
+// stavu .collapsed persistovaného z předchozí session v localStorage
+body.menu-wide:not(.menu-collapsed) .side-panel-wide .group.toggleable.collapsed {
+	.group-heading-chevron {
+		transform: rotate(-90deg);
+	}
+}
+
+// Rozbalování skupin a podmenu v rozbaleném menu - výška se animuje přes řádek gridu
+// 0fr/1fr (bez vnitřního wrapperu, height: auto animovat nejde). Řádek hlavičky je
+// min-content, ne auto: během přechodu je součet fr menší než 1 a grid by zbylé místo
+// natáhl do auto řádku - hlavička by narostla a podpoložky by poskočily dolů a zpět.
+// Zavřený obsah má visibility: hidden, aby se na odkazy nedalo dostat tabulátorem.
+body.menu-wide:not(.menu-collapsed) .side-panel-wide {
+	// Explicitní sloupec - implicitní auto se podle obsahu nemusí natáhnout na celou
+	// šířku a šipka u kratšího podmenu by pak seděla víc vlevo než u ostatních
+	.group.toggleable,
+	.item.has-submenu {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	// Položky uvnitř skupiny mají stejný rozestup jako položky přímo v .menu-body.
+	// Gap je na .group-items, ne na .group: na skupině (grid) by se mezera mezi hlavičkou
+	// a položkami počítala i ve sbaleném stavu a pod zavřenou skupinou by zůstala díra.
+	// Ve sbaleném režimu je .group-items popover, proto jen tady.
+	.group-items {
+		display: flex;
+		flex-direction: column;
+		gap: var(--menu-wide-item-gap);
+	}
+
+	.group.toggleable {
+		display: grid;
+		grid-template-rows: min-content 1fr;
+
+		.group-items {
+			min-height: 0;
+			overflow: hidden;
 		}
 
-		.item.opened > .submenu {
-			display: block !important;
-			overflow-y: auto;
-			overflow-x: hidden;
+		&.collapsed {
+			grid-template-rows: min-content 0fr;
+
+			.group-items {
+				visibility: hidden;
+			}
+		}
+	}
+
+	.item.has-submenu {
+		display: grid;
+		grid-template-rows: min-content 0fr;
+
+		// Svislé marginy by grid započítal i do zavřeného řádku (mezera pod položkou)
+		.submenu {
+			display: block;
+			min-height: 0;
+			overflow: hidden;
+			visibility: hidden;
+			margin-top: 0;
+			margin-bottom: 0;
 		}
 
-		.item {
-			cursor: pointer;
+		&.open {
+			grid-template-rows: min-content 1fr;
+
+			.submenu {
+				visibility: visible;
+				margin-top: 4px;
+				margin-bottom: 8px;
+			}
 		}
+	}
+
+	// Přechody jen po kliknutí uživatele (sideMenu.js přidá .menu-animate) - stav
+	// z localStorage se nastavuje až po načtení stránky a nemá se animovat
+	&.menu-animate {
+		.group.toggleable,
+		.item.has-submenu {
+			transition: grid-template-rows 200ms ease;
+		}
+
+		.group-heading-chevron,
+		.submenu-chevron {
+			transition: transform 200ms ease;
+		}
+
+		.item.has-submenu .submenu {
+			transition: margin 200ms ease;
+		}
+
+		// Při zavírání se obsah schová až po doběhnutí animace
+		.group.toggleable.collapsed .group-items {
+			transition: visibility 0s linear 200ms;
+		}
+
+		.item.has-submenu:not(.open) .submenu {
+			transition: margin 200ms ease, visibility 0s linear 200ms;
+		}
+	}
+}
+
+// Podpoložky v rozbaleném módu (ve sbaleném je submenu popover). Jdou přes celou šířku
+// menu, odsazený je jen text - 46px = padding 14px + ikonka 20px + gap 12px u rodiče,
+// takže popisky lícují s popiskem položky nad nimi.
+body.menu-wide:not(.menu-collapsed) .side-panel-wide .item.has-submenu .submenu {
+	margin-left: 0;
+	padding: 0;
+
+	.submenu-heading,
+	.item {
+		padding-left: 46px;
+		padding-right: 14px;
+	}
+
+	.item {
+		padding-top: 8px;
+		padding-bottom: 8px;
+	}
+
+	// Podnadpis je tu inline schovaný (viz výše), rozměry si drží pro projekty,
+	// které si ho zobrazí - ty pak řeší jen display a typografii
+	.submenu-heading {
+		padding-top: 10px;
+		padding-bottom: 6px;
+	}
+
+	// Po položkách předchozí sekce o --menu-wide-item-gap víc, ať je vidět předěl.
+	// První podnadpis navazuje rovnou na rodiče a odsazení navíc nechce.
+	.item + .submenu-heading {
+		padding-top: 16px;
+	}
+}
+
+// Ve sbaleném módu zůstane jen ikonka, popis nese aria-label/title. Šipka se otáčí,
+// protože klik menu naopak rozbalí - z angles-left se stanou angles-right.
+body.menu-wide.menu-collapsed .side-panel-wide .side-panel-footer {
+	.side-panel-toggle {
+		justify-content: center;
+		// Zužuje se jen vodorovně; svislý padding musí zůstat, jinak footer poskočí
+		padding-left: 4px;
+		padding-right: 4px;
+		gap: 0;
+	}
+
+	// Ne display: none - popisek zůstane v layoutu s nulovou šířkou a drží řádku
+	// výšku, takže footer při přepínání režimu neposkakuje
+	.side-panel-toggle-label {
+		flex: 0 0 0;
+		width: 0;
+		overflow: hidden;
+	}
+
+	.side-panel-toggle i {
+		width: auto;
+		transform: rotate(180deg);
+	}
+}
+
+// === Zabalený režim ===
+// V sidebaru vidíme jen top-level items a skupinové hlavičky - vše jako ikona nahoře + malý text dole.
+// Položky (level 2) se ukazují v popoveru vpravo od menu při hoveru na skupině.
+// Podmenu (level 3) jsou inline v popoveru jako subheading + items (ne nested popover).
+body.menu-wide.menu-collapsed .side-panel-wide {
+	// Stacked layout (ikona nahoře, text dole) pro:
+	// - .group-heading - hlavička skupiny
+	// - .menu-body > .item - top-level linky bez podmenu
+	// - .menu-body > .item.has-submenu > .item-header - top-level s podmenu (obsah je uvnitř .item-header wrapperu)
+	.group-heading,
+	.menu-body > .item,
+	.menu-body > .item.has-submenu > .item-header {
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		padding: 6px 4px;
+		height: var(--menu-wide-collapsed-item-height);
+		text-transform: none;
+		letter-spacing: 0;
+		font-size: 0.625rem;
+		font-weight: 450;
+		color: var(--menu-wide-text);
+		border-radius: var(--menu-wide-item-radius);
+
+		.icon {
+			display: inline-flex;
+			font-size: 1.1rem;
+			width: auto;
+			color: var(--menu-wide-muted);
+		}
+
+		.title {
+			flex: none;
+			text-align: center;
+			font-size: 0.625rem;
+		}
+
+		.group-heading-chevron,
+		.submenu-chevron {
+			display: none;
+		}
+	}
+
+	// Top-level has-submenu itemy - popover chování obdobné jako u skupin.
+	// Wrapper bez paddingu (padding jde na .item-header). Submenu se ve sbaleném
+	// režimu ukazuje jako popover vpravo od menu (position: fixed, --item-top a
+	// otevření nastavuje sideMenu.js).
+	.menu-body > .item.has-submenu {
+		padding: 0;
+		gap: 0;
 
 		.submenu {
 			display: none;
 			position: fixed;
-			bottom: 0;
+			top: var(--item-top, 0);
+			left: var(--side-panel-width);
 			min-width: 220px;
-			top: 0;
-			box-shadow: 4px 0 4px 0px rgba(0, 0, 0, 0.15);
+			background: var(--menu-wide-popover-bg);
+			border: 1px solid var(--menu-wide-popover-border);
+			border-radius: var(--menu-wide-popover-radius);
+			box-shadow: var(--menu-wide-popover-shadow);
+			padding: 8px;
+			z-index: 1500;
 
+			// V popoveru chceme submenu-heading vidět (label rodičovské položky)
 			.submenu-heading {
-				width: 100%;
-				height: 70px;
-				line-height: 70px;
-				margin: 0 20px;
+				display: block;
+				font-size: 0.72rem;
+				font-weight: 800;
 				text-transform: uppercase;
-
-				font-weight: 500;
-				font-size: 15px;
-				display: flex;
-				align-items: center;
-
-				color: $xxx;
+				letter-spacing: 0.06em;
+				color: var(--menu-wide-subheading);
+				padding: 12px 9px 6px;
 			}
 
 			.item {
-				padding: 15px 20px;
-				display: flex;
-				justify-content: flex-start;
+				padding: 8px 12px;
+				font-size: 0.9rem;
+				font-weight: 450;
+				text-transform: none;
+				letter-spacing: 0;
+				background: transparent;
+				color: var(--menu-wide-text);
+				border-radius: var(--menu-wide-item-radius);
 				flex-direction: row;
-				text-decoration: none;
-				color: var(--sidePanelItemColor, #{$black});
-				align-items: center;
-				text-align: left;
-				gap: 10px;
+				height: auto;
+				gap: 12px;
 
-				> .icon {
-					display: flex;
-					align-items: baseline;
-					justify-content: center;
-					width: 20px;
-					height: 20px;
-				}
-
-				&.active {
-					color: $primary-dark;
+				.item-title {
+					flex: 1;
+					font-size: 0.9rem;
+					text-align: left;
 				}
 
 				&:hover {
-					background: $secondary-dark;
+					background: var(--menu-wide-hover-bg);
+					color: var(--menu-wide-hover-text);
+				}
+
+				&.active {
+					background: var(--menu-wide-active-bg);
+					color: var(--menu-wide-active-text);
+				}
+			}
+		}
+
+		// Ne :hover - šikmý přejezd myši do popoveru přes jiné položky by ho přepnul (sideMenu.js);
+		// .open z rozbaleného režimu se ve sbaleném ignoruje
+		&.menu-popover-open .submenu {
+			display: block;
+		}
+	}
+
+	.group-heading {
+		cursor: default;
+	}
+
+	// Podbarvení položky s popoverem jde za otevřeným popoverem, ne za myší, která jen přejíždí
+	.group.menu-popover-open .group-heading,
+	.menu-body > .item.has-submenu.menu-popover-open:not(.active),
+	// :where - specificita jako dřív, jinak by hover přebil podbarvení aktivní položky
+	.menu-body > .item:where(:not(.has-submenu)):hover {
+		background: var(--menu-wide-hover-bg);
+		color: var(--menu-wide-hover-text);
+
+		.icon {
+			color: var(--menu-wide-hover-text);
+		}
+	}
+
+	// Aktivní top-level item - active bg
+	.menu-body > .item.active {
+		background: var(--menu-wide-active-bg);
+		color: var(--menu-wide-active-text);
+
+		.icon {
+			color: var(--menu-wide-active-text);
+		}
+	}
+
+	// Tady rodič podsvícený zůstat má i při přejezdu do popoveru (na rozdíl od
+	// rozbaleného režimu výš) - popover je vedle menu a jinak není vidět, čí je
+	.menu-body > .item.has-submenu.menu-popover-open:not(.active) > .item-header {
+		background: var(--menu-wide-hover-bg);
+		color: var(--menu-wide-hover-text);
+
+		.icon {
+			color: var(--menu-wide-hover-text);
+		}
+	}
+
+	// Aktivní top-level item s podmenu - stacked layout nastavuje barvu přímo na .item-header
+	// (vyšší specificita), takže bílou z wrapperu nezdědí
+	.menu-body > .item.has-submenu.active > .item-header {
+		// Podbarvení i s .open z rozbaleného režimu, jinak by hover dal do aktivní položky bílý čtverec
+		background: var(--menu-wide-active-bg);
+		color: var(--menu-wide-active-text);
+
+		.icon {
+			color: var(--menu-wide-active-text);
+		}
+	}
+
+	// Aktivní skupina - kterákoli z jejích položek (i sub-items) je current stránka.
+	.group.active-child .group-heading {
+		background: var(--menu-wide-active-bg);
+		color: var(--menu-wide-active-text);
+
+		.icon {
+			color: var(--menu-wide-active-text);
+		}
+	}
+
+	// === Popover s položkami vpravo od skupiny ===
+	// position: fixed + z-index 1500 aby popover překryl vendor .container-main.
+	// top se sync s Y skupiny přes CSS proměnnou --group-top (sideMenu.js při otevření),
+	// jinak by se popover ukázal pod heading (static position).
+	.group-items {
+		display: none;
+		position: fixed;
+		top: var(--group-top, 0);
+		left: var(--side-panel-width);
+		min-width: 220px;
+		background: var(--menu-wide-popover-bg);
+		border: 1px solid var(--menu-wide-popover-border);
+		border-radius: var(--menu-wide-popover-radius);
+		box-shadow: var(--menu-wide-popover-shadow);
+		padding: 8px;
+		z-index: 1500;
+	}
+
+	// Popover vyšší než okno (sideMenu.js / popoverPosition.js)
+	.group-items.popover-scrollable,
+	.menu-body > .item.has-submenu .submenu.popover-scrollable {
+		max-height: calc(100dvh - 16px);
+		overflow-y: auto;
+	}
+
+	.group.menu-popover-open .group-items {
+		display: block;
+	}
+
+	// Level 3 v popoveru - has-submenu item se v sbaleném režimu renderuje jako subheading
+	// (uppercase, muted) a submenu items se vypíší přímo pod ním v tom samém popoveru,
+	// nikoli jako nested popover.
+	.group-items .item.has-submenu {
+		cursor: default;
+
+		> .item-header {
+			padding: 12px 12px 6px;
+
+			.icon,
+			.submenu-chevron {
+				display: none;
+			}
+
+			.title {
+				text-transform: uppercase;
+				letter-spacing: 0.06em;
+				font-size: 0.72rem;
+				font-weight: 800;
+				color: var(--menu-wide-subheading);
+				text-align: left;
+			}
+		}
+
+		&:hover > .item-header,
+		&.active > .item-header {
+			background: transparent;
+
+			.title {
+				color: var(--menu-wide-subheading);
+			}
+		}
+
+		// Submenu = flat seznam pod subheading (inline v popoveru, ne floaty)
+		.submenu {
+			display: block;
+			position: static;
+			background: transparent;
+			border: 0;
+			box-shadow: none;
+			padding: 0;
+			min-width: 0;
+
+			.submenu-heading {
+				display: none;
+			}
+
+			.item {
+				padding: 8px 12px;
+				font-size: 0.9rem;
+				font-weight: 450;
+				text-transform: none;
+				letter-spacing: 0;
+				background: transparent;
+				color: var(--menu-wide-text);
+				cursor: pointer;
+
+				.item-title {
+					flex: 1;
+					font-size: 0.9rem;
+				}
+
+				&:hover {
+					background: var(--menu-wide-hover-bg);
+					color: var(--menu-wide-hover-text);
+				}
+
+				&.active {
+					background: var(--menu-wide-active-bg);
+					color: var(--menu-wide-active-text);
+				}
+			}
+		}
+	}
+}
+
+// Container-main odsazení - vendor _theme.scss má natvrdo $side-panel-width 70px;
+// pro wide layout přebijeme na CSS proměnnou, aby se odsazení měnilo s animací sidebaru.
+body.menu-wide:has(.side-panel .menu) .container-main {
+	left: var(--side-panel-width);
+	width: calc(100% - var(--side-panel-width));
+	transition: left 180ms ease, width 180ms ease;
+}
+
+body.menu-wide .navbar {
+	left: var(--side-panel-width);
+	transition: left 180ms ease;
+}
+
+// === User button dole v menu (trigger dropdownu) ===
+// Rozbaleno: avatar vlevo + jméno/role vpravo. Sbaleno: jen avatar centrovaný.
+body.menu-wide .side-panel-wide .user-button {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	padding: 8px;
+	border: 0;
+	background: transparent;
+	border-radius: var(--menu-wide-item-radius);
+	text-align: left;
+	text-transform: none;
+	font-family: inherit;
+	font-weight: inherit;
+
+	&:hover,
+	&.show,
+	&:active {
+		background: var(--menu-wide-hover-bg);
+		transform: none;
+	}
+}
+
+// Stejná velikost v obou režimech, ať avatar při přepnutí neposkočí
+body.menu-wide .side-panel-wide .btn-avatar {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 36px;
+	height: 36px;
+	margin: 0;
+	border-radius: 50%;
+	background: var(--menu-wide-avatar-bg);
+	overflow: hidden;
+	position: relative;
+
+	i {
+		color: var(--menu-wide-avatar-icon);
+		font-size: 14px;
+	}
+
+	img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+}
+
+body.menu-wide .side-panel-wide .user-button-info {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1;
+
+	.user-button-name {
+		font-weight: 600;
+		font-size: 0.85rem;
+		color: var(--menu-wide-text-strong);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.user-button-role,
+	.user-button-note {
+		font-size: 0.72rem;
+		color: var(--menu-wide-muted);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+}
+
+// Ve sbaleném režimu - jen avatar centrovaný, jméno + role schované
+body.menu-wide.menu-collapsed .side-panel-wide {
+	.user-button {
+		justify-content: center;
+		padding-left: 4px;
+		padding-right: 4px;
+		gap: 0;
+	}
+
+	// Nulová šířka místo display: none, stejně jako u popisku sbalení výš
+	.user-button-info {
+		flex: 0 0 0;
+		width: 0;
+		overflow: hidden;
+	}
+
+	// Údaj u uživatele (pobočka) pod avatarem
+	.user-button:has(.user-button-note--collapsed) {
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.user-button-note--collapsed {
+		display: block;
+		max-width: 100%;
+		overflow: hidden;
+		font-size: 10px;
+		line-height: 1.2;
+		color: var(--menu-wide-muted);
+		text-align: center;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+}
+
+// === User dropdown v menu (jméno/role/logout) ===
+// Vendor default (v _theme.scss) je tmavá karta ukotvená ke starému 70px sidebaru.
+// Pro wide sidebar potřebujeme dropdown ukotvený ke spodní části menu s bílou kartou.
+body.menu-wide .user-dropdown {
+	// position: fixed aby dropdown vylezl z overflow ancestrů; Popper transform pro
+	// wide layout nevyhovoval (dropdown byl clipovaný).
+	position: fixed !important;
+	left: 8px !important;
+	right: auto !important;
+	top: auto !important;
+	bottom: 60px !important;
+	transform: none !important;
+	width: 240px !important;
+	max-width: none !important;
+	padding: 6px;
+	background-color: var(--menu-wide-popover-bg);
+	border: 1px solid var(--menu-wide-popover-border);
+	border-radius: var(--menu-wide-popover-radius);
+	box-shadow: var(--menu-wide-popover-shadow);
+	--bs-dropdown-link-color: var(--menu-wide-text);
+
+	.dropdown-item {
+		background-color: transparent;
+		color: var(--menu-wide-text);
+		border-radius: var(--menu-wide-item-radius);
+		padding: 8px 10px;
+
+		&:hover,
+		&:active {
+			background-color: var(--menu-wide-hover-bg);
+			color: var(--menu-wide-hover-text);
+		}
+
+		// Řádek výběru (UserMenuSelect) zůstává zvýrazněný, dokud je seznam voleb otevřený
+		&.user-menu-submenu:focus-within,
+		&.user-menu-submenu.open {
+			background-color: var(--menu-wide-hover-bg);
+			color: var(--menu-wide-hover-text);
+		}
+	}
+
+	.dropdown-item:not(.user-item-wrapper):has(i#{$faIcon}) > div {
+		> div:first-child {
+			color: var(--menu-wide-muted);
+		}
+
+		> div:last-child {
+			font-size: 14px;
+		}
+	}
+
+	.dropdown-divider {
+		border-color: var(--menu-wide-divider);
+		opacity: 1;
+	}
+
+	.user-item-wrapper {
+		background-color: transparent;
+		border-bottom: 0;
+
+		.user-item {
+			> div:last-child {
+				min-width: 0;
+
+				> div:first-child {
+					font-weight: 700;
+					font-size: 15px;
+					color: var(--menu-wide-text-strong);
+				}
+
+				> div:last-child {
+					font-size: 13px;
+					color: var(--menu-wide-muted);
+					max-width: 100%;
+					overflow: hidden;
+					text-overflow: ellipsis;
+					white-space: nowrap;
 				}
 			}
 		}
 	}
 
-	.bottom-menu {
-		margin-top: auto;
-	}
+	.logout-item {
+		border-top: 0;
+		box-shadow: none;
 
+		.dropdown-item {
+			color: var(--menu-wide-danger);
+
+			&:hover,
+			&:active {
+				background-color: color-mix(in srgb, var(--menu-wide-danger) 8%, var(--menu-wide-bg));
+				color: var(--menu-wide-danger);
+			}
+
+			> div > div:first-child {
+				color: var(--menu-wide-danger);
+			}
+		}
+	}
 }

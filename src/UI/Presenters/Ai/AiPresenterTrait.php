@@ -23,22 +23,27 @@ use Nette\Http\FileUpload;
 
 /**
  * AI asistent nad daty projektu (adt/ai-chat): grid konverzací a konverzace
- * v bočním panelu. Zapojení viz README (sekce 28).
+ * v bočním panelu. Zapojení viz README (AI asistent).
  *
  * Widget (assets/js/aiChat.js) volá signály ai*!, ty jen předávají ChatEndpointu.
  * Vlastní konverzace jdou číst i psát, do cizích s právem BACKOFFICE_AI_VIEW_OTHERS
  * jde taky psát (navázat na analýzu kolegy) - u zprávy se ukládá odesílatel.
  * Hodnotit a mazat jde jen vlastní konverzace.
  *
- * Otevřená konverzace je v URL (?conversation=ID), odkaz jde poslat - stránka pak
- * konverzaci rovnou otevře v bočním panelu (aiOpen!).
+ * Odkaz na konverzaci je stránka AI s parametrem gridu (?aiConversationGrid-id=ID) - stejná
+ * adresa, kterou nechá v adresním řádku otevření konverzace z gridu. Stránka ji po načtení
+ * otevře v bočním panelu (aiOpen!); lišta ho nabízí ke zkopírování. Widget do URL stránky
+ * nic nepíše - lišta je na každé stránce a parametr by se přidával k cizím adresám.
  */
 trait AiPresenterTrait
 {
 	use PresenterTrait;
 
-	/** Parametr URL s otevřenou konverzací (sdílený odkaz). */
-	private const string AI_URL_PARAM = 'conversation';
+	/** Parametr URL s konverzací (odkaz) - parametr id gridu konverzací, viz handleEdit gridu */
+	private const string AI_URL_PARAM = 'aiConversationGrid-id';
+
+	/** Dřívější parametr odkazů (widget ho psal do URL), staré odkazy dál fungují */
+	private const string AI_LEGACY_URL_PARAM = 'conversation';
 
 	#[Autowire]
 	protected ChatService $_aiChatService;
@@ -54,7 +59,7 @@ trait AiPresenterTrait
 	public function actionDefault(): void
 	{
 		$this->checkAiTenantAccess();
-		$conversationId = (string) $this->getHttpRequest()->getQuery(self::AI_URL_PARAM);
+		$conversationId = (string) ($this->getHttpRequest()->getQuery(self::AI_URL_PARAM) ?? $this->getHttpRequest()->getQuery(self::AI_LEGACY_URL_PARAM));
 		$this->template->aiOpenLink = $conversationId !== '' ? $this->link('aiOpen!', ['conversationId' => $conversationId]) : null;
 		$this->template->aiMcpTokensLink = $this->_securityUser->isAllowed(AclResourceNameEnum::BACKOFFICE_AI_MCP)
 			? $this->getAiMcpTokensLink()
@@ -75,7 +80,7 @@ trait AiPresenterTrait
 		$this->redrawSidePanel();
 	}
 
-	/** Konverzace z odkazu (?conversation=ID), volá assets/js/aiChat.js po načtení stránky. */
+	/** Konverzace z odkazu (?aiConversationGrid-id=ID), volá assets/js/aiChat.js po načtení stránky. */
 	public function handleAiOpen(string $conversationId): void
 	{
 		$this->checkAiTenantAccess();
@@ -94,6 +99,23 @@ trait AiPresenterTrait
 		$this->checkAiTenantAccess();
 		$this->aiConversation = null;
 		$this->redrawSidePanel();
+	}
+
+	/** Konfigurace widgetu pro AI panel rychlé lišty (BasePresenterTrait::getQuickbarAiUrl). */
+	public function handleAiQuickbar(): void
+	{
+		$this->checkAiTenantAccess();
+		$config = $this->getAiChatConfig(null);
+		// Odesílání jako u ostatních panelů lišty
+		$config['icons'] = ($config['icons'] ?? []) + ['send' => 'fa-regular fa-paper-plane'];
+
+		$this->sendJson([
+			'chat' => $config,
+			'historyUrl' => $this->link('default'),
+			// Odkaz na konverzaci (tlačítko lišty Kopírovat odkaz) - lišta doplní parametr s ID
+			'shareUrl' => $this->link('//default'),
+			'shareParam' => self::AI_URL_PARAM,
+		]);
 	}
 
 	/** Grid po založení konverzace v panelu (assets/js/aiChat.js). */
@@ -137,7 +159,22 @@ trait AiPresenterTrait
 			$this->getAiParam('model') ?: null,
 			$this->getAiParam('effort') ?: null,
 			$this->getAiOwner(),
+			$this->getAiPageContext((string) $this->getHttpRequest()->getPost('page')),
+			// Nadiktovaný povel (lišta po zkratce ADTalk) - navázat, nebo nová konverzace, rozhodne ConversationRouter
+			(bool) $this->getHttpRequest()->getPost('routeConversation'),
 		));
+	}
+
+	/**
+	 * Poznámka pro AI ke stránce, na které uživatel píše (widget posílá `page` - cestu
+	 * a query), např. otevřená karta záznamu: „uživatel má otevřenou kartu [PACIENT #3]".
+	 * AI ji dostane za zprávou jen v tomto tahu, do přepisu konverzace nejde (adt/ai-chat,
+	 * Page context). Projekt ji přepíše; `page` je z prohlížeče - práva ověřit a záznam
+	 * uvést kotvou, ne jménem (kontext se nepseudonymizuje). Null = žádná poznámka.
+	 */
+	protected function getAiPageContext(string $page): ?string
+	{
+		return null;
 	}
 
 	/** Hodnocení 👍/👎 s komentářem - hodnotit jde jen vlastní konverzaci. */
@@ -231,7 +268,6 @@ trait AiPresenterTrait
 		return [
 			'mode' => 'single',
 			'conversationId' => $conversation?->getId(),
-			'urlParam' => self::AI_URL_PARAM,
 			'readOnly' => false,
 			'canManage' => $conversation === null || $this->isOwnAiConversation($conversation),
 			'locale' => $this->getAiLocale(),

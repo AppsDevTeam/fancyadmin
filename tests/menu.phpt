@@ -207,6 +207,8 @@ test('aktualni je polozka, na jejiz odkaz se uzivatel diva', function () {
 	$item = new NavbarMenuItem()->setLink('Orders:default');
 
 	Assert::true($item->isCurrent(new TestComponent(['Orders:default'])));
+	// Položka bez parametrů svítí na všech akcích svého presenteru (detail, úprava)
+	Assert::true($item->isCurrent(new TestComponent(['Orders:detail'])));
 	Assert::false($item->isCurrent(new TestComponent(['Identities:default'])));
 });
 
@@ -317,7 +319,6 @@ test('uzivatelske menu ma vychozi polozky zapnute', function () {
 	$menu = new UserMenu();
 
 	Assert::true($menu->isAddMyProfileMenuItem());
-	Assert::true($menu->isFirebaseMenuItem());
 	Assert::null($menu->getProfileLink());
 	Assert::null($menu->getHeaderLines());
 	Assert::same([], $menu->getMenuItems());
@@ -336,11 +337,10 @@ test('uzivatelske menu se da nastavit', function () {
 	$menu = new UserMenu();
 	$item = new UserMenuItem()->setLabel('Odhlasit')->setFaIcon('sign-out')->setLink('Sign:out')->setLinkArgs(['a' => 1]);
 
-	$menu->addMenuItem($item)->setAddMyProfileMenuItem(false)->setFirebaseMenuItem(false)->setProfileLink('Profile:default');
+	$menu->addMenuItem($item)->setAddMyProfileMenuItem(false)->setProfileLink('Profile:default');
 
 	Assert::same([$item], $menu->getMenuItems());
 	Assert::false($menu->isAddMyProfileMenuItem());
-	Assert::false($menu->isFirebaseMenuItem());
 	Assert::same('Profile:default', $menu->getProfileLink());
 	Assert::same('Odhlasit', $item->getLabel());
 	Assert::same('sign-out', $item->getFaIcon());
@@ -354,4 +354,27 @@ test('polozka uzivatelskeho menu pozna aktualni odkaz', function () {
 
 	Assert::true($item->isCurrent(new TestComponent(['Profile:default'])));
 	Assert::false($item->isCurrent(new TestComponent()));
+});
+
+test('viditelne polozky podmenu: nadpisy vzdy (vychozi), s setHideEmptyHeadings jen nad viditelnymi polozkami', function () {
+	$item = new NavbarMenuItem();
+	$item->setupSubmenuItems(function (NavbarSubmenu $submenu) {
+		$submenu->setHideEmptyHeadings();
+		$submenu->addMenuItem(new NavbarSubmenuItem()->setLabel('Dokumenty'));
+		$submenu->addHeading('Vozidla');
+		$submenu->addMenuItem(new NavbarSubmenuItem()->setLabel('Nabídka')->setAclResource(new StringResource('vehicles')));
+		$submenu->addHeading('Administrace');
+		$submenu->addMenuItem(new NavbarSubmenuItem()->setLabel('Pobočky')->setAclResource(new StringResource('branches')));
+		$submenu->addMenuItem(new NavbarSubmenuItem()->setLabel('Uživatelé')->setAclResource(new StringResource('users')));
+		$submenu->addHeading('Prázdný');
+	});
+	$labels = fn(TestSecurityUser $user) => array_map(fn($i) => $i->getLabel(), $item->getSubmenu()->getVisibleSubMenuItems($user, new TestComponent()));
+
+	Assert::same(['Dokumenty', 'Administrace', 'Uživatelé'], $labels(new TestSecurityUser(['users'])));
+	Assert::same(['Dokumenty', 'Vozidla', 'Nabídka', 'Administrace', 'Pobočky', 'Uživatelé'], $labels(new TestSecurityUser(isAdmin: true)));
+	Assert::same(['Dokumenty'], $labels(new TestSecurityUser()));
+
+	// výchozí chování jako dřív: nadpisy se zobrazují vždy, skrývají se jen nedostupné položky
+	$item->getSubmenu()->setHideEmptyHeadings(false);
+	Assert::same(['Dokumenty', 'Vozidla', 'Administrace', 'Uživatelé', 'Prázdný'], $labels(new TestSecurityUser(['users'])));
 });

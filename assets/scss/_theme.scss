@@ -37,6 +37,9 @@ a {
 			left: 0;
 			width: 100%;
 			padding-top: 15px;
+		}
+
+		&:has(.bottom-mobile-menu) .container-main {
 			bottom: 65px;
 		}
 
@@ -91,22 +94,35 @@ a {
 
 	.header-subtitle {
 		font-size: 18px;
-		color: #8A8A8A;
+		color: $text-muted;
 		font-weight: normal;
 	}
 }
 
-.form-label {
+// Telefon z BootstrapFormRendereru má natvrdo col-5/col-7; předvolba stačí úzká, číslo vyplní zbytek
+.row:has(> .col-5 > select):has(> .col-7 > input[type="tel"]) {
+	> .col-5 {
+		width: 120px;
+	}
+
+	> .col-7 {
+		flex: 1 1 0;
+		width: auto;
+	}
+}
+
+// Popisek skupiny checkboxů a radií renderer bez form-label nechá
+.form-label,
+label:has(+ .form-check) {
 	font-size: 14px;
 	line-height: 18px;
-	color: var(--labelColor, #878787);
+	color: var(--labelColor, #{$text-muted});
 	margin-bottom: 6px;
-	padding-left: $padding-input + 1px;
 }
 
 input[type="file"] {
 	border: 1px solid $secondary-darker;
-	border-radius: 20px;
+	border-radius: var(--control-radius, #{$control-radius});
 	padding: 6px 15px 6px 12px;
 	line-height: 35px;
 }
@@ -114,7 +130,7 @@ input[type="file"] {
 input[type="color"] {
 	padding: 0;
 	border: 1px solid $secondary-darker;
-	border-radius: 20px;
+	border-radius: var(--control-radius, #{$control-radius});
 	overflow: hidden;
 	cursor: pointer;
 
@@ -135,15 +151,22 @@ input[type="color"]::-webkit-color-swatch {
 	border: none;
 }
 
+// Rozměry ze škály --control-* (viz _variables.scss). Svislé zarovnání drží výška
+// prvku, ne dopočítaný padding — text sedí na střed při jakékoli velikosti.
 :not(.form-group-filter) .form-control,
 :not(.form-group-filter) .form-select {
+	--control-height: #{$control-height};
+	--control-radius: #{$control-radius};
+	--control-padding-x: #{$control-padding-x};
+	--control-font: #{$control-font};
+
 	border: 0;
-	height: 49px;
-	border-radius: 20px;
-	padding: 15px 15px 15px 15px;
-	font-size: 16px;
+	height: var(--control-height);
+	border-radius: var(--control-radius);
+	padding: 0 var(--control-padding-x);
+	font-size: var(--control-font);
 	font-weight: 400;
-	line-height: 18px;
+	line-height: normal;
 
 	&:focus {
 		box-shadow: none !important;
@@ -167,30 +190,89 @@ input[type="color"]::-webkit-color-swatch {
 		background-color: var(--inputFocusBackground) !important;
 		border: var(--inputFocusBorder);
 	}
+
+	// Bez --inputHoverBorder beze změny; pole bez rámečku (s lupou) mají vyšší specificitu a zůstanou bez něj
+	&:hover:not(:focus, :disabled) {
+		border: var(--inputHoverBorder, var(--inputBorder));
+	}
+}
+
+// Menší a větší varianta. Specificita musí dosáhnout na základní pravidlo výše,
+// jinak by proměnné z modifikátoru prohrály — proto dvojice tříd.
+.form-control.form-control-sm,
+.form-select.form-select-sm {
+	--control-height: #{$control-height-sm};
+	--control-radius: #{$control-radius-sm};
+	--control-padding-x: #{$control-padding-x-sm};
+	--control-font: #{$control-font-sm};
+}
+
+// -lg je bootstrapí název téhož, ať funguje i markup psaný podle Bootstrapu
+.form-control.form-control-xl,
+.form-select.form-select-xl,
+.form-control.form-control-lg,
+.form-select.form-select-lg {
+	--control-height: #{$control-height-xl};
+	--control-radius: #{$control-radius-xl};
+	--control-padding-x: #{$control-padding-x-xl};
+	--control-font: #{$control-font-xl};
 }
 
 :not(.form-group-filter) .form-select {
-	padding-right: 2 * $padding-input + 16px;
-	background-position: right $padding-input center;
+	// Místo vpravo na šipku: odsazení prvku plus její šířka
+	padding-right: calc(var(--control-padding-x) * 2 + 16px);
+	background-position: right var(--control-padding-x) center;
 }
 
+// Víceřádkové pole se neřídí výškou prvku, takže svislé odsazení musí dostat
+// zpátky — u jednořádkových ho nahrazuje height a svislé centrování.
 :not(.form-group-filter) textarea.form-control {
 	height: auto;
 	min-height: 120px;
+	padding-top: calc(var(--control-padding-x) * 0.75);
+	padding-bottom: calc(var(--control-padding-x) * 0.75);
 	line-height: 1.4;
 	resize: vertical;
 }
 
+// Skupina drží rozměr za prvky, které si ho samy nenastavují (tlačítko vedle pole).
+// Pole uvnitř má vlastní deklaraci, takže si svou velikost určuje dál samo.
 .input-group {
-	> .select2-container {
+	--control-height: #{$control-height};
+	--control-radius: #{$control-radius};
+
+	&:has(.form-control-sm, .form-select-sm) {
+		--control-height: #{$control-height-sm};
+		--control-radius: #{$control-radius-sm};
+	}
+
+	&:has(.form-control-xl, .form-select-xl, .form-control-lg, .form-select-lg) {
+		--control-height: #{$control-height-xl};
+		--control-radius: #{$control-radius-xl};
+	}
+
+	> .ts-wrapper {
+		position: relative;
 		flex: 1 1 auto;
-		width: 1% !important;
+		width: 1%;
 		min-width: 0;
+	}
+
+	// Tlačítko pole o rámeček překrývá; aktivní pole leží navrch, takže je jeho rámeček celý (postup Bootstrapu)
+	> .form-control:hover,
+	> .form-select:hover,
+	> .ts-wrapper:hover {
+		z-index: 3;
+	}
+
+	> .ts-wrapper.focus,
+	> .ts-wrapper.dropdown-active {
+		z-index: 5;
 	}
 
 	> .form-control:not(:last-child),
 	> .form-select:not(:last-child),
-	> .select2-container:not(:last-child) .select2-selection {
+	> .ts-wrapper:not(:last-child) {
 		border-top-right-radius: 0 !important;
 		border-bottom-right-radius: 0 !important;
 	}
@@ -201,14 +283,14 @@ input[type="color"]::-webkit-color-swatch {
 		align-items: center;
 		justify-content: center;
 		flex: 0 0 auto;
-		width: 49px;
-		height: 49px;
+		width: var(--control-height);
+		height: var(--control-height);
 		padding: 0;
-		margin-left: 0 !important;
+		margin-left: calc(-1 * var(--bs-border-width)) !important;
 		background-color: var(--inputBackground);
 		border: var(--inputBorder);
 		border-left: 1px solid var(--secondaryColorDarker);
-		border-radius: 0 20px 20px 0 !important;
+		border-radius: 0 var(--control-radius) var(--control-radius) 0 !important;
 		color: var(--primaryColor);
 		box-shadow: none;
 
@@ -216,6 +298,20 @@ input[type="color"]::-webkit-color-swatch {
 		&:focus-visible {
 			background-color: var(--inputFocusBackground);
 			color: var(--primaryColorDark);
+		}
+
+		// Najetí myší jako u pole vedle; navrch, aby byl ztmavlý rámeček vidět i na spoji
+		&:hover {
+			z-index: 3;
+			border: var(--inputHoverBorder, var(--inputBorder));
+			border-left: var(--inputHoverBorder, 1px solid var(--secondaryColorDarker));
+		}
+
+		// Fokus z klávesnice jako u pole (TAB z pole na tlačítko); navrch jako aktivní pole
+		&:focus-visible {
+			z-index: 5;
+			border: var(--inputFocusBorder);
+			outline: 0;
 		}
 	}
 }
@@ -242,18 +338,24 @@ input[type="color"]::-webkit-color-swatch {
 			content: ' ';
 			width: 20px;
 			height: 20px;
-			border: 2px solid $secondary;
-			border-radius: 4px;
+			// Rámeček a podklad jako pole - světlý $secondary na skle i na podkladu stránky splýval
+			border: var(--inputBorder, 1px solid var(--fa-border));
+			background-color: var(--inputBackground);
+			border-radius: var(--bs-border-radius-xxs);
 			transition: all .2s;
 			min-width: 20px;
 			margin-top: 2px;
 		}
 	}
 
+	label:hover:before {
+		border: var(--inputHoverBorder, var(--inputBorder, 1px solid var(--fa-border)));
+	}
+
 	input:checked+label, label:has(input:checked) {
 		&:before {
 			background-color: $primary;
-			border: 2px solid $primary;
+			border-color: $primary;
 		}
 
 		&:after {
@@ -278,22 +380,32 @@ input[type="color"]::-webkit-color-swatch {
 	display: flex;
 }
 
-.form-group-filter:has(input[type="text"]) {
+// Pole s lupou. Ikona se zarovnává na střed pole a odsazuje se stejnou proměnnou
+// jako text, takže drží u jakékoli velikosti prvku — dřív visela na pevných 12px
+// od spodní hrany a při jiné výšce pole seděla mimo.
+.form-group-filter:has(input[type="text"], input[type="search"]) {
 	position: relative;
 
 	&::before {
-		content: "";
+		// fa-magnifying-glass. Zapsáno escapem, ne literálním znakem ze soukromé
+		// zóny Unicode — ten se odsud už jednou poztrácel a lupa pak byla neviditelná.
+		content: "\f002";
 		font-family: "Font Awesome 6 Pro";
 		position: absolute;
-		bottom: 12px;
-		left: 20px;
+		top: 50%;
+		left: var(--control-padding-x, #{$control-padding-x});
+		transform: translateY(-50%);
+		font-size: var(--control-font, #{$control-font});
+		line-height: 1;
 		pointer-events: none;
 		z-index: 9;
 	}
 
-	input[type="text"] {
-		padding-left: 55px;
-		border-radius: 20px;
+	input[type="text"],
+	input[type="search"] {
+		// Místo vlevo na ikonu: odsazení textu plus její šířka (1em) a mezera
+		padding-left: calc(var(--control-padding-x, #{$control-padding-x}) * 2 + 1em);
+		border-radius: var(--control-radius, #{$control-radius});
 		border: none;
 		max-width: 100%;
 		background-color: $secondary;
@@ -326,25 +438,33 @@ input[type="color"]::-webkit-color-swatch {
 	}
 
 	.grid-filter-search__clear {
-		display: none;
-		position: absolute;
-		top: 0;
-		right: 16px;
-		bottom: 0;
-		align-items: center;
-		z-index: 10;
-		line-height: 1;
-		color: #878787;
-		text-decoration: none;
-
-		&:hover {
-			color: $body-color;
-		}
+		@include field-clear;
 	}
 
 	// krizek jen kdyz je co mazat
 	input[type="text"]:not(:placeholder-shown) ~ .grid-filter-search__clear {
 		display: flex;
+	}
+
+	// Gridový filtr má vlastní křížek, nativní by stál jako druhý
+	input[type="search"]::-webkit-search-cancel-button {
+		display: none;
+	}
+}
+
+// Nativní křížek pole hledání (malé gridy v panelech), WebKit ho kreslí jako ::-webkit-search-cancel-button
+input[type="search"]::-webkit-search-cancel-button {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 14px;
+	height: 14px;
+	margin-right: 6px;
+	background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23878787'><path d='M18.3 5.71 12 12.01l-6.3-6.3-1.41 1.41L10.59 13.42 4.29 19.71l1.41 1.41 6.3-6.29 6.29 6.29 1.42-1.41-6.3-6.29 6.3-6.29z'/></svg>") center/contain no-repeat;
+	opacity: .6;
+	cursor: pointer;
+
+	&:hover {
+		opacity: 1;
 	}
 }
 
@@ -357,7 +477,7 @@ input[type="color"]::-webkit-color-swatch {
 .dashboard-card {
 	padding: $cardPadding;
 	border: 1px solid $secondary-darker;
-	border-radius: 20px;
+	border-radius: var(--bs-border-radius-lg);
 	display: flex;
 	gap: 25px;
 	min-height: calc(100% - 1rem);
@@ -424,7 +544,7 @@ input[type="color"]::-webkit-color-swatch {
 		align-items: center;
 		border-bottom: 0;
 
-		border-radius: 20px 0 0 20px;
+		border-radius: var(--control-radius, #{$control-radius});
 		background: $secondary;
 
 	}
@@ -436,7 +556,7 @@ input[type="color"]::-webkit-color-swatch {
 		align-items: center;
 		color: white;
 
-		border-radius: 0 20px 20px 0;
+		border-radius: var(--control-radius, #{$control-radius});
 		background: $primary;
 
 		font-size: 16px;
@@ -502,6 +622,19 @@ $bottomSubMenuHeight: 45px;
 	background-color: $secondary;
 	border-top: 1px solid $secondary-darker;
 	z-index: 10;
+	// Pět položek a avatar se na telefon vejdou jen bez zalomení a bez mezer gridu, jinak avatar spadne pod okraj
+	flex-wrap: nowrap;
+	margin: 0;
+
+	> .col {
+		min-width: 0;
+		padding: 0 2px;
+	}
+
+	// Jméno a role jsou v rozbalovacím menu, v liště by vytekly za okraj
+	.user-button-info {
+		display: none;
+	}
 
 	a {
 		width: 100%;
@@ -610,9 +743,9 @@ $bottomSubMenuHeight: 45px;
 	align-items: flex-start;
 	gap: 16px;
 
-	border-radius: 20px;
+	border-radius: var(--bs-border-radius-lg);
 	border: 1px solid $color-light-gray;
-	background: #FFF;
+	background: $background;
 
 	@include media-breakpoint-down(sm) {
 		padding: 20px;
@@ -631,12 +764,26 @@ $bottomSubMenuHeight: 45px;
 	}
 }
 
+// Plusko je ikona jako ostatní v tlačítku: řez regular, velikost ze stupně, mezera přes gap
 .btn-new {
+	gap: 8px;
+
 	&:before {
 		font-family: "Font Awesome 6 Pro";
-		font-weight: 900;
+		font-weight: 400;
+		font-size: calc(var(--control-height, #{$control-height}) * 0.4);
 		content: "+";
-		margin-right: 10px;
+	}
+
+	// Na mobilu jen plusko; text zůstává jako přístupný název (čtečky, testy)
+	@include media-breakpoint-down(sm) {
+		@include control-square;
+		gap: 0;
+		font-size: 0;
+
+		&.dropdown-toggle:after {
+			display: none;
+		}
 	}
 }
 
@@ -675,7 +822,7 @@ $bottomSubMenuHeight: 45px;
 	gap: 10px;
 
 	border-radius: 100%;
-	background: white;
+	background: $background;
 	opacity: 1;
 
 	&:hover {
@@ -683,14 +830,14 @@ $bottomSubMenuHeight: 45px;
 	}
 
 	i {
-		color: rgb(var(--bs-dark-rgb));
+		color: $black;
 	}
 
 	&:hover, &.show, &:active {
-		background-color: white !important;
+		background-color: $background !important;
 
 		i {
-			color: rgb(var(--bs-dark-rgb)) !important;
+			color: $black !important;
 		}
 	}
 
@@ -716,7 +863,8 @@ $bottomSubMenuHeight: 45px;
 	ul {
 		left: initial !important;
 		bottom: 10px !important;
-		right: -10px !important;
+		// Lišta je bez záporných okrajů gridu, menu proto končí uvnitř okna
+		right: 4px !important;
 	}
 }
 
@@ -744,8 +892,13 @@ $bottomSubMenuHeight: 45px;
 	}
 }
 
+.popover {
+	--bs-popover-border-radius: var(--overlay-radius);
+	--bs-popover-inner-border-radius: calc(var(--overlay-radius) - 1px);
+}
+
 .dropdown-menu {
-	--bs-border-radius: 20px;
+	--bs-dropdown-border-radius: var(--overlay-radius);
 	--bs-dropdown-padding-y: 0;
 	--bs-dropdown-spacer: 20px;
 	overflow: hidden;
@@ -769,13 +922,13 @@ $bottomSubMenuHeight: 45px;
 }
 
 .daterangepicker {
-	border-radius: 20px;
+	border-radius: var(--overlay-radius);
 	overflow: hidden;
 	box-shadow: 0 4px 4px 0 rgba(0, 0, 0, .15);
 	border: 0;
 	background-color: $background;
 	margin-top: 10px;
-	font-family: "Roboto";
+	font-family: "Hanken Grotesk";
 
 	.drp-buttons .btn {
 		margin-left: 8px;
@@ -874,7 +1027,7 @@ $bottomSubMenuHeight: 45px;
 
 			background-color: var(--legendItemColor);
 			margin-right: 8px;
-			border-radius: 5px;
+			border-radius: var(--bs-border-radius-xxs);
 		}
 
 		&:hover {
@@ -884,12 +1037,12 @@ $bottomSubMenuHeight: 45px;
 }
 
 #chart-tooltip {
-	background: #fff;
-	border: 1px solid #ccc;
-	border-radius: 5px;
+	background: $background;
+	border: 1px solid $color-light-gray;
+	border-radius: var(--bs-border-radius-sm);
 	padding: 10px;
 	font-size: 13px;
-	color: #333;
+	color: $black;
 	box-shadow: 0 2px 5px rgba(0,0,0,0.1);
 	z-index: 1000;
 }
@@ -935,7 +1088,7 @@ $bottomSubMenuHeight: 45px;
 
 	.smart-card-dashboard-grey {
 		.dashboard-card {
-			border-color: #e7e6e9 !important;
+			border-color: $color-light-gray !important;
 		}
 	}
 }
@@ -1026,16 +1179,10 @@ body:not(:has(.navbar)) #snippet--container {
 	}
 }
 
+// Rozměry má z velikostní škály v _buttons.scss; barvy přes proměnné, aby je varianta (.btn-outline-*) přebila
 .btn-icon {
-	width: 48px;
-	height: 48px;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	border: 1px solid $secondary-darker;
-	border-radius: 10px;
-	background-color: $secondary;
-	font-size: 18px !important;
+	--bs-btn-border-color: #{$secondary-darker};
+	--bs-btn-bg: #{$secondary};
 
 	&:not(.loading) {
 		.spinner-border {
@@ -1054,11 +1201,6 @@ body:not(:has(.navbar)) #snippet--container {
 	}
 }
 
-:not(.btn-check) + .btn:active {
-	--bs-btn-active-border-color: initial;
-	--bs-btn-active-color: initial;
-}
-
 .btn-dashboard-filter {
 	padding-right: 0 !important;
 	padding-left: 0 !important;
@@ -1071,14 +1213,12 @@ body:not(:has(.navbar)) #snippet--container {
 
 	.icon {
 		content: "";
-		width: 48px;
-		height: 48px;
+		@include control-square;
 		display: flex;
 		font-family: "Font Awesome 6 Pro";
 		align-items: center;
 		justify-content: center;
-		border-radius: 20px;
-		font-size: 18px !important;
+		border-radius: var(--control-radius, #{$control-radius});
 	}
 	&:has(.inactive) {
 		.icon {
@@ -1136,7 +1276,7 @@ body:not(:has(.navbar)) #snippet--container {
 	}
 
 	.iOsA2HS_popup {
-		border-radius: 20px;
+		border-radius: var(--bs-border-radius);
 		z-index: 9999;
 		background: #f3f3f3;
 		position: fixed;
@@ -1164,7 +1304,7 @@ body:not(:has(.navbar)) #snippet--container {
 			justify-content: center;
 			background: white;
 			box-shadow: 0 1px 7px -2px rgba(0, 0, 0, .7882352941);
-			border-radius: 12px;
+			border-radius: var(--bs-border-radius-sm);
 
 			img {
 				width: 60%;
@@ -1180,7 +1320,7 @@ body:not(:has(.navbar)) #snippet--container {
 
 	li > i {
 		background-color: white;
-		border-radius: 12px;
+		border-radius: var(--bs-border-radius-sm);
 		color: dodgerblue;
 		padding: 8px;
 		margin-left: 5px;
@@ -1188,7 +1328,7 @@ body:not(:has(.navbar)) #snippet--container {
 
 	li > b {
 		background-color: white;
-		border-radius: 12px;
+		border-radius: var(--bs-border-radius-sm);
 		padding: 8px 12px;
 		margin-left: 5px;
 		font-weight: normal;
@@ -1213,7 +1353,7 @@ label.required {
 body:fullscreen {
 	#snippet--container {
 		z-index: 999;
-		background-color: white;
+		background-color: $background;
 		position: fixed !important;
 		top: 0 !important;
 		width: calc(100% - 50px) !important;
@@ -1239,17 +1379,6 @@ body:not(:fullscreen) {
 			display: none;
 		}
 	}
-}
-
-iframe {
-	z-index: 99999;
-	display: block;
-	position: relative;
-	inset: 0;
-	width: 100%;
-	height: 100vh;
-	opacity: 0;
-	pointer-events: none;
 }
 
 .print-page {
@@ -1378,7 +1507,7 @@ iframe {
 		}
 	}
 
-	.dropdown-item:not(.user-item-wrapper):has(i.fa-solid) {
+	.dropdown-item:not(.user-item-wrapper):has(i#{$faIcon}) {
 		--bs-dropdown-link-hover-bg: rgba(255, 255, 255, 0.1);
 
 		> div {
@@ -1442,8 +1571,8 @@ iframe {
 		--bs-border-width: 0;
 		z-index: 1;
 		display: flex;
-		height: 48px;
-		border-radius: 20px;
+		height: var(--control-height, #{$control-height});
+		border-radius: var(--control-radius, #{$control-radius});
 		padding: 0 !important;
 		align-items: center;
 		justify-content: center;
@@ -1466,9 +1595,9 @@ iframe {
 			display: flex;
 			align-items: center;
 			justify-content: center;
-			width: 48px;
-			height: 48px;
-			border-radius: 20px;
+			width: var(--control-height, #{$control-height});
+			height: var(--control-height, #{$control-height});
+			border-radius: var(--control-radius, #{$control-radius});
 		}
 
 		.dropdown-selected-name-wrapper {
@@ -1488,13 +1617,13 @@ iframe {
 		> i {
 			margin-bottom: -1px;
 			margin-top: -1px;
-			height: 50px !important;
+			height: calc(var(--control-height, #{$control-height}) + 2px) !important;
 			background-color: var(--secondaryColor);
 		}
 	}
 
 	button.dropdown-toggle {
-		width: 48px;
+		width: var(--control-height, #{$control-height});
 		background-color: var(--secondaryColor);
 
 		&:hover {
@@ -1540,7 +1669,7 @@ iframe {
 						transform: translate(-50%, -50%) scale(0);
 						width: 40px;
 						height: 40px;
-						border-radius: 50%;
+						border-radius: var(--round-button-radius);
 						background-color: var(--secondaryColorDarker);
 						transition: transform 0.3s ease;
 						z-index: 0;
@@ -1613,7 +1742,7 @@ iframe {
 		}
 
 		a.btn {
-			border-radius: 20px;
+			border-radius: var(--control-radius, #{$control-radius});
 			border-right: solid 1px $secondary-darker !important;
 		}
 	}
@@ -1623,7 +1752,7 @@ iframe {
 .primary-select,
 [data-adt-dashboard-filter] {
 	--inputBackground: var(--secondaryColorDarker);
-	--inputFocusBackground: white;
+	--inputFocusBackground: #{$background};
 	--inputBorder: 1px solid var(--secondaryColorDarker);
 	--inputFocusBorder: 1px solid var(--secondaryColorDarker);
 }
@@ -1660,16 +1789,16 @@ iframe {
 			display: flex;
 			align-items: center;
 			justify-content: center;
-			width: 48px;
-			height: 48px;
-			border-radius: 20px 0 0 20px;
+			width: var(--control-height, #{$control-height});
+			height: var(--control-height, #{$control-height});
+			border-radius: var(--control-radius, #{$control-radius}) 0 0 var(--control-radius, #{$control-radius});
 
 			background-color: $secondary;
 			font-size: 18px;
 			border: solid 1px $secondary-darker;
 
 			&:hover {
-				background-color: white;
+				background-color: $background;
 				border-color: $secondary-darker;
 			}
 		}
@@ -1684,39 +1813,15 @@ iframe {
 	background-color: #FF42421F;
 }
 
-select.is-invalid + .select2 {
-	.select2-selection__rendered {
-		border-color: var(--bs-form-invalid-border-color);
-		padding-right: calc(1.5em + 1.2rem);
-		background-image: url("data:image/svg+xml,%3csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 12 12%27 width=%2712%27 height=%2712%27 fill=%27none%27 stroke=%27%23dc3545%27%3e%3ccircle cx=%276%27 cy=%276%27 r=%274.5%27/%3e%3cpath stroke-linejoin=%27round%27 d=%27M5.8 3.6h.4L6 6.5z%27/%3e%3ccircle cx=%276%27 cy=%278.2%27 r=%27.6%27 fill=%27%23dc3545%27 stroke=%27none%27/%3e%3c/svg%3e");
-		background-repeat: no-repeat;
-		background-position: right calc(.975em + .1875rem) center;
-		background-size: calc(0.75em + 0.375rem) calc(0.75em + 0.375rem);
-	}
-
-	.select2-selection {
-		background-color: #FF42421F !important;
-	}
-
-	.select2-selection--multiple .select2-selection__rendered {
-		padding-right: calc(.9em + 1.2rem);
-		background-position: right calc(.1em + .1875rem) center;
-		background-size: calc(.65em + .375rem) calc(.75em + .375rem);
-	}
-}
-
 .datagrid-exports {
 	display: flex;
 	align-items: center;
 	margin-left: .5rem;
 
 	.btn {
-		height: 48px;
-		width: 48px;
+		@include control-square;
 		background-color: $secondary;
 		border: solid 1px $secondary-darker;
-		border-radius: 20px;
-		padding: 0 !important;
 		align-items: center;
 		justify-content: center;
 
@@ -1729,8 +1834,8 @@ select.is-invalid + .select2 {
 		margin: 0;
 		display: flex;
 		align-items: center;
-		height: 48px;
-		width: 48px;
+		width: var(--control-height, #{$control-height});
+		height: var(--control-height, #{$control-height});
 
 		.form-check-label {
 			margin-bottom: 0;
@@ -1752,7 +1857,7 @@ select.is-invalid + .select2 {
 [data-adt-replicator-item] {
 	.input-group {
 		input[name$="[value]"] {
-			border-radius: 20px 0 0 20px;
+			border-radius: var(--control-radius, #{$control-radius});
 			border-right: solid 2px $secondary-darker;
 
 			&:focus, &:active {
@@ -1760,8 +1865,14 @@ select.is-invalid + .select2 {
 			}
 		}
 		input[name$="[value2]"] {
-			border-radius: 0 20px 20px 0;
+			border-radius: var(--control-radius, #{$control-radius});
 		}
+	}
+
+	// Pole v řádku se dělí o šířku; obal Tom Selectu (width: 100 %) by jinak zůstal na šířce popisku
+	.replicator-item-field {
+		flex: 1 1 0;
+		min-width: 0;
 	}
 
 	[data-adt-replicator-remove]:hover {
@@ -1777,9 +1888,9 @@ select.is-invalid + .select2 {
 #canvas_cont #canvas {
 	background-image: linear-gradient(to right, $color-light-gray 1px, transparent 1px), linear-gradient(to bottom, $color-light-gray 1px, transparent 1px);
 	background-size: 100px 100px;
-	background-color: white;
+	background-color: $background;
 	border: 1px solid $color-light-gray;
-	border-radius: 10px;
+	border-radius: var(--bs-border-radius-sm);
 }
 
 .draggable {
@@ -1789,29 +1900,31 @@ select.is-invalid + .select2 {
 
 .light-gray-bordered-box {
 	border: 1px solid $color-light-gray;
-	border-radius: 20px;
+	border-radius: var(--bs-border-radius);
 }
 
 .table-bottom-scroll {
-	$padding: 3px;
-	$height: 20px;
+	$padding: 1px;
+	$height: 8px;
+	// Lišta leží ve spodním odsazení posledního řádku, nad text nesmí
+	$offset: $height + 4px;
 
 	background-color: transparent;
 	position: sticky;
 	bottom: 15px;
-	margin: -30px 10px 30px;
+	margin: (-$offset) 10px $offset;
 	height: calc($height + 1px);
 	overflow-x: auto;
 	z-index: 9;
 
 	&::-webkit-scrollbar {
-		border-radius: 20px;
+		border-radius: var(--bs-border-radius-pill);
 		background: $secondary;
-		height: calc($height - calc($padding * 2));
+		height: $height;
 	}
 
 	&::-webkit-scrollbar-thumb {
-		border-radius: 20px;
+		border-radius: var(--bs-border-radius-pill);
 		background-color: $secondary-darker;
 		border: $padding solid $secondary;
 		cursor: pointer;
@@ -1837,7 +1950,7 @@ select.is-invalid + .select2 {
 }
 
 .replicator-item.bg-body-secondary .replicator-item {
-	background-color: #ffffff !important;
+	background-color: $background !important;
 	margin-bottom: 12px !important;
 	border: var(--inputBorder);
 }
@@ -1854,4 +1967,121 @@ select.is-invalid + .select2 {
 	bottom: 15px;
 	left: 15px;
 	height: 44px;
+}
+
+// Výběr v uživatelském menu (UserMenuSelect) - na telefonu v menu rychlé lišty select
+// s popiskem, v menu u uživatele řádek s vybranou volbou a seznamem voleb vedle (najetí myší,
+// na dotyk klik - userMenuSelect.js)
+.user-menu-select-field {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	margin: 0;
+}
+
+.user-menu-select-label {
+	font-size: 12px;
+	color: var(--fa-text-muted);
+}
+
+// Seznam voleb vyjíždí vedle menu - .dropdown-menu by ho ořízl (overflow: hidden kvůli zaobleným rohům)
+.user-dropdown:has(.user-menu-submenu) {
+	overflow: visible;
+}
+
+.user-dropdown .user-menu-submenu {
+	position: relative;
+	cursor: pointer;
+
+	> div {
+		align-items: center;
+	}
+
+	.user-menu-submenu-text {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	.user-menu-submenu-value {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.user-menu-submenu-arrow {
+		margin-left: auto;
+		font-size: 11px;
+		color: var(--fa-text-muted);
+	}
+
+	.user-menu-submenu-list {
+		display: none;
+		position: absolute;
+		left: 100%;
+		bottom: 0;
+		z-index: 1;
+		min-width: 200px;
+		max-height: 60vh;
+		// Bez mezery - přejezd myší z řádku na seznam nesmí opustit řádek, jinak seznam zmizí
+		margin: 0;
+		padding: 6px;
+		overflow-y: auto;
+		list-style: none;
+		background-color: var(--menu-wide-popover-bg, #{$tertiary});
+		border: 1px solid var(--menu-wide-popover-border, transparent);
+		border-radius: var(--menu-wide-popover-radius, var(--bs-border-radius));
+		box-shadow: var(--menu-wide-popover-shadow, 0 4px 4px 0 rgba(0, 0, 0, 0.15));
+
+		// Odkazy uvnitř položek uživatelského menu mají pointer-events: none (položka je odkazem
+		// sama) - volby seznamu jsou ale odkazy uvnitř položky Pobočka
+		.dropdown-item {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			white-space: nowrap;
+			pointer-events: auto;
+
+			> i {
+				font-size: 12px;
+			}
+		}
+	}
+
+	&:hover > .user-menu-submenu-list,
+	&:focus-within > .user-menu-submenu-list,
+	&.open > .user-menu-submenu-list {
+		display: block;
+	}
+}
+
+// Údaj u uživatele dole v menu (UserMenu::setButtonNote, např. pobočka) - ve sbaleném menu
+// pod avatarem jako popisky položek, v rozbaleném pod jménem a rolí
+.user-button-note--collapsed {
+	display: none;
+}
+
+// Přepínač tmavého režimu v uživatelském menu (@userButton.latte) - <button>
+// místo odkazu, vzhledem stejný jako ostatní položky, switch vpravo
+.user-dropdown .theme-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	width: 100%;
+	border: 0;
+	text-align: start;
+	font: inherit;
+
+	.theme-toggle-switch {
+		min-height: 0;
+		margin: 0;
+		pointer-events: none;
+
+		.form-check-input {
+			margin-top: 0;
+		}
+	}
 }

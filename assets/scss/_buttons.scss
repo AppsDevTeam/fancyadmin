@@ -1,64 +1,227 @@
 @use 'variables' as *;
 
-@property --button-primary-color {
-	syntax: '<color>';
-	inherits: false;
-	initial-value: #fff;
+// Barvy variant jdou přes proměnné Bootstrapu, hover/focus/stisk/disabled pak řeší jeho .btn
+@mixin button-colors($color, $bg, $border, $hover-color, $hover-bg, $hover-border, $active-color: null, $active-bg: null, $active-border: null) {
+	--bs-btn-color: #{$color};
+	--bs-btn-bg: #{$bg};
+	--bs-btn-border-color: #{$border};
+	--bs-btn-hover-color: #{$hover-color};
+	--bs-btn-hover-bg: #{$hover-bg};
+	--bs-btn-hover-border-color: #{$hover-border};
+
+	// Stisk (:active) i trvalý stav (.active, .show, zaškrtnuté .btn-check); bez hodnot jako hover
+	--bs-btn-active-color: #{$active-color or $hover-color};
+	--bs-btn-active-bg: #{$active-bg or $hover-bg};
+	--bs-btn-active-border-color: #{$active-border or $hover-border};
 }
 
+// Tlačítko je ovládací prvek jako input, takže bere rozměry ze stejné škály
+// (--control-*). Dřív mělo napevno 49px/20px, tedy o stupeň víc než pole vedle něj.
 .btn {
+	--control-height: #{$control-height};
+	--control-radius: #{$control-radius};
+	--control-font: #{$btn-font};
+	--btn-icon-size: #{$btn-icon};
+	--bs-btn-font-weight: 600;
+	// Ring v barvě tlačítka, vnitřní mezera v barvě plochy ho odsadí od okraje
+	--btn-ring: var(--primaryColor);
+	--bs-btn-focus-box-shadow: 0 0 0 2px var(--fa-surface), 0 0 0 4px var(--btn-ring);
+	// Neaktivní u všech variant jako plná šedá plocha místo průhlednosti .65
+	--bs-btn-disabled-opacity: 1;
+	--bs-btn-disabled-color: var(--fa-text-faint);
+	--bs-btn-disabled-bg: #{$secondary};
+	--bs-btn-disabled-border-color: #{$secondary};
+
 	display: inline-flex;
 	justify-content: center;
 	align-items: center;
-	border: none;
-	border-radius: 20px;
-	height: 49px;
-	font-size: 16px;
+	gap: 8px;
+	// Rámeček mají všechny varianty (plné průhledný), aby měly stejnou výšku
+	border: 1px solid var(--bs-btn-border-color);
+	border-radius: var(--control-radius);
+	// Výška stupně = 7 + 24 + 7 + 2× rámeček = 40
+	height: auto;
+	min-height: var(--control-height);
+	padding: 7px 18px;
+	font-size: var(--control-font);
+	line-height: 1.5;
+	// Zalomený popisek vypadá jako rozbité tlačítko; kde se nevejde, má být kratší nebo jen ikona
+	white-space: nowrap;
+	transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
 
-	&.btn-primary {
-		--button-primary-color: var(--primaryColor);
-		background: linear-gradient(90deg, var(--primaryColorDark20) 0%, var(--button-primary-color) 100%);
-		transition: --button-primary-color .5s;
+// Velikostní varianty tlačítka. Specificita musí dosáhnout na .btn výše, proto
+// dvojice tříd; -lg je bootstrapí název pro totéž co -xl.
+.btn.btn-sm,
+.btn-group-sm > .btn {
+	--control-height: #{$control-height-sm};
+	--control-radius: #{$control-radius-sm};
+	--control-font: #{$btn-font-sm};
+	--btn-icon-size: #{$btn-icon-sm};
 
-		border: none;
-		color: white;
+	padding: 0 14px;
+	line-height: 1.25;
+	gap: 5px;
+}
 
-		&:hover {
-			--button-primary-color: var(--primaryColorDark20);
-		}
+// Stupeň pod škálou ovládacích prvků pro tlačítka v řádcích tabulek
+.btn.btn-xs {
+	--control-height: 28px;
+	--control-radius: var(--bs-border-radius-xs);
+	--control-font: #{$btn-font-xs};
+	--btn-icon-size: #{$btn-icon-xs};
+
+	padding: 0 10px;
+	gap: 4px;
+}
+
+.btn.btn-xl,
+.btn.btn-lg {
+	--control-height: #{$control-height-xl};
+	--control-radius: #{$control-radius-xl};
+	--control-font: #{$btn-font-xl};
+	--btn-icon-size: #{$btn-icon-xl};
+}
+
+// Ikona má velikost podle stupně tlačítka; :where nechá vyhrát .fa-lg a lokální úpravy
+:where(.btn) > i {
+	font-size: var(--btn-icon-size);
+}
+
+// Tlačítko jen s ikonou je čtverec o hraně výšky svého stupně
+.btn.btn-icon {
+	@include control-square;
+}
+
+// Projekt ladí barvy přes --fa-accent(-hover), --fa-on-accent, --fa-heading, --fa-text-strong, --fa-danger/success/warning, --fa-on-warning
+.btn.btn-primary {
+	$bg: var(--fa-accent, var(--primaryColor));
+	$hover: var(--fa-accent-hover, var(--primaryColorDark));
+	$text: var(--fa-on-accent, #fff);
+	$pressed: color-mix(in srgb, #{$hover} 85%, black);
+
+	@include button-colors($text, $bg, $bg, $text, $hover, $hover, $active-bg: $pressed, $active-border: $pressed);
+}
+
+.btn.btn-secondary {
+	$text: var(--onPrimaryColor, #fff);
+	$pressed: color-mix(in srgb, var(--primaryColorDark) 85%, black);
+
+	@include button-colors($text, var(--primaryColor), var(--primaryColor), $text, var(--primaryColorDark), var(--primaryColorDark), $active-bg: $pressed, $active-border: $pressed);
+}
+
+.btn.btn-success {
+	$bg: var(--fa-success, #{$success});
+	$hover: color-mix(in srgb, #{$bg} 85%, black);
+
+	@include button-colors(#fff, $bg, $bg, #fff, $hover, $hover);
+}
+
+.btn.btn-danger {
+	$bg: var(--fa-danger, #{$bg-danger});
+	$hover: color-mix(in srgb, #{$bg} 85%, black);
+	$pressed: color-mix(in srgb, #{$bg} 72%, black);
+
+	--btn-ring: #{$bg};
+
+	@include button-colors(#fff, $bg, $bg, #fff, $hover, $hover, $active-bg: $pressed, $active-border: $pressed);
+}
+
+// Varovná barva, ne akcent: u značky s červeným akcentem by varování splynulo s chybou
+.btn.btn-warning {
+	$bg: var(--fa-warning, #{$warning});
+	$hover: color-mix(in srgb, #{$bg} 85%, black);
+	$text: var(--fa-on-warning, #fff);
+
+	@include button-colors($text, $bg, $bg, $text, $hover, $hover);
+}
+
+// Obrysové tlačítko; -secondary je alias, nové šablony píšou -primary
+.btn.btn-outline-primary,
+.btn.btn-outline-secondary {
+	@include button-colors(
+		var(--fa-heading, var(--fa-text)),
+		transparent,
+		var(--fa-border),
+		var(--primaryColor),
+		transparent,
+		var(--primaryColor),
+		$active-bg: var(--fa-tint-primary, color-mix(in srgb, var(--primaryColor) 10%, var(--fa-surface)))
+	);
+}
+
+.btn.btn-outline-danger {
+	$danger: var(--fa-danger, #{$bg-danger});
+
+	--btn-ring: #{$danger};
+
+	@include button-colors(
+		$danger,
+		transparent,
+		color-mix(in srgb, #{$danger} 45%, var(--fa-border)),
+		$danger,
+		color-mix(in srgb, #{$danger} 8%, var(--fa-surface)),
+		$danger,
+		$active-bg: color-mix(in srgb, #{$danger} 16%, var(--fa-surface))
+	);
+}
+
+// Jemné tlačítko — zapuštěná plocha bez rámečku pro vedlejší akce v lištách
+.btn.btn-soft {
+	$text: var(--fa-heading, var(--fa-text));
+
+	@include button-colors($text, $secondary, transparent, $text, color-mix(in srgb, var(--fa-text-muted) 6%, #{$secondary}), transparent, $active-bg: color-mix(in srgb, var(--fa-text-muted) 14%, #{$secondary}));
+}
+
+// Bez podkladu pro málo důležité akce (Zpět, Zobrazit více)
+.btn.btn-ghost {
+	@include button-colors(var(--fa-text-strong, var(--fa-text)), transparent, transparent, var(--fa-heading, var(--fa-text)), $secondary, transparent, $active-bg: color-mix(in srgb, var(--fa-text-muted) 8%, #{$secondary}));
+}
+
+// Ikonové tlačítko na skle (rychlá lišta, boční panel) - poloprůhledná bílá s vrchní hranou skla
+.btn.btn-glass {
+	@include button-colors(
+		var(--fa-text),
+		color-mix(in srgb, var(--fa-surface) 45%, transparent),
+		color-mix(in srgb, var(--fa-heading, var(--fa-text)) 12%, transparent),
+		var(--fa-text-strong, var(--fa-text)),
+		color-mix(in srgb, var(--fa-surface) 70%, transparent),
+		color-mix(in srgb, var(--fa-heading, var(--fa-text)) 20%, transparent)
+	);
+
+	box-shadow: inset 0 1px 0 color-mix(in srgb, var(--fa-surface) 85%, transparent);
+	transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s, transform .1s;
+
+	&:active {
+		transform: scale(0.94);
 	}
+}
 
-	&.btn-outline-primary {
-		--bs-btn-color: var(--primaryColor);
-		--bs-btn-border-color: var(--primaryColor);
-		--bs-btn-hover-bg: var(--primaryColor);
-		--bs-btn-hover-border-color: var(--primaryColor);
-		--bs-btn-active-bg: var(--primaryColorDark);
-		--bs-btn-active-border-color: var(--primaryColorDark);
-		--bs-btn-disabled-color: var(--primaryColor);
-		--bs-btn-disabled-border-color: var(--primaryColor);
-		border: 1px solid var(--bs-btn-border-color);
-	}
+// Na zesvětleném skle tmavého režimu by tlačítko z plochy splynulo, proto světlý nádech
+:root[data-bs-theme="dark"] .btn.btn-glass {
+	// Barvu textu nechává, AI v liště ji má vlastní
+	--bs-btn-bg: color-mix(in srgb, #fff 6%, transparent);
+	--bs-btn-border-color: color-mix(in srgb, #fff 14%, transparent);
+	--bs-btn-hover-bg: color-mix(in srgb, #fff 12%, transparent);
+	--bs-btn-hover-border-color: color-mix(in srgb, #fff 24%, transparent);
+	--bs-btn-active-bg: var(--bs-btn-hover-bg);
+	--bs-btn-active-border-color: var(--bs-btn-hover-border-color);
 
-	&.btn-secondary {
-		color: $black;
-		background-color: transparent;
-		border-radius: 20px;
-		border: 1px solid var(--buttonSecondaryBorder, #D1E4E4);
+	box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent);
+}
 
-		&:active,
-		&:hover {
-			border: 1px solid var(--buttonSecondaryBorderHover, #A8CCCC);
-		}
-	}
+// Spinner v tlačítku je vidět jen během načítání
+.btn.loading {
+	cursor: progress;
+	pointer-events: none;
+}
 
-	&.btn-danger {
-		color: white;
-		background-color: $bg-danger;
+.btn .spinner-border {
+	width: 14px;
+	height: 14px;
+	border-width: 2px;
+}
 
-		&:active,
-		&:hover {
-			background-color: $bg-danger-dark-10;
-		}
-	}
+.btn:not(.loading) > .spinner-border {
+	display: none;
 }

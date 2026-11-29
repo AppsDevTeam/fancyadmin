@@ -5,12 +5,160 @@ global:
 
   flashes:
     close: Beru na vědomí
+    dismiss: Zavřít
     sortableError: Nové pořadí se nepodařilo uložit. Obnovte prosím stránku a zkuste to znovu.
+
+accordion:
+  active: Aktivní
+  inactive: Neaktivní
+
+datagrid:
+  a11y:
+    filter: 'Filtrovat podle sloupce %column%'
+    filterFrom: 'Filtrovat podle sloupce %column% - od'
+    filterTo: 'Filtrovat podle sloupce %column% - do'
+    perPage: Počet položek na stránku
+  filters: Filtry
+  bulk:
+    label: Hromadné akce
+    clear: Zrušit výběr
+    more: Další
+    actions: Akce
+    execute: Provést
+    selected:
+      one: '%count% vybraná položka'
+      few: '%count% vybrané položky'
+      many: '%count% vybraných položek'
+  columnFilters:
+    count: '{0}%formatted% záznamů|{1}%formatted% záznam|[2,4]%formatted% záznamy|[5,+Inf[%formatted% záznamů'
+    of: z
+    wholeGroup: '%group% (vše)'
+    activeFilters: Aktivní filtry
+    chipEdit: 'Upravit filtr %label%: %value%'
+    chipRemove: 'Odebrat filtr %label%'
+    default: výchozí
+    clearAll: Zrušit filtry
+    search: Hledat
+    searchPlaceholder: Hledat ve viditelných sloupcích
+    restoreDefault: Vrátit výchozí
+    moreActions: Další akce
+    moreFilters: Další filtry
+    moreFiltersActive: aktivní
+    editColumns: Upravit sloupce
+    columns: Sloupce
+    columnWidth: 'Šířka sloupce %column%'
+    width:
+      narrow: Úzký
+      auto: Auto
+      wide: Široký
+    moveUp: 'Posunout %column% výš'
+    moveDown: 'Posunout %column% níž'
+    showAll: Zobrazit vše
+    cancel: Zrušit
+    close: Zavřít
+    clear: Zrušit filtr
+    apply: Použít
+    clearAllFilters: Zrušit všechny filtry
+    emptyTitle: Žádný záznam neodpovídá filtrům
+    hiddenColumn: 'Sloupec %column% je skrytý, filtr na něm ale platí.'
+    showColumn: Zobrazit sloupec
+    filterValue: 'filtr: %value%'
+    contains: Obsahuje
+    all: Vše
+    yes: Ano
+    no: Ne
+    from: od
+    to: do
+    period: Období
+    periodPlaceholder: od - do
+    presetsLabel: Rychlá volba období
+    export:
+      button: Export
+      title: Export
+      format: Formát
+      visibleOnly: Jen sloupce zobrazené v tabulce
+      byEmail: Poslat na e-mail
+      email: E-mail
+      download: Stáhnout
+      send: Odeslat
+      invalidEmail: Zadejte platný e-mail.
+      sent: 'Export odejde na %email%.'
+      subject: 'Export: %name%'
+      body: 'V příloze je export „%name%“ (%count% záznamů) podle filtrů v administraci.'
+      link: 'Soubor si můžete stáhnout i po přihlášení do administrace: %link%'
+      purged: 'Soubor exportu už byl smazán, vyexportujte data znovu.'
+    presets:
+      title: Uložené sestavy
+      mine: Moje sestavy
+      shared: Sdílené sestavy
+      empty: Zatím tu nejsou žádné sestavy. Nastavte filtry a sloupce a uložte je tlačítkem Uložit sestavu.
+      private: Jen pro mě
+      sharedOwn: Sdílená s týmem
+      sharedBy: 'Sdílená · %author%'
+      teamShared: Sdílená s týmem
+      token: 'Sestava %name% - změnit'
+      tokenModified: 'Sestava %name%, upraveno - změnit'
+      modified: '· upraveno'
+      clear: Zrušit sestavu
+      edit: 'Upravit sestavu %name%'
+      delete: Smazat sestavu
+      deleteConfirm: 'Opravdu smazat sestavu %name%?'
+      saveButton: Uložit sestavu
+      saveChanges: 'Uložit změny do „%name%“'
+      saveAsNew: Nebo jako novou sestavu
+      name: Název sestavy
+      namePlaceholder: např. K expedici
+      visibility: Viditelnost
+      save: Uložit
+      saved: Sestava je uložená.
+      deleted: Sestava je smazaná.
+      nameRequired: Vyplňte název sestavy.
+      nameTaken: Sestavu s tímto názvem už máte.
+    preset:
+      today: Dnes
+      yesterday: Včera
+      last7: Posledních 7 dní
+      last30: Posledních 30 dní
+      thisMonth: Tento měsíc
+      lastMonth: Minulý měsíc
+      thisYear: Letos
+
+modal:
+  close: Zavřít
+
+widgets:
+  unavailable: Data zatím nejsou k dispozici.
+  checklist:
+    progress: Kompletace
+    missing: chybí
+  alerts:
+    empty: Nic k řešení.
+    more: 'Zobrazit všech %count%'
+    less: Zobrazit méně
+  detail: Zobrazit podrobnosti
+  empty: Za zvolené období nejsou žádná data.
+  breadcrumbs: Drobečková navigace
+  panel:
+    close: Zavřít seznam
+  period:
+    label: Období
+    submit: Zobrazit
+    today: Dnes
+    yesterday: Včera
+    thisWeek: Tento týden
+    last7Days: Posledních 7 dní
+    thisMonth: Tento měsíc
+    lastMonth: Minulý měsíc
+    thisQuarter: Toto čtvrtletí
+    thisYear: Tento rok
+    last12Months: Posledních 12 měsíců
 
 layout:
   sideMenu:
+    collapse: Sbalit
     user:
       logout: Odhlásit se
+      darkMode: Tmavý režim
   profileMenu:
     profile:
       edit: Editovat údaje
@@ -18,6 +166,146 @@ layout:
     back: zpět
     backToHomepage: zpět na hlavní stránku
     goToLogin: přejít na přihlášení
+  quickbar:
+    clear: Vymazat hledání
+    close: Zavřít
+    pin: Připnout panel - zůstane otevřený i po kliknutí na odkaz
+    unpin: Odepnout panel
+    resize: Šířka panelu
+    resizeHint: Tažením změníte šířku panelu, dvojklikem vrátíte původní
+    search:
+      title: Hledání
+      placeholder: Hledat
+      placeholderOpen: Hledat…
+      empty: Začněte psát a hledejte.
+      noResults: Nic jsme nenašli pro „%query%“.
+      select: Vybrat
+      open: Otevřít
+    ai:
+      label: AI asistent
+      title: AI asistent
+      newConversation: Nová konverzace
+      recent: Nedávné konverzace
+      back: Zpět do konverzace
+      emptyTitle: Nová konverzace
+      emptyText: Zeptejte se na data aplikace nebo si nechte připravit text zprávy.
+      noConversations: Zatím žádné konverzace.
+      untitled: Nová konverzace
+      unread: Nová odpověď
+      allConversations: Zobrazit všechny konverzace
+      loadingChat: Načítám AI asistenta…
+      unavailable: AI asistent teď není dostupný.
+      expand: Otevřít na celou stránku
+      shrink: Zmenšit
+      speakOn: Předčítat odpovědi nahlas
+      speakOff: Vypnout předčítání odpovědí
+      speakStop: Zastavit předčítání
+      speakUnavailable: Předčítání potřebuje spuštěnou aplikaci ADTalk
+      copyLink: Kopírovat odkaz na konverzaci
+      linkCopied: Odkaz zkopírován
+      search: Hledat v konverzacích
+      noResults: Nic jsme nenašli pro „%query%“.
+      today: Dnes
+      yesterday: Včera
+      week: Tento týden
+      older: Starší
+    notifications:
+      label: Notifikace
+      title: Notifikace
+      readAll: Označit vše jako přečtené
+      empty: Žádné notifikace
+    todo:
+      label: Úkoly
+      title: Moje úkoly
+      placeholder: Přidat úkol…
+      empty: Žádné úkoly
+    menu:
+      label: Menu
+      title: Menu
+    chat:
+      label: Chat
+      title: Chat
+      placeholder: Napsat zprávu…
+      send: Odeslat
+      search: Hledat konverzaci nebo kolegu
+      empty: Zatím žádné konverzace.
+      back: Všechny konverzace
+      colleague: Kolega
+      group: Skupina
+      more: Další možnosti
+      topic: Řešíme
+      topicClear: Ukončit
+      select: Vybrat zprávy
+      selected: 'Vybráno: %count%'
+      selectCancel: Zrušit
+      selectHint: Vyberte zprávy
+      channel: Kanál
+      privateChannel: Soukromý kanál
+      newChannel: Nový kanál
+      browseChannels: Procházet kanály
+      channelName: Název kanálu
+      channelPrivate: Soukromý
+      channelPrivateHint: Uvidí ho jen pozvaní členové.
+      channelMembers: Členové
+      channelMembersSearch: Hledat kolegu
+      channelCreate: Vytvořit kanál
+      channelsEmpty: Zatím žádné kanály.
+      channelMembersCount: 'Členů: %count%'
+      membersOne: '%count% člen'
+      membersFew: '%count% členové'
+      membersMany: '%count% členů'
+      membersList: Členové konverzace
+      memberYou: (vy)
+      memberAdd: Přidat člena
+      memberRemove: Odebrat z konverzace
+      memberRemoveConfirm: Odebrat
+      memberRemoveCancel: Zrušit
+      memberLeave: Opustit kanál
+      memberLeaveConfirm: Opustit
+      memberAdmin: správce
+      muted: Ztlumeno
+      channelJoin: Připojit
+      channelOpen: Otevřít
+      thread: Vlákno
+      threadBack: Zpět do konverzace
+      reply: Odpovědět ve vlákně
+      repliesOne: '%count% odpověď'
+      repliesFew: '%count% odpovědi'
+      repliesMany: '%count% odpovědí'
+      lastReply: 'poslední %time%'
+      actions: Další možnosti
+      pin: Připnout
+      unpin: Odepnout
+      pinned: 'Připnuté (%count%)'
+      remind: Připomenout později
+      remindMinutes: Za 20 minut
+      remindHour: Za hodinu
+      remindTomorrow: Zítra v 8:00
+      remindCustom: Vlastní čas…
+      remindSet: Nastavit
+      attach: Přiložit soubor
+      removeFile: Odebrat soubor
+      threads: Vlákna
+      threadsHint: Odpovědi ve vláknech, která sledujete
+      threadsEmpty: Zatím nesledujete žádné vlákno s odpověďmi.
+      newRepliesOne: '%count% nová odpověď'
+      newRepliesFew: '%count% nové odpovědi'
+      newRepliesMany: '%count% nových odpovědí'
+      threadNewsOne: Nové odpovědi ve vlákně
+      threadNewsFew: 'Nové odpovědi ve %count% vláknech'
+      threadNewsMany: 'Nové odpovědi v %count% vláknech'
+      threadNewsOpen: Zobrazit
+      follow: Sledovat
+      unfollow: Přestat sledovat
+      reminders: Připomenout později
+      remindersHint: Zprávy, ke kterým se máte vrátit
+      remindersEmpty: Nemáte žádné připomínky. Připomenout později najdete v nabídce zprávy pod třemi tečkami.
+      reminderDone: Hotovo
+    picker:
+      close: Zpět do konverzace
+      empty: Nic nenalezeno
+      short: Napište aspoň %count% znaky
+      suggestions: Návrhy
 aclResource:
   title:
     portal:
@@ -161,6 +449,11 @@ presenters:
       requireDigit: Vyžadovat číslici
       requireSpecialChar: Vyžadovat speciální znak
       sessionExpirationMinutes: Expirace session (minuty)
+      search: Vyhledávání
+      ai: AI asistent
+      todo: Úkoly
+      notifications: Notifikace
+      chat: Chat
 
   apiKeys:
     title: API klíče
@@ -475,6 +768,7 @@ aiChat:
     serviceUnavailable: "AI služba je dočasně nedostupná, zkuste to prosím za chvíli. (%detail%)"
     invalidExport: Neplatný odkaz na export.
     conversationNotFound: Konverzace nebyla nalezena.
+    piiCheckUnavailable: Zpráva nebyla odeslána AI - kontrola osobních údajů je teď nedostupná. Zkuste to prosím za chvíli.
     unexpected: Nastala neočekávaná chyba. Zkuste to prosím znovu.
     unknownModel: "Model „%model%“ není k dispozici."
     unknownEffort: "Úroveň přemýšlení „%effort%“ není k dispozici."
@@ -499,6 +793,7 @@ aiChat:
     welcomeSingle: Zeptejte se na cokoliv ohledně dat.
     exportCsv: Stáhnout CSV
     download: Stáhnout
+    open: Otevřít
     contextLabel: Kontext konverzace
     contextOk: Pamatuji si celou konverzaci.
     contextWarn: Konverzace je dlouhá, brzy začnu zapomínat její začátek.
@@ -527,6 +822,7 @@ aiChat:
     rateSave: Odeslat
     rateThanks: Děkujeme za zpětnou vazbu.
     rated: Hodnoceno
+    sentContent: Osobní údaje jsme před AI skryli - zobrazit, co AI dostala
     stop: Zastavit odpověď
     stopping: Zastavuji...
     interrupted: Zastaveno uživatelem
@@ -549,15 +845,11 @@ sidePanels:
     itemAdd: "Položka byla přidána."
     formSaved: "Formulář byl úspěšně uložen."
     closeConfirm: "Opravdu zavřít bez uložení?"
+    close: "Zavřít"
     closeConfirmText: "Změny ještě nejsou uložené. Chcete je zahodit, nebo pokračovat v úpravách?"
     closeConfirmDiscard: "Zahodit změny"
     closeConfirmContinue: "Pokračovat v úpravách"
 
-firebase:
-  notifications:
-    flashes:
-      success: Notifikace úspěšně povoleny.
-      disabled: Notifikace úspěšně zrušeny.
 
 keycloak:
   logout:
@@ -621,6 +913,123 @@ passkeys:
     lastKeyRequired: Poslední přihlašovací klíč nelze smazat, váš účet vyžaduje přihlášení klíčem.
     passwordSessionRevoked: Byli jste odhlášeni. Váš účet vyžaduje přihlášení přihlašovacím klíčem.
 
+tablets:
+  title: Tablety
+  newTablet: Nový tablet
+  pairing:
+    title: 'Spárování tabletu %name%'
+    scan: Na tabletu naskenujte QR kód (odkaz platí 15 minut a jen pro jedno spárování).
+    enable: 'Na otevřené stránce klepněte na <strong>Povolit notifikace</strong>.'
+    keepOpen: Stránku nechte otevřenou - formuláře se na ní otevřou samy.
+    ipad: Na iPadu nejdřív stránku přidejte na plochu (Sdílet → Přidat na plochu) a otevřete ji z plochy, jinak iPad notifikace nepovolí.
+  grid:
+    name: Název
+    state: Stav
+    lastSeenAt: Naposledy připojen
+    ready: Připraven
+    notificationsDisabled: Notifikace nepovolené
+    notificationsDisabledHint: Formulář se na tabletu zobrazí až po otevření nebo obnovení čekací stránky. Aby šel tablet i probudit, povolte na něm notifikace.
+    notPaired: Nespárovaný
+    pair: Spárovat
+    pairTitle: Spárovat tablet (QR kód)
+    disconnect: Odpojit
+    disconnectTitle: Odpojit tablet
+    disconnectConfirm: Opravdu odpojit tablet? Formuláře mu přestanou chodit, dokud ho znovu nespárujete.
+  form:
+    name: Název
+    namePlaceholder: např. Tablet recepce
+    submit: Uložit
+    errors:
+      nameRequired: Vyplňte název tabletu.
+      nameExists: 'Tablet %name% už existuje.'
+  messages:
+    disconnected: 'Tablet %name% byl odpojen.'
+    notPaired: 'Tablet %name% není spárovaný.'
+    notNotified: 'Tabletu %name% se nepodařilo poslat notifikaci. Otevřete nebo obnovte na něm čekací stránku - formulář na něj 10 minut čeká a zobrazí se na ní.'
+  device:
+    title: Tablet
+    loading: Připojuji tablet…
+    ready: Čekám na formulář.
+    readyHint: Stránku nechte otevřenou, formulář se otevře sám.
+    permission: Aby sem šlo posílat formuláře, povolte notifikace.
+    enable: Povolit notifikace
+    denied: Notifikace jsou v prohlížeči zakázané. Povolte je v nastavení prohlížeče pro tuto stránku a stránku obnovte.
+    unsupported: Tento prohlížeč notifikace nepodporuje.
+    unsupportedHint: Na iPadu přidejte stránku na plochu (Sdílet → Přidat na plochu) a otevřete ji z plochy. Na Androidu použijte Chrome.
+    error: Tablet se nepodařilo připojit. Zkontrolujte připojení k internetu a stránku obnovte.
+    reloadHint: Bez notifikací se formulář zobrazí po obnovení této stránky.
+    reload: Obnovit
+    notPaired: Tablet není spárovaný
+    notPairedHint: V administraci otevřete Tablety, u tabletu zvolte Spárovat a QR kód naskenujte tímto tabletem.
+    invalidPairingTitle: Neplatný odkaz
+    invalidPairing: Párovací odkaz je neplatný nebo vypršel
+    invalidPairingHint: Odkaz platí 15 minut a jen pro jedno spárování. V administraci (Tablety) zvolte u tabletu znovu Spárovat a naskenujte nový QR kód.
+    notificationForm: Formulář k vyplnění
+    notificationOpenForm: Klepněte pro otevření formuláře.
+    notificationOpenWaiting: Klepněte pro otevření čekací stránky.
+    privacyPolicy: Zásady zpracování a ochrany osobních údajů
+    install:
+      title: Přidejte si tablet na plochu
+      hint: Stránka se pak otevírá jako samostatná aplikace přes celou obrazovku.
+      button: Přidat na plochu
+      ios: V Safari klepněte na Sdílet a zvolte Přidat na plochu. Stránku pak otevírejte z plochy - jen tak půjdou povolit notifikace.
+  sign:
+    documents: Dokumenty k podpisu
+    signHere: Kliknutím podepsat
+    signed: Podepsáno
+    modalTitle: Podpis
+    hintDraw: Podepište se prstem, perem nebo myší do šedé plochy.
+    hintReuse: Použijte svůj předchozí podpis, nebo se podepište znovu.
+    hintSigned: Toto místo je podepsané. Podpis můžete změnit - nový platí jen pro toto místo.
+    caption: Váš podpis
+    restart: Začít znovu
+    redraw: Podepsat znovu
+    back: Zpět
+    use: Použít tento podpis
+    zoom: Přiblížení dokumentu
+    zoomIn: Přiblížit
+    zoomOut: Oddálit
+    zoomReset: Původní velikost
+    next: Další podpis
+    progress: "Podepsáno %signed% z %total%"
+    documentProgress: "%signed% z %total% podepsáno"
+    documentDone: Podepsáno
+    incomplete: Podepište prosím všechna vyznačená místa.
+    loadFailed: Dokument se nepodařilo načíst.
+    submit: Dokončit podpis
+    failed: Podpis se nepodařilo uložit. Zkuste to prosím znovu.
+    done: Podepsáno
+    doneThanks: Děkujeme. Tablet prosím vraťte obsluze.
+    doneBack: Zpět na čekací stránku
+  audit:
+    title: Auditní stopa podpisu
+    intro: Dokumenty v této obálce byly podepsány vlastnoručním podpisem na dotykovém zařízení. Záznam vznikl při dokončení podpisu a nese stejná ID a časy, jaké stojí pod podpisy v dokumentech.
+    envelope: Obálka
+    envelopeId: ID obálky
+    envelopeTitle: Název obálky
+    sender: Odesílatel
+    tablet: Zařízení
+    content: Obsah obálky
+    contentSummary: 'Dokumentů: %documents%, stran celkem: %pages%'
+    originalHash: 'Původní otisk (SHA256): %hash%'
+    finalHash: 'Finální otisk (SHA256): %hash%'
+    fileType: 'Typ souboru: %type%'
+    pages: 'Počet stran: %pages%'
+    signersCount: Podepisujících osob
+    timezone: Časové pásmo
+    state: Stav
+    completed: 'DOKONČENO %date%'
+    signers: Podepisující osoby
+    unnamedSigner: Podepisující
+    signed: PODEPSÁNO
+    sent: 'Dokumenty k podpisu poslal(a) %sender% na zařízení %tablet% v čase %date%.'
+    opened: 'Zařízení dokumenty otevřelo v čase %date%.'
+    identityOnSite: 'Totožnost podepisujícího ověřil(a) na místě %name%.'
+    signature: 'Podpis ID %id% na dokumentu #%document% proveden vlastnoručním podpisem na dotykovém zařízení, IP adresa %ip%, prohlížeč %browser%, datum a čas %date%.'
+    displayed: 'Během podepisování byly zobrazeny dokumenty: %documents%'
+    displayedNone: Stránka podpisu nenahlásila žádný zobrazený dokument.
+    hash: 'Otisk auditní stopy (SHA256): %hash%'
+    unknown: neuvedeno
 modules:
   web:
     navbar:
@@ -639,3 +1048,15 @@ modules:
           pageTitle: "Obnova hesla"
       flashFraud: "Bylo detekováno podezřelé chování."
       flashWrongToken: "Neplatný token"
+
+# Pole s biometrickým podpisem (BiometricSignatureInput, docs/biometric-signature.md)
+biometricSignature:
+  clear: "Vymazat podpis"
+  invalid: "Podpis se nepodařilo zachytit. Vymažte ho prosím a podepište se znovu."
+
+# Výchozí presentery a menu balíčku (UI/Presenters/Defaults)
+defaults:
+  menu:
+    administration: Správa
+  home:
+    title: Přehled

@@ -1,0 +1,13 @@
+{import 'icons.latte'}
+{define title}{_fcadmin.tablets.device.invalidPairingTitle}{/define}
+
+{* Sem se dostane jen neplatný párovací odkaz - platný přesměruje na čekací stránku *}
+{block content}
+
+<div class="tablet-device">
+	<span class="tablet-device-icon is-warning">{include icon, name: 'warning'}</span>
+	<h1>{_fcadmin.tablets.device.invalidPairing}</h1>
+	<p>{_fcadmin.tablets.device.invalidPairingHint}</p>
+</div>
+
+{/block}

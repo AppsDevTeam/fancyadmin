@@ -1,4 +1,5 @@
 @use 'sass:color';
+@use 'radius' as *;
 
 /* ====================
  *  Fonts
@@ -22,25 +23,83 @@ $fs-body: 0.9rem;
 $navbar-height: 80px;
 $side-panel-width: 70px;
 
-// border-radius
-$br-container: 20px;
-$br-element: 10px;
-$br-thumbnail: 3px;
-
 // inputs
 $padding-input: 15px;
 
-$paddingTableRowY: 18px;
+/* --------------------
+ *  Velikosti ovládacích prvků
+ *
+ *  Inputy, selecty, Tom Select a tlačítka mají tři velikosti na čtyřpixelové mřížce, zaoblení je stupeň škály výše.
+ *  Prvky si rozměry čtou z CSS proměnných --control-*, kontext (lišta, panel) je přenastaví bez přebíjení.
+ *  Třídy: .form-control-sm / výchozí / .form-control-xl.
+ * -------------------- */
+
+$control-height-sm: 32px;
+$control-radius-sm: var(--control-radius-sm);
+$control-padding-x-sm: 12px;
+$control-font-sm: 14px;
+
+$control-height: 40px;
+$control-radius: var(--control-radius-md);
+$control-padding-x: 16px;
+$control-font: 16px;
+
+// xl odpovídá rozměrům, které měly prvky dřív jako jediné (49px/20px); výška
+// je srovnaná na 48px, ať nevypadává z mřížky — rozdíl není okem postřehnutelný.
+$control-height-xl: 48px;
+$control-radius-xl: var(--control-radius-xl);
+$control-padding-x-xl: 20px;
+$control-font-xl: 16px;
+
+// Písmo tlačítek je o stupeň menší než v poli stejné výšky, krátký tučný popisek se tak čte klidněji
+$btn-font-xs: 0.8125rem;
+$btn-font-sm: 0.875rem;
+$btn-font: 0.9375rem;
+$btn-font-xl: 1rem;
+// Ikona o pixel větší než text (ikony FA jsou opticky menší než písmena), celé pixely kvůli ostrosti
+$btn-icon-xs: 14px;
+$btn-icon-sm: 15px;
+$btn-icon: 16px;
+$btn-icon-xl: 17px;
+
+// Buňky gridu i hlavičky mají odsazení ze všech stran stejné a nezávislé na odsazení
+// karty ($cardPadding) — drží tím jeden rytmus i v užších kartách a panelech.
+$paddingTableRowY: 12px;
+$paddingTableRowX: 12px;
+$paddingTableHeadY: 12px;
+
+// Ikony Font Awesome se v šablonách píšou několika způsoby (.fa, .fas, .fa-solid,
+// .fa-regular…), samotné .fa je proto nechytí všechny. Vybíráme je podle libovolné
+// fa- třídy; :is() drží specificitu na úrovni jedné třídy, takže se pravidla chovají
+// stejně jako dřív s .fa.
+$faIcon: ':is(.fa, [class*="fa-"])';
+
+// Písmo v gridu je menší než v běžném textu — tabulka je hustý obsah a menší
+// stupeň pustí do stejné šířky víc sloupců. Výšku řádku neovlivní, tu drží
+// odsazení buňky a řádkování.
+$gridFontSize: 15px;
+
+// Ikony akcí v řádku gridu (tabulkového i stromového) — menší než text řádku,
+// jsou to ovládací prvky, ne obsah.
+$gridActionIconSize: 15px;
 $cardPadding: 30px;
 
-$input-color-focus: #F2F3F6;
+$input-color-focus: var(--fa-input-focus);
 
 @forward 'bootstrap/scss/bootstrap' with (
   $body-color: #333333 !default,
   // buttons
   $btn-font-size: $fs-body !default,
   $btn-line-height: normal !default,
-  $btn-border-radius: $br-container !default,
+  $border-radius: $border-radius !default,
+  $border-radius-sm: $border-radius-sm !default,
+  $border-radius-lg: $border-radius-lg !default,
+  $border-radius-xl: $border-radius-xl !default,
+  $border-radius-xxl: $border-radius-xxl !default,
+  $border-radius-pill: $border-radius-pill !default,
+  $card-border-radius: var(--bs-border-radius-lg) !default,
+  $badge-border-radius: var(--bs-border-radius-pill) !default,
+  $form-check-input-border-radius: var(--bs-border-radius-xxs) !default,
   $btn-padding-y: 15px !default,
   $btn-padding-x: 25px !default,
   $component-active-bg: var(--primaryColor) !default,
@@ -66,17 +125,21 @@ $secondary-darker: var(--secondaryColorDarker);
 $tertiary: var(--tertiaryColor);
 $tertiary-text: var(--tertiaryTextColor);
 
-$background: white;
-$background-dark: color.adjust($background, $lightness: -5%);
-$background-darker: color.adjust($background, $lightness: -10%);
+// Neutrální barvy jsou CSS proměnné (definice níže v :root), aby je tmavý
+// režim mohl přepsat - Sass hodnoty se zapečou při kompilaci.
+$background: var(--fa-surface);
+$background-dark: var(--fa-surface-hover);
+$background-darker: var(--fa-surface-active);
+$row-hover: var(--fa-row-hover);
 
 $login-background: var(--loginBackground);
 
-$heading-color: #333333;
-$black: #333333;
-$text-primary: #333333;
-$xxx: #acacac;
-$color-light-gray: #E7E6E9;
+$heading-color: var(--fa-text);
+$black: var(--fa-text);
+$text-primary: var(--fa-text);
+$text-muted: var(--fa-text-muted);
+$xxx: var(--fa-text-faint);
+$color-light-gray: var(--fa-border);
 
 $success: rgb(40, 200, 133);
 $warning: rgb(249, 179, 0);
@@ -93,4 +156,114 @@ $bg-danger-dark-10: color.adjust($bg-danger, $lightness: -10%);
 :root {
   --secondaryColorDark: white;
   --secondaryColorDarker: #e8e8e8;
+
+  // Neutrální paleta - plochy (karty, gridy, panely), text, rámečky
+  --fa-surface: #ffffff;
+  --fa-surface-hover: #f2f2f2;
+  --fa-surface-active: #e6e6e6;
+  --fa-text: #333333;
+  --fa-text-muted: #878787;
+  --fa-text-faint: #acacac;
+  --fa-border: #DDDDDD;
+  // Jemný oddělovač (rámeček bubliny chatu), slabší než rámeček
+  --fa-line: #F0F0F1;
+  --fa-input-focus: #F2F3F6;
+  --fa-shadow-color: rgba(0, 0, 0, 0.15);
+  // Linka a stín u okraje vodorovně rolovaného gridu (sticky sloupec, akce)
+  --fa-scroll-edge: var(--fa-border);
+  --fa-scroll-shadow-extra: transparent;
+  --fa-scroll-shadow: rgba(0, 0, 0, 0.2);
+  --fa-backdrop: rgba(0, 0, 0, 0.3);
+}
+
+// Tmavý režim - html[data-bs-theme=dark] nastavuje inline skript v @layout.latte.
+// Bootstrap 5.3 si podle atributu přebarví sám své komponenty, tady jsou plochy
+// fancyadminu a barvy, které projekt jinak posílá z configu (fancyadmin.colors) -
+// :root[...] má vyšší specificitu než inline :root z layoutu. Vlastní tmavé barvy
+// si projekt nastaví přes fancyadmin.darkColors.
+:root[data-bs-theme="dark"] {
+  color-scheme: dark;
+
+  --fa-surface: #1f1d22;
+  --fa-surface-hover: #29262d;
+  --fa-surface-active: #34303a;
+  --fa-text: #e6e3e8;
+  --fa-text-muted: #a39ca8;
+  --fa-text-faint: #7b7480;
+  --fa-border: #3a363f;
+  --fa-line: #2b2830;
+  --fa-input-focus: #2b2830;
+  --fa-shadow-color: rgba(0, 0, 0, 0.5);
+  // Na tmavé ploše jedna vrstva černého stínu skoro zaniká
+  --fa-scroll-edge: var(--fa-border);
+  --fa-scroll-shadow-extra: #000;
+  --fa-scroll-shadow: #000;
+  --fa-backdrop: rgba(0, 0, 0, 0.55);
+
+  --bs-body-bg: #17161a;
+  --bs-body-color: var(--fa-text);
+  --bs-heading-color: var(--fa-text);
+  --bs-border-color: var(--fa-border);
+
+  --backgroundColor: #17161a;
+  --secondaryColor: #26232a;
+  --secondaryColorDark: #2e2a33;
+  --secondaryColorDarker: #3a363f;
+  --inputBorder: 1px solid #3a363f;
+  --inputFocusBorder: 1px solid #4a4550;
+  --inputFocusBackground: #2e2a33;
+  --loginBackground: #1f1d22;
+  --loginBackgroundInput: #26232a;
+  --loginBackgroundInputFocus: #2e2a33;
+  --loginInputTextColor: var(--fa-text);
+  --loginPageBackground: #17161a;
+  --loginPageTextColor: var(--fa-text);
+}
+
+// Krytí místo mixu s plochou — sedí na jakémkoli podkladu; na body kvůli značkovým barvám
+body {
+  --fa-row-hover: color-mix(in srgb, color-mix(in srgb, var(--primaryColor) 50%, var(--fa-text)) 8%, transparent);
+}
+
+// Čtverec jen s ikonou o hraně výšky stupně; mimo .btn bere výchozí stupeň
+@mixin control-square {
+	width: var(--control-height, #{$control-height});
+	height: var(--control-height, #{$control-height});
+	padding: 0;
+	font-size: calc(var(--control-height, #{$control-height}) * 0.4);
+}
+
+// Položka každého rozbaleného seznamu (Tom Select, seznamy flatpickru) — rozměr jen tady, ať se nerozjedou
+// Křížek pro vymazání pole hledání (grid, rychlá lišta); zobrazení řeší kontext, jen když je co mazat
+@mixin field-clear($right: var(--control-padding-x, #{$control-padding-x})) {
+	display: none;
+	position: absolute;
+	top: 0;
+	right: $right;
+	bottom: 0;
+	align-items: center;
+	z-index: 10;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	line-height: 1;
+	color: var(--fa-text-faint);
+	text-decoration: none;
+	cursor: pointer;
+
+	// Tenký řez i u fa-solid (grid ho má ze šablony datagridu), plný by v poli vystupoval
+	> i {
+		font-weight: 400;
+	}
+
+	&:hover {
+		color: var(--fa-text-muted);
+	}
+}
+
+@mixin dropdown-option($height: $control-height, $padding-x: $control-padding-x, $important: false) {
+	$flag: if($important, !important, null);
+	padding: calc((#{$height} - 20px) / 2) #{$padding-x} $flag;
+	line-height: 20px $flag;
+	font-size: 14px $flag;
 }

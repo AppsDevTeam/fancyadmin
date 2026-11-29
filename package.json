@@ -1,11 +1,9 @@
 {
   "dependencies": {
-    "@firebase/messaging": "^0.12.11",
     "@fortawesome/fontawesome-free": "^6.7.2",
     "@popperjs/core": "^2.11.8",
     "@regru/jquery-menu-aim": "^1.0.0",
-    "adt-js-components": "^1.7.0",
-    "adt-nette-ajax": "^1.0.0",
+    "adt-js-components": "^3.5.0",
     "autoprefixer": "^10.4.20",
     "bootstrap": "^5.3.3",
     "chart.js": "^4.4.4",
@@ -13,12 +11,10 @@
     "codemirror": "^5",
     "daterangepicker": "^3.1.0",
     "fabric": "^6.5.3",
-    "firebase": "8.10.1",
-    "forms-replicator": "github:AppsDevTeam/replicator#master",
+    "flatpickr": "^4.6.13",
     "jquery": "^3.7.1",
     "jquery-ui-bundle": "^1.12.1-migrate",
-    "nette-forms": "^3.5.0",
-    "nette.ajax.js": "github:appsdevteam/nette.ajax.js#fix-nette-32",
+    "naja": "^3.3.3",
     "postcss": "^8.4.47",
     "sass": "^1.79.4",
     "ua-parser-js": "^1.0.39"
@@ -26,8 +22,10 @@
   "packageManager": "yarn@3.2.0",
   "devDependencies": {
     "@rollup/plugin-inject": "^5.0.5",
+    "jsdom": "^26.1.0",
     "sass-embedded": "^1.95.1",
     "vite": "^6.4.0",
+    "vitest": "^5.1.0",
     "yarn-upgrade-all": "^0.7.4"
   },
   "resolutions": {
@@ -44,7 +42,8 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "dev": "vite",
-    "watch": "vite build --mode development --watch"
+    "watch": "vite build --mode development --watch",
+    "test": "vitest run"
   },
   "name": "adt-fancyadmin",
   "description": "Fancy visual and useful components for administration",

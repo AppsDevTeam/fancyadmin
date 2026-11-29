@@ -1,4 +1,5 @@
 import { showSortableError } from './flashes';
+import { ajax, onContentLoaded } from './naja';
 
 // Explicit global: ublaboo renders inline scripts that call datagridSortable().
 // ESM modules are strict, so the previous implicit global assignment threw.
@@ -32,16 +33,8 @@ window.datagridSortable = function($el) {
             if (next_id !== null) {
                 data[(component_prefix + '-next_id').replace(/^-/, '')] = next_id;
             }
-            return $.nette.ajax({
-                type: 'GET',
-                url: url,
-                data: data,
-                error: function(jqXHR, textStatus, errorThrown) {
-                    if (errorThrown !== 'abort') {
-                        showSortableError();
-                    }
-                }
-            });
+            // chybu ohlásí sama, obecnou hlášku projektu vynechá
+            return ajax(url, data, { ownErrorHandler: true }).catch(showSortableError);
         },
         helper: function(e, ui) {
             ui.children().each(function() {
@@ -52,7 +45,7 @@ window.datagridSortable = function($el) {
     });
 };
 
-$.nette.ext('live').after(function (el) {
+onContentLoaded(function (el) {
     return datagridSortable(el);
 });
 
@@ -74,8 +67,23 @@ $(document).on('sortstart', '.datagrid [data-sortable]', (e, ui) => {
 	});
 });
 
+/**
+ * Bez pole Hledat kreslí knihovna řádek filtrů rozbalený (`collapse show`). Lišta s tlačítkem Filtry
+ * (DataGridFilters.latte) nese stav ze serveru; do načtení JS řádek schová CSS, tady ho předáme Bootstrapu.
+ */
+export function initCollapsedFilters($el) {
+	$el.find('.datagrid-filters-bar--collapsed').addBack('.datagrid-filters-bar--collapsed').each((index, bar) => {
+		const target = bar.querySelector('[data-bs-target]')?.dataset.bsTarget;
+		bar.parentElement.querySelectorAll(':scope > ' + target).forEach((filters) => filters.classList.remove('show'));
+		bar.classList.remove('datagrid-filters-bar--collapsed');
+	});
+}
+
+onContentLoaded(initCollapsedFilters);
+
+// Nativní klik: jQuery .click() na odkazu spustí jen jQuery handlery, Naja na něj neslyší
 $(document).on('hidden.bs.collapse', '.datagrid form > .collapse', (e) => {
-	$(e.currentTarget).closest('form').find('.reset-filter').click();
+	$(e.currentTarget).closest('form').find('.reset-filter').get(0)?.click();
 });
 
 /**
@@ -140,11 +148,17 @@ $(document).on('click', '.click-line-detail-no-link ' + treeRowSelector, (e) => 
 });
 
 $(document).on('click', 'tbody tr:not(.row-item-detail) td:not(.col-action)', function (event) {
-	if (event.target.tagName.toLowerCase() === 'a' || $(event.target).hasClass('menu-open-button')) {
-		return;  // Klik byl na odkaz, takže nevyvoláváme žádnou akci.
+	// Odkaz, tlačítko i prvek formuláře dělá své, detail řádku nepřepíná - ani klik na ikonu uvnitř nich
+	if ($(event.target).closest('a, button, input, select, textarea, label, .dropdown-menu, .menu-open-button', this).length) {
+		return;
 	}
 
 	let $tr = $(this).parent();
+
+	// Rozbalený smí být jen jeden detail — ostatní v tabulce zavřeme
+	$tr.closest('tbody').find('tr.row-item-detail.toggled').not($tr.next())
+		.removeClass('toggled')
+		.find('.item-detail-content').css('display', 'none');
 
 	if ($tr.next().hasClass('toggled')) {
 		$tr.next().removeClass('toggled');

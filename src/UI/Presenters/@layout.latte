@@ -1,10 +1,24 @@
 {varType ADT\FancyAdmin\Model\Security\SecurityUser $user}
 
 <!DOCTYPE html>
-<html lang="cs">
+<html lang="cs" data-radius="{$radius}">
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+	{* Barevný režim se musí nastavit dřív, než se načte CSS - jinak by stránka
+	   problikla světlou. Volba uživatele (light/dark) je v localStorage, bez ní
+	   se řídí systémem. Storage key sdílený s themeToggle.js/STORAGE_KEY. *}
+	<script n:nonce>
+		(function () {
+			var theme = null;
+			try { theme = localStorage.getItem('fancyadmin-theme'); } catch (e) {}
+			if (theme !== 'light' && theme !== 'dark') {
+				theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+			}
+			document.documentElement.setAttribute('data-bs-theme', theme);
+		})();
+	</script>
 
 	<title n:snippet="title">{ifset title}{include title|stripHtml} | {/ifset}{$projectName}</title>
 
@@ -61,19 +75,44 @@
 					{/if}
 				}
 			</style>
+			{* Přepisy pro tmavý režim (fancyadmin.darkColors). Specificita
+			   :root[data-bs-theme] přebije světlé :root výše i výchozí tmavou
+			   paletu z _variables.scss, která je načtená dřív. *}
+			<style n:if="!empty($darkColors ?? [])">
+				:root[data-bs-theme="dark"] {
+					{foreach $darkColors as $name => $value}
+						{foreach ['ternaryColor' => ['tertiaryColor'], 'ternaryTextColor' => ['tertiaryTextColor'], 'textColor' => ['bs-body-color', 'bs-heading-color']][$name] ?? [$name] as $cssVar}
+							--{$cssVar|noescape}: {$value|noescape};
+						{/foreach}
+					{/foreach}
+				}
+			</style>
 		{/if}
 	{/block}
 </head>
 
 <body
+	class="menu-wide"
 	data-app-body
+	data-fancyadmin-layout="{$primaryTemplate ? 'primary' : 'plain'}"
 	data-project="{$project}"
 	data-adt-js-components="{$jsComponentsConfig}"
-	data-adt-messaging
+	n:attr="data-fancyadmin-push: $pushSubscription ?? null"
 	data-adt-translate
 	data-adt-safari-support
 	data-summernote-upload="{$summernoteUpload ?? ''}"
 >
+{* Preload menu-collapsed z localStorage synchronně během HTML parse, aby se
+   předešel FOUC - bez toho page vždy rendruje jako rozbalená a sideMenu.js
+   ji sbalí až po DOM ready. Storage key sdílený s sideMenu.js/STORAGE_KEY. *}
+<script n:nonce>
+	(function () {
+		try {
+			var s = JSON.parse(localStorage.getItem('fancyadmin-side-menu')) || {};
+			if (s.collapsed !== false) document.body.classList.add('menu-collapsed');
+		} catch (e) {}
+	})();
+</script>
 <div hidden data-fcadmin-dialog data-confirm="{_fcadmin.dialog.confirm}" data-cancel="{_fcadmin.dialog.cancel}" data-close="{_fcadmin.dialog.close}"></div>
 <div n:snippet="body">
 	<div data-adt-translate></div>
@@ -81,7 +120,10 @@
 	{if $primaryTemplate}
 		{block menu}
 			{include @sideMenu.latte}
-			{include @mobileMenu.latte}
+			{* S rychlou lištou je navigace na mobilu v jejím okně Menu *}
+			{if empty($quickbarItems) && empty($quickbarMobileMenu)}
+				{include @mobileMenu.latte}
+			{/if}
 		{/block}
 
 		<div class="container-fluid delay-animate container-main" data-app-container>
@@ -123,7 +165,7 @@
 {*					</div>*}
 {*					<hr />*}
 {*					<ul style="list-style-type: decimal;margin: 10px 0;">*}
-{*						<li>Klikněte na ikonu <i class="fa-regular fa-arrow-up-from-square"></i></li>*}
+{*						<li>Klikněte na ikonu <i class="fa-solid fa-arrow-up-from-bracket"></i></li>*}
 {*						<li>Vyberte možnost <b>Přidat na plochu</b></li>*}
 {*					</ul>*}
 {*				</div>*}
@@ -131,15 +173,30 @@
 		</div>
 
 		<div class="side-panel-template-backdrop"></div>
-		<div class="side-panel-template-container">
+		<div class="side-panel-template-container" tabindex="-1">
+			<div class="side-panel-template-header">
+				<span class="side-panel-template-avatar" hidden></span>
+				<div class="side-panel-template-heading">
+					<h2 class="side-panel-template-title"></h2>
+					<div class="side-panel-template-subtitle" hidden></div>
+				</div>
+				<button type="button" class="btn btn-icon btn-sm btn-glass side-panel-template-close" title="{_fcadmin.sidePanels.control.close}" aria-label="{_fcadmin.sidePanels.control.close}"><i class="fa-solid fa-xmark"></i></button>
+			</div>
 			{snippet sidePanel}{/snippet}
-			<button type="button" class="btn-close"></button>
 		</div>
 		<div class="side-panel-template-backdrop side-panel-template-backdrop--stacked"></div>
-		<div class="side-panel-template-container side-panel-template-container--stacked">
+		<div class="side-panel-template-container side-panel-template-container--stacked" tabindex="-1">
+			<div class="side-panel-template-header">
+				<span class="side-panel-template-avatar" hidden></span>
+				<div class="side-panel-template-heading">
+					<h2 class="side-panel-template-title"></h2>
+					<div class="side-panel-template-subtitle" hidden></div>
+				</div>
+				<button type="button" class="btn btn-icon btn-sm btn-glass side-panel-template-close" title="{_fcadmin.sidePanels.control.close}" aria-label="{_fcadmin.sidePanels.control.close}"><i class="fa-solid fa-xmark"></i></button>
+			</div>
 			{snippet sidePanelStacked}{/snippet}
-			<button type="button" class="btn-close"></button>
 		</div>
+
 	{else}
 		<div class="bg-primary-variant container-login">
 			<div class="wrap-login">
@@ -164,7 +221,7 @@
 
 				{include content}
 
-				{if !$user->isLoggedIn() && !$presenter->isLinkCurrent(':Portal:Sign:in')}
+				{if !$user->isLoggedIn() && !$isSignInPage}
 					<p class="text-center"><a n:href=":Portal:Sign:in" class="linkOnCard">{_'fcadmin.layout.links.goToLogin'}</a></p>
 				{/if}
 			</div>
@@ -174,17 +231,19 @@
 		</div>
 	{/if}
 
-	<div n:snippet="flashes" class="snippet-flashes" data-close-label="{_fcadmin.global.flashes.close}" data-sortable-error="{_fcadmin.global.flashes.sortableError}">
-		<div n:foreach="$flashes as $flash" n:class="alert, 'alert-' . $flash->type" data-close-duration={$flash->closeDuration}>
-			<div class="alert-text d-block">{$flash->message|noescape}</div>
-			<div class="alert-close-btn-wrapper">
-				<button class="alert-close-btn">
-					{_fcadmin.global.flashes.close}
-				</button>
-			</div>
-		</div>
+	{* Jen data pro flashes.js, ten z nich udělá zprávy v .flash-stack *}
+	<div n:snippet="flashes" class="flash-source" hidden>
+		{include '@flashSource.latte'}
 	</div>
 </div>
+{* Rychlá lišta mimo snippet body - ajaxový přechod na jinou stránku ji nepřekreslí, takže
+   otevřený panel (AI asistent, chat) i rozepsaný text zůstanou. Zvýraznění aktuální položky
+   menu lišty má vlastní snippet quickbarMenu. *}
+{if $primaryTemplate && (!empty($quickbarItems) || !empty($quickbarMobileMenu))}
+	{include @quickbar.latte}
+{/if}
+{* Flash zprávy mimo snippet body - ajaxový přechod je nezavře *}
+<div class="flash-stack" aria-live="polite" data-action-label="{_fcadmin.global.flashes.close}" data-close-label="{_fcadmin.global.flashes.dismiss}" data-sortable-error="{_fcadmin.global.flashes.sortableError}"></div>
 {snippet modals}
 	{block modals}{/block}
 {/snippet}

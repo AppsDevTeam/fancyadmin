@@ -1,4 +1,5 @@
 @use 'variables' as *;
+@use 'radius';
 
 @each $size, $container-max-width in $container-max-widths {
 	.maxw-#{$size} {
@@ -6,19 +7,26 @@
 	}
 }
 
+:root {
+	@include radius.radius-root-vars;
+}
+
+@include radius.radius-modes;
+@include radius.radius-bootstrap-fixes;
+
 
 /* ====================
  *  Universal classes
  * ==================*/
 
 h1, .h1 {
-	font-size: 40px;
+	font-size: 34px;
 	font-weight: 500;
 	margin-bottom: 0;
 }
 
 h2, .h2 {
-	font-size: 30px;
+	font-size: 28px;
 	font-weight: 500;
 	margin-bottom: 0;
 }
@@ -29,7 +37,7 @@ h2, .h2 {
 
 @include media-breakpoint-down(sm) {
 	h1, .h1 {
-		font-size: 30px;
+		font-size: 28px;
 	}
 
 	h2, .h2 {

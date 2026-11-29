@@ -10,7 +10,7 @@ use ADT\AiChat\Entity\ConversationInterface;
  * Konverzace s AI asistentem (adt/ai-chat), patří jedné identitě.
  *
  * Rozhraní nedědí Entity - jeho getId() se s getId() z ConversationInterface
- * neslučuje. Entitu Entity dostane od BaseEntity projektu, viz README (sekce 28).
+ * neslučuje. Entitu Entity dostane od BaseEntity projektu, viz README (AI asistent).
  */
 interface AiConversation extends ConversationInterface
 {

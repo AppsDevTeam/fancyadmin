@@ -4,4 +4,6 @@ $fa-font-path: '../webfonts' !default;
 
 @use '@fortawesome/fontawesome-free/scss/fontawesome' with ($fa-font-path: $fa-font-path);
 @use '@fortawesome/fontawesome-free/scss/solid' with ($fa-font-path: $fa-font-path);
+// Regular (nevyplněný obrys) má ve Free jen zlomek ikon - používá se jen tam, kde ho Free
+// má; ikony z projektu (menu, rychlá lišta, akce gridu) a ostatní jsou solid.
 @use '@fortawesome/fontawesome-free/scss/regular' with ($fa-font-path: $fa-font-path);

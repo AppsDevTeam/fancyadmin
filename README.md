@@ -263,7 +263,7 @@ declare(strict_types=1);
 namespace App\Model\Entities;
 
 use ADT\FancyAdmin\Model\Entities\AclTrait;
-use ADT\FancyAdmin\Model\Entities\Traits\CreatedByInterface;
+use ADT\FancyAdmin\Model\Entities\Traits\CreatedByNullableInterface;
 use ADT\FancyAdmin\Model\Entities\Traits\UpdatedByInterface;
 use App\Model\Entities\Abstract\BaseEntity;
 use Doctrine\ORM\Mapping as ORM;
@@ -271,14 +271,15 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 class Acl extends BaseEntity
     implements \ADT\FancyAdmin\Model\Entities\Acl,
-               CreatedByInterface,
+               CreatedByNullableInterface,
                UpdatedByInterface
 {
 	use AclTrait;
 }
 ```
 
-**AclTrait poskytuje:** `role` (N:1 AclRole), `resource` (N:1 AclResource), `isActive`, timestamps
+**AclTrait poskytuje:** `role` (N:1 AclRole), `resource` (N:1 AclResource), `isActive`, timestamps.
+Autor je nepovinný (ACL vzniká i bez přihlášeného uživatele - seed, migrace, konzole), `acl.created_by_id` je nullable.
 
 ### 3.7 Configuration
 
@@ -387,9 +388,33 @@ fancyadmin:
 	personalDataAclResource: App\Model\Entities\Enums\AclResourceNameEnum::PERSONAL_DATA
 ```
 
+### 4.1 Práva presenterů a akcí (`AuthPresenterTrait`)
+
+Presenter s `AuthPresenterTrait` vyžaduje resource `<modul>.<presenter>` (např. `admin.order`).
+Akci nebo signál lze místo toho svázat s vlastním resource atributem:
+
+```php
+#[SecurityCheckAttribute(AclResourceNameEnum::EXPORTS)]
+public function actionExport(): void {}
+```
+
+- Atribut se hledá na `action<Akce>()`; akce, která má jen `render<Akce>()`, ho nese na ní.
+  Akce bez obou metod atribut nemá a platí resource presenteru.
+- Když akce atribut má, resource presenteru se už nekontroluje.
+- Signál (`handle<Signál>()`) se svým atributem se kontroluje navíc k akci.
+- Atribut jde opakovat - akce pak vyžaduje všechna uvedená práva (např. resource presenteru i jemné právo).
+
 ---
 
 ## 5. Query třídy
+
+> **Výchozí query (bez kódu v projektu).** Pro každou query z tabulky `FancyAdminExtension::DEFAULT_QUERIES`
+> zaregistruje rozšíření výchozí třídu z `ADT\FancyAdmin\Model\Queries\Defaults` (i s továrnou), když projekt
+> vlastní továrnu nemá a v `%appDir%/Model/Entities` má právě jednu entitu s odpovídajícím rozhraním. Projekt tak
+> píše jen query, které opravdu mění (filtr podle uživatele nebo účtu, výchozí řazení, vlastní metody) - třída
+> a továrna podle příkladů níže, vlastní továrna (`search` v neonu) má vždy přednost. Výchozí query mají prázdný
+> filtr podle uživatele i účtu (kromě těch, kde ho definuje trait, např. `AclRoleQueryTrait`). Dvě entity se
+> stejným rozhraním jsou chyba při kompilaci kontejneru - pak je potřeba vlastní query.
 
 Fancyadmin vyžaduje QueryObject pattern z `adt/doctrine-components`. Každý query objekt:
 - dědí z BaseQuery (rozšiřuje `ADT\DoctrineComponents\QueryObject\QueryObject`)
@@ -739,7 +764,46 @@ class RouterFactory
 
 ---
 
+> **Výchozí formuláře a gridy.** Stejně jako query: pro továrny z `FancyAdminExtension::DEFAULT_COMPONENTS`
+> zaregistruje rozšíření výchozí třídu z `…\UI\Components\Forms\Defaults`, resp. `…\Grids\Defaults`, když projekt
+> vlastní továrnu nemá a má entitu, na které formulář nebo grid stojí. Výchozí formuláře mají renderer
+> s `data-adt-submit-form`, výchozí gridy berou hledaný výraz z adresy jako filtr `search`. Vlastní třída
+> projektu (a její továrna v `search` neonu) má přednost - píší se jen ty, které projekt mění. Továrnu musí
+> zaregistrovat `services`/`search` nebo rozšíření v `loadConfiguration` - továrnu přidanou až v `beforeCompile`
+> jiného rozšíření výchozí třídy nevidí a kontejner skončí na dvou službách téhož typu.
+>
+> Formulář projektu může dědit z `Defaults\DefaultBaseForm`, resp. grid z `Defaults\DefaultBaseGrid` místo
+> vlastních základů. EntityManager je tam `$this->getEntityManager()` (property `$em` vlastního `BaseForm`
+> projektu v nich není).
+
 ## 14. Portal Presentery
+
+> **Výchozí presentery.** Rozšíření vymění továrnu presenterů za `FancyAdminPresenterFactory`: presenter
+> projektu podle mapování (`application: mapping`) má přednost, a když neexistuje, použije se výchozí presenter
+> z `ADT\FancyAdmin\UI\Presenters\Defaults` (`FancyAdminExtension::DEFAULT_PRESENTERS`): v `Portal` `Sign`,
+> v modulu z `defaultBackofficeRoute` `Home`, `Accounts`, `Acl`, `AclRoles`, `ChangeLogs`, `Identities`,
+> `Profile`, `Sso`, v modulu z `defaultCustomerRoute` `Home`, `Account`, `Profile`, `Profiles`. Ostatní presentery
+> (API klíče, AI, Keycloak, tablety, konfigurace, exporty, error presenter) píše projekt jako dosud. Vlastní
+> továrna presenterů projektu (jiná třída) výchozí presentery vypne.
+>
+> Vlastní presenter projektu může dědit z `Defaults\AuthPresenter`, resp. `Defaults\BasePresenter` místo
+> vlastních základů. **Menu** (`NavbarMenuFactory`, `UserMenuFactory`) se u výchozích presenterů hledá nejdřív
+> v namespace presenterů projektu podle mapování (`App\UI\Portal\Backoffice\Presenters\NavbarMenuFactory`),
+> pak se použije výchozí menu balíčku (`Defaults\Backoffice`, `Defaults\Customer`). Projekt s vlastním menu musí
+> mít vedle něj i `UserMenuFactory`.
+>
+> **Úprava celé vrstvy** bez vlastních základních tříd: výchozí formuláře a gridy vznikají v DI, takže na ně
+> platí `decorator:` podle jejich základu, např.
+>
+> ```neon
+> decorator:
+> 	ADT\FancyAdmin\UI\Components\Forms\Defaults\DefaultBaseForm:
+> 		setup:
+> 			- setSomething(...)
+> ```
+>
+> Kdo chce změnit všechny formuláře, gridy nebo presentery víc, napíše vlastní základ a vlastní třídy jako dosud.
+
 
 Fancyadmin poskytuje presenter traity pro portálovou část (admin):
 
@@ -786,6 +850,11 @@ abstract class AuthPresenter extends BasePresenter
 	use AuthPresenterTrait;
 }
 ```
+
+Traity se na přihlášení a práva ptají `getPortalUser()` (služba `ADT\FancyAdmin\Model\Security\SecurityUser`),
+ne `getUser()`. Obvykle je to tatáž služba; projekt, kde presenter dostává přes `injectPrimary()` jinou
+vrstvu uživatelů (zákazníky webu), tak pořád kontroluje uživatele administrace. Šablona dostane
+v `$user` uživatele portálu.
 
 ### ProfilePresenter (stránka „Můj profil")
 
@@ -893,7 +962,13 @@ jako zákaz (viz sekce 16).
 Factory menu modulu (`<modul>\Presenters\NavbarMenuFactory`, `UserMenuFactory`) skládá
 `AuthPresenterTrait` přes DI kontejner (`Container::createInstance()`), takže si v konstruktoru
 může injectnout služby — přihlášeného uživatele, překladač… Factory bez konstruktoru vznikne
-stejně jako dřív přes `new`.
+stejně jako dřív přes `new`. Projekt, jehož presentery neleží v namespace `…\Presenters\…`,
+přepíše `getMenuFactoryNamespace()` (vrací namespace, ve kterém factory leží).
+
+V rozbaleném bočním menu se položka s podmenu i skupina s nadpisem (`isToggleable()`) rozbalují
+kliknutím a stav si pamatuje `localStorage` (`assets/js/sideMenu.js`). Rozbalené podmenu, které
+zasahuje pod spodní okraj menu (nízké okno), se po animaci samo doroluje do pohledu; když je
+delší než menu, zastaví se s nadpisem nahoře.
 
 Hlavička uživatelského menu ukazuje vedle avataru jméno a e-mail uživatele. Projekt ji může
 nahradit vlastními řádky přes `UserMenu::setHeaderLines()`: první řádek je zvýrazněný titulek,
@@ -926,6 +1001,29 @@ class UserMenuFactory implements \ADT\FancyAdmin\Model\Menu\UserMenuFactory
 	}
 }
 ```
+
+Pod položky menu (nad přepínač tmavého režimu) jde přidat výběr - `UserMenu::addSelect()`
+s `UserMenuSelect`. V menu u uživatele (boční panel) je to řádek s popiskem a vybranou volbou,
+po najetí myší vedle vyjede seznam voleb (aktuální s fajfkou, na dotykovém zařízení ho otevře klik);
+volba je odkaz, typicky signál, který hodnotu uloží a přesměruje. V menu rychlé lišty na mobilu je
+to select, jehož změna otevře ajaxem odkaz vybrané volby (`userMenuSelect.js`, projekt s vlastním
+výběrem modulů JS ho importuje jako `@fancyadmin/js/userMenuSelect`). Popisek prochází překladačem,
+popisky voleb ne (názvy záznamů).
+Parametr signálu se nesmí jmenovat jako parametr routy (`id`), odkaz by vedl na jinou stránku.
+
+```php
+$userMenu->addSelect((new UserMenuSelect())
+	->setLabel('Pobočka')
+	->setFaIcon('building')
+	->setOptions([1 => 'Praha', 2 => 'Brno'])
+	->setSelected($currentBranchId)
+	// Nic nevybráno = prázdná volba nahoře, jinak by select ukázal první, jako by byla vybraná
+	->setPrompt('- vyberte -')
+	->setLink('selectBranch!', 'selectedBranchId'));
+```
+
+Krátký údaj u uživatele dole v menu (např. aktuální pobočka) nastaví `UserMenu::setButtonNote()` -
+v rozbaleném menu je pod jménem a rolí, ve sbaleném pod avatarem jako popisky položek menu.
 
 `SecurityUser::canSelectAccount()` říká, jestli uživatel vidí v layoutu výběr účtu: v multi-tenant
 projektu, když má víc účtů (včetně podúčtů) nebo smí do všech účtů (plná data, backoffice).
@@ -976,6 +1074,174 @@ class DownloadPresenter extends BasePresenter
 
 Cíl v cookie **není svázaný s identitou** (na rozdíl od session backlinku), takže se na
 něm nesmí stavět autorizace — cílová akce si musí právo přihlášeného uživatele ověřit sama.
+
+### Akce jen levné věci, data šablony v renderu
+
+Nette u signálu (`?do=…`) volá `action<Akce>()` stránky, pak signál a nakonec `render<View>()`.
+Render se ale **nezavolá**, když signál skončí odpovědí (`sendJson()`, soubor) nebo přesměrováním.
+Proto:
+
+- **`action*()`** - jen to, co potřebuje každý požadavek včetně signálů: načíst hlavní záznam,
+  ověřit k němu přístup (404/403), připravit to, z čeho staví komponenty.
+- **`render*()`** - všechno pro šablonu: seznamy, časové osy, číselníky, statistiky.
+- **Komponenty a handlery** si data berou samy přes líné gettery (načtou jednou, pak vrací),
+  nespoléhají na to, že je akce připravila do vlastnosti.
+
+JSON signál (kalendář, polling, hledání, AI widget) pak zaplatí jen levnou akci. Těžká příprava
+šablony v akci by se dělala u každého takového signálu znovu - na kartě záznamu desítky ms.
+Signál, který překresluje snippety, render spouští - příprava, kterou jeho snippety nepotřebují,
+se v renderu přeskočí (např. `isLazyComponentSignal()`).
+
+### AJAX (Naja, `naja.js`)
+
+Fancyadmin posílá požadavky přes [Naja](https://naja.js.org) a inicializuje ji sám (`naja.initialize()`
+po načtení všech modulů, projekt ji znovu inicializovat nesmí). Ajaxem jdou všechny odkazy a formuláře,
+nejen ty s třídou `ajax`:
+
+- odkaz bez `target` a `download`, s relativní adresou (ne `http…`, `//…`, `#…`) a bez třídy `noajax`,
+- formulář bez `target`, bez třídy `noajax` a s adresou na stejném webu.
+
+Klik i odeslání se zachytávají delegovaně na `document`, takže ajaxem jdou i odkazy vykreslené z JS.
+Obsluha, která zavolá `preventDefault()`, má přednost - odkaz ani formulář se pak neodešle.
+
+**Historie:** adresu do adresního řádku zapíše odkaz a formulář odeslaný přes GET. Formulář odeslaný přes
+POST a požadavek z kódu adresu nemění, kromě přesměrování. Adresa, která se bez signálu (`do`, `_sec`)
+rovná současné, nový záznam historie nepřidá. Návrat zpět načte stránku znovu ajaxem (bez cache snippetů).
+
+**Jiný layout:** každý požadavek nese hlavičku `X-Fancyadmin-Layout` z `body[data-fancyadmin-layout]`
+(`primary` = stránka aplikace s menu a rychlou lištou, `plain` = přihlášení a další stránky bez nich).
+Když ajax dojde na stránku s jiným layoutem (přihlášení → aplikace, vypršelé přihlášení → přihlášení),
+`BasePresenterTrait::beforeRender()` místo snippetů pošle přesměrování na tutéž adresu s `forceRedirect`
+a stránka se načte celá - rychlá lišta, push a další části mimo snippet `body` by jinak zůstaly podle
+předchozí stránky (po přihlášení chyběla lišta). `forceRedirect: true` v payloadu umí naja.js obecně.
+
+```js
+import naja from 'naja';
+import { ajax, onBeforeSnippetUpdate, onContentLoaded } from '@fancyadmin/js/naja';
+
+// pro dokument a pak pro každý překreslený snippet (jQuery objekt)
+onContentLoaded(($el) => $el.find('[data-tooltip]').tooltip());
+
+// snippet těsně před překreslením
+onBeforeSnippetUpdate(($el) => { /* ... */ });
+
+// GET z kódu: překreslí snippety, nezruší jiný běžící požadavek, adresu nemění
+ajax(url, { page: 2 }).then((payload) => { /* ... */ });
+
+// prvek, který požadavek vyvolal (odkaz, formulář nebo jeho tlačítko)
+naja.addEventListener('success', (e) => console.log(e.detail.options.element, e.detail.payload));
+```
+
+Požadavek, který chybu ohlásí sám, má volbu `ownErrorHandler: true` (např. řazení řádků gridu) -
+obecná hláška projektu o selhaném požadavku (posluchač `error`) ji má vynechat.
+
+**Převod projektu z nette.ajax:**
+
+| nette.ajax | Naja |
+|---|---|
+| `$.nette.ext('live').after(fn)` | `onContentLoaded(fn)` |
+| `$.nette.ext('snippets').before(fn)` | `onBeforeSnippetUpdate(fn)` |
+| `$.nette.ajax({ url })` | `ajax(url)` |
+| `$.nette.ext('x', { before, success, complete })` | `naja.addEventListener('before' / 'success' / 'complete', (e) => …)`, data v `e.detail` |
+| `settings.nette.el`, `settings.nette.form` | `e.detail.options.element`, jeho `form` |
+| `$(document).on('ajaxComplete', …)` | `naja.addEventListener('complete', …)` |
+
+Projekt odebere z `package.json` `nette.ajax.js` a `adt-nette-ajax`.
+
+### JS komponenty a Tom Select (`adt-js-components` 3.4)
+
+Builtiny `adt-js-components` (Select = Tom Select, AjaxSelect, Form, Replicator, DateInput, Chart, …) se spouštějí
+samy, jakmile se jejich prvek objeví v dokumentu, a knihovny si nesou jako vlastní závislosti - projekt nic
+neregistruje, nevolá `init*()` a neinstaluje `select2`, `forms-replicator` ani `nette-forms`. Tom Select
+dostane každý `<select>` bez třídy `select-default` (`JsComponents::DEFAULTS`), nastavení jde přes
+`fancyadmin.jsComponentsConfig`.
+
+Co se spouští samo, nastavení a přesměrování builtinu, přechod ze Select2 (volby, API, třídy, styly):
+[docs/js-components.md](docs/js-components.md).
+
+### JS, které čte URL (`onPageReady()`)
+
+Fancyadmin dělá ajaxem všechny odkazy a URL mění Naja (`pushState` v `success`),
+tedy **po** překreslení snippetů a po `onContentLoaded()`. Kód, který čte parametry z URL (otevřít záložku
+z `?activeTab`, modal z `?editRecordId`) a běží v `onContentLoaded()`, proto u odkazu bez redirectu dostane
+ještě starou adresu. Takový kód se registruje přes `onPageReady()` - běží po načtení stránky
+a po každém AJAX požadavku, až když je URL nová:
+
+```js
+import { onPageReady } from '@fancyadmin/js/pageReady';
+
+onPageReady(() => {
+	const tab = new URLSearchParams(window.location.search).get('activeTab');
+	// ...
+});
+```
+
+Inicializace prvků z nových snippetů (tooltipy, vlastní pluginy) zůstává v `onContentLoaded()` - ta URL nečte.
+Builtiny `adt-js-components` (Tom Select, datum) ji nepotřebují, nové prvky najdou samy.
+
+### Push změn do stránek (`Push`, `push.js`)
+
+Kalendář, úkoly nebo chat se mohou o změně dozvědět hned přes Mercure hub místo pollingu.
+Bez hubu (`NullPush`, výchozí) stránky pollují jako dřív. Návod v `docs/push.md`.
+
+### Tablety pro vyplnění a podpis formulářů (`TabletService`, `tablet.js`)
+
+Tablet se jednou spáruje QR kódem a pak mu formuláře chodí přes Web Push (VAPID, bez Firebase).
+Formulář čeká u serveru a čekací stránka si ho vyzvedne při načtení a po push zprávě, takže
+na tablet bez notifikací dorazí po obnovení stránky.
+Každé odeslání je žádost o podpis ve vlastní tabulce (evidence), dokument jde na tabletu rovnou
+podepsat biometrickým podpisem a uloží se jako podepsaný dokument (`signed_document`).
+Správa tabletů (`TabletsPresenterTrait`) a samostatné stránky tabletu (`TabletDevicePresenterTrait`:
+čekací stránka, podpis dokumentu) - stejné ve všech projektech, projekt dodá jen logo a odkaz
+na zásady zpracování osobních údajů. Návod v `docs/tablets.md`.
+
+### Biometrický podpis (`BiometricSignatureInput`, `biometricSignature.js`)
+
+Podpis prstem nebo perem se záznamem průběhu psaní, potvrzený kódem z SMS nebo personálem na místě,
+s důkazním záznamem (otisk SHA-256 do PDF). Logika je v knihovně `adt/biometric-signature`
+(volitelná závislost), fancyadmin k ní dává služby (`biometricSignature: enabled`), pole
+`$form->addBiometricSignature()`, JS a styly. Návod v `docs/biometric-signature.md`.
+
+### Tlačítko Filtry a lišta nad gridem (`CollapsibleFiltersTrait`)
+
+Řádek filtrů gridu sbalený pod tlačítkem **Filtry**, rozbalený jen při aktivním filtru (výchozí filtr gridu
+se nepočítá). Tlačítko, obsah projektu (blok `toolbar`, např. hromadné akce) a ozubené kolo sloupců jsou v jedné
+liště. Trait do potomka `DataGrid`, šablona projektu dál dědí z `$originalTemplate`.
+Návod v `docs/datagrid-filters.md`.
+
+### Formuláře v modalech až při otevření (`LazyComponentsTrait`)
+
+Stránka s modaly nemusí při každém zobrazení sestavovat jejich formuláře - `LazyComponentsTrait`
+a `assets/js/lazyModal.js` je načtou až při prvním otevření modalu. Návod v `docs/lazy-modal.md`.
+
+### Modal (`modal.latte`)
+
+Modal pro `{embed}` - hlavička s ikonou, tělo, patička se „Zavřít“ a hlavním tlačítkem, formulář přes celý modal,
+napojení na `LazyComponentsTrait`; styly dávají formulářům v modalu užší dialog a široké hlavní tlačítko.
+Návod v `docs/modal.md`.
+
+### Accordion sekcí (`accordion.latte`, `accordion.js`)
+
+Formuláře stránky jako karty pod sebou s jednou otevřenou sekcí (šablony e-mailů, platební metody):
+blok `accordionSection` pro `{embed}`, otevření sekce s chybou, zapamatování otevřené sekce, `?section=`
+a odznak napojený na zaškrtávátko. Návod v `docs/accordion.md`.
+
+### Tooltip (`tooltip.js`, `_tooltip.scss`)
+
+Bootstrapový tooltip přestylovaný do tiché grafitové bubliny (bez barev značky), s nadpisem (`.tooltip-title`)
+a klávesovou zkratkou (`kbd`). Stačí `data-bs-toggle="tooltip"` a `data-bs-title`, nic se neinicializuje
+(i v ajaxových snippetech). Ukáže se po 400 ms najetí myší nebo fokusu z klávesnice, mezi sousedy hned,
+zavře ho i Esc, na dotyku se neukazuje.
+Návod v `docs/tooltip.md`.
+
+### Widgety (`WidgetGridControl`, trait `Dashboard`)
+
+Mřížka widgetů - velké číslo (`addStat`), řada dlaždic (`addTiles`), tabulka (`addTable`), graf Chart.js
+s barvami tématu (`addChart`, plugin `fancyadminTheme`) a vlastní šablona (`addTemplate`). Je to obyčejná
+komponenta bez závislostí: kdekoli v administraci, pod libovolným jménem a ve víc instancích na jedné stránce
+(i vnořená v jiné komponentě). Přehled ji dostane přes trait `Dashboard` (komponenta `dashboard`, rozložení
+v `configureDashboard()`). Data se načtou až při vykreslení. Widget může mít výběr období (`WidgetPeriod`,
+URL + překreslení jen toho widgetu). Návod v `docs/widgets.md`.
 
 ### CSRF ochrana signálů
 
@@ -1126,6 +1392,7 @@ fancyadmin:
 	fullDataAclResource: App\Model\Entities\Enums\AclResourceNameEnum::FULL_DATA
 	locksDir: %locksDir%
 	emailBackgroundColor: '#fff'
+	radius: default # square | default | round, viz docs/radius.md
 	colors:
 		backgroundColor: '#f1f7f7'
 		dashboardAccentColor: '#9ad0f5'
@@ -1144,10 +1411,38 @@ fancyadmin:
 		inputBorder: '1px solid #c8c8c8'
 		inputFocusBorder: '0'
 		inputFocusBackground: '#f0f0f0'
+	# Nepovinné - jen barvy, které se v tmavém režimu mají lišit od výchozí palety
+	darkColors:
+		primaryColor: '#6fd3c3'
+		primaryColorDark: '#8adccf'
 ```
 
 Projekt bez účtů, nebo s databází pro každého zákazníka, přidá `multiTenant: false` — viz
-sekce 26 (Single-tenant režim).
+sekce 27 (Single-tenant režim).
+
+Pozadí pole (`--inputBackground`) a rámeček při najetí myší (`--inputHoverBorder`) v `colors`
+nejsou, projekt je nastaví v SCSS na `body`. Bez `--inputHoverBorder` se pole při najetí nemění
+(Tom Select bere rámeček focusu). Přihlašovací pole jsou bez rámečku, dokud projekt nenastaví
+`--loginInputBorder` (případně `--loginInputHoverBorder`, `--loginInputFocusBorder`). Rozbalený seznam Tom Selectu
+zavěšený mimo pole (`dropdownParent: 'body'`) přebírá velikost pole přes `@fancyadmin/js/tomSelectDropdownSize`
+— `app.js` ho importuje, projekt s vlastním entry pointem ho importuje sám.
+
+`loginPageLogoPath` je cesta pod `www/images/logos/`. Karta přihlášení (layout mimo `$primaryTemplate`) kreslí
+nepřihlášenému odkaz „přejít na přihlášení“ všude kromě stránky přihlášení; tu určuje
+`BasePresenterTrait::isSignInPage()` (výchozí `:Portal:Sign:in`), projekt s vlastním přihlašovacím
+presenterem ji přepíše.
+
+### Tmavý režim
+
+Přepínač „Tmavý režim" je v uživatelském menu (`@userButton.latte`) a jako ikonka vedle tlačítka Sbalit v bočním menu (`@sideMenu.latte`), obsluha obou je `assets/js/themeToggle.js` (atribut `data-fancyadmin-theme-toggle`).
+Volba se ukládá do `localStorage` (`fancyadmin-theme`), bez ní se režim řídí systémem (`prefers-color-scheme`).
+Inline skript v hlavičce `@layout.latte` nastaví `<html data-bs-theme="dark|light">` ještě před načtením CSS,
+takže stránka světlou neproblikne. Projekt s CSP přes hashe (místo nonce) musí doplnit jeho hash do `script-src`.
+
+- Bootstrap 5.3 se podle `data-bs-theme` přebarví sám.
+- Plochy, text a rámečky fancyadminu jsou CSS proměnné `--fa-*` (`_variables.scss`), tmavé hodnoty jsou v bloku `:root[data-bs-theme="dark"]`.
+- Barvy z `fancyadmin.colors` mají v tmavém režimu výchozí neutrální paletu, vlastní hodnoty jdou nastavit přes `fancyadmin.darkColors` (stejné klíče, vše nepovinné).
+- Projektové styly navazují na `:root[data-bs-theme="dark"]` a JS může poslouchat událost `fancyadmin:theme-change` na `document`.
 
 ### common.neon — ORM mapping
 
@@ -2226,6 +2521,13 @@ delegovaný na `document`.
 > musí doplnit. Vlastní šablona mailu se jako u ostatních přebije souborem
 > `twoFactorCode.latte` ve vlastním `templates/` adresáři.
 
+> **BC break — `Mailer` a `checkLimit`.** Metody `sendAccountCreationEmail`,
+> `sendPasswordRecoveryMail` a `sendTwoFactorCodeMail` mají v interface poslední parametr
+> `bool $checkLimit = true` (false = bez limitu počtu jednorázových tokenů). Fancyadmin ho
+> předává pojmenovaně (reset hesla z gridu, `IdentityProfileFormTrait`), takže vlastní
+> implementace bez něj padala na `Unknown named parameter $checkLimit`. `MailerTrait` ho má,
+> projekt s vlastní implementací si ho musí doplnit do signatury a předat do `saveToken()`.
+
 ---
 
 ## 20. API klíče (volitelné)
@@ -2556,6 +2858,18 @@ celý, s `payload.supersedesPrevious`.
 
 ---
 
+### Události AI asistenta
+
+Mimo změny entit zapisuje fancyadmin do `audit_log` i kontrolu osobních údajů ve zprávě pro
+AI (jen při zapnuté pseudonymizaci, viz 30.9):
+
+| `action` | `outcome` | `payload` |
+|---|---|---|
+| `ai_pii_check` | `success` - zpráva odešla | `conversation_id`, `qwen` (text kontroloval LLM detektor, ne jen regulární výrazy), `findings` (počty nahrazených údajů podle druhu kotvy) |
+| `ai_pii_check` | `failure` - povinná kontrola neproběhla, zpráva neodešla | `conversation_id`, `reason: pii_check_unavailable` |
+
+Hodnoty osobních údajů se do auditu nikdy nezapisují.
+
 ## 22. Retence logů (volitelné)
 
 Logovací tabulky rostou donekonečna, dokud je někdo nemaže. Jak dlouho se co drží, je
@@ -2843,9 +3157,74 @@ Vzhled přihlašovací stránky jde doladit CSS proměnnými bez přepisování 
 | `--loginLogoWidth` | `226px` | šířka loga nad formulářem (na mobilu max. 156px) |
 | `--loginLostPasswordAlign` | `end` | zarovnání odkazu na zapomenuté heslo pod heslem |
 
+## 26. Spodní lišta ve vyjíždějícím panelu
+
+Formulář v side panelu má tlačítko na konci, takže u delších formulářů odjelo pod přehyb
+a uživatel k němu musel odrolovat. `sidePanel.js` proto z konce formuláře složí lištu
+`.side-panel-actions` a CSS ji přilepí na spodní hranu panelu (`position: sticky`). Děje
+se to automaticky, šablona ani formulář nic přidávat nemusí. Panel bez formuláře (vlastní
+obsah přes blok `body`) zůstává beze změny - pravidla visí na `:has(.side-panel-actions)`.
+
+Lišta sedí u spodní hrany i u krátkého formuláře: panel se přepne na flex sloupec,
+formulář se natáhne přes jeho výšku a lišta se odsune dolů (`margin-top: auto`).
+
+### Rozložení
+
+Lišta je flex se `space-between`: přepínač vlevo, hlavní akce vpravo. Bez přepínače
+zůstane v liště jen tlačítko. Projekt si rozložení přenastaví na
+`.side-panel-template-container .side-panel-actions` (vendor selektor má dvě třídy,
+slabší by neprošel). Barvy i rozměry tlačítka jdou z `.btn` a tokenů - lišta si žádné
+vlastní nedrží.
+
+### Stav záznamu v liště
+
+Do lišty se vedle tlačítka vezme i zaškrtávátko `isActive`, pokud stojí **hned nad
+tlačítkem**; v liště se kreslí jako přepínač. Jinde ve formuláři se nechává být, tam patří
+ke kontextu okolních polí. Pokud ho tedy chcete mít v liště, vypište ho v šabloně těsně
+před tlačítko:
+
+```latte
+{formPair $form['isActive']}
+{input $form['submit'], class => 'btn btn-primary'}
+```
+
+Formulář se kvůli tomu nemění - je to jen přeskládání a nastylování toho, co už renderer
+vypsal. Odesílaná data i název pole zůstávají stejné.
+
+### Překreslení části formuláře
+
+Formulář v panelu, který po změně pole překreslí svou část (`$this->redrawControl('items')` v `onClick`
+skrytého tlačítka), nic dalšího nepotřebuje. Snippet panelu v layoutu je prázdný a plní se jen payloadem,
+snippet uvnitř panelu by se tedy do stránky nedostal - `SidePanelControl` proto při ajaxovém požadavku,
+kdy je cokoli uvnitř něj neplatné, pošle celý panel (`redrawWhenInvalid()` na `Presenter::$onRender`).
+
+### Fokus na první pole
+
+Po vysunutí panelu dostane kurzor první pole formuláře (`focusFirstField()` z
+`assets/js/formFocus.js`), takže se dá hned psát. Totéž udělá `lazyModal.js` po zobrazení
+modalu (u líného až po načtení obsahu). Přednost má pole s atributem `autofocus`
+(`->setHtmlAttribute('autofocus')`), pak pole s chybou (`.is-invalid`). Přeskočí se skrytá,
+zakázaná a jen pro čtení pole, zaškrtávátka, přepínače a výběr souboru. Tom Select ani kalendář
+flatpickru se při tom nerozbalí, jen se do pole postaví kurzor. Formulář ve vlastní šabloně panelu
+(`setBodyTemplate()`) fokus nedostane a na dotykovém zařízení (bez `pointer: fine`) se nedělá
+vůbec, aby nevyjela klávesnice.
+
+Klávesa TAB z otevřeného panelu ani modalu nevyjde ven (na stránku za pozadím, do lišty
+prohlížeče): z posledního prvku skočí na první, Shift+TAB obráceně (`keepTabInside()`).
+Neviditelné prvky v pořadí nejsou, křížek pro vymazání Tom Selectu vyřazuje adt-js-components
+(≥ 3.5.1).
+
+Esc v poli formuláře (`input`, `select`, `textarea`, editor) panel ani modal nezavře, jen dá
+fokus na samotný panel nebo modal (`leaveFieldOnEscape()`), takže další TAB začne zase uvnitř.
+Až další Esc zavře horní panel (u rozepsaného formuláře s potvrzením jako křížek) nebo modal.
+Esc, který si vezme jiný prvek a zavolá `preventDefault()` (rozbalený Tom Select, kalendář
+flatpickru, rozbalovací menu, okno rychlé lišty), formulář nechá být; vlastní prvek s Esc
+v panelu dělá totéž. Panel poslouchá na `window`, modal na `.modal-dialog` (Bootstrap zavírá
+modal posluchačem přímo na `.modal`). Panel s otevřeným modalem na Esc nereaguje.
+
 ---
 
-## 26. Single-tenant režim (volitelné)
+## 27. Single-tenant režim (volitelné)
 
 Fancyadmin ve výchozím stavu počítá s více účty (tenanty) v jedné databázi: data se oddělují
 podle účtu, uživatel si účet vybírá v navigaci a zákaznický portál stojí na vybraném účtu
@@ -2881,9 +3260,7 @@ Poznámky:
   tedy jako více tenantů. Vlastní implementace rozhraní `SecurityUser` bez `SecurityUserTrait`
   musí `isMultiTenant()` doplnit.
 
----
-
-## 27. PCI DSS 4.0
+## 28. PCI DSS 4.0
 
 Knihovna sama o sobě „PCI DSS compliant“ být nemůže — shodu posuzuje auditor u celého
 prostředí (aplikace, infrastruktura, procesy), ne u balíčku. fancyadmin dodává stavební
@@ -2927,7 +3304,235 @@ vědomě vést jako odchylku:
 - **10.2.1.6** spuštění a zastavení auditního logování se nezaznamenává.
 - `BreachedPasswordChecker` **propouští** heslo, když HaveIBeenPwned do 500 ms neodpoví.
 
-## 28. AI asistent (volitelné)
+## 29. Rychlá lišta (volitelné)
+
+Plovoucí lišta dole uprostřed backoffice: hledání (Ctrl/⌘ K, „/") a ikony AI asistent, Notifikace,
+Úkoly, Chat, každá otevírá panel. Od šířky `md` je panel **sloupec vpravo** přes celou výšku
+(`--quickbar-column-width`, 440 px) a stránka se o něj zúží - `.container-main`, lišta i otevřený
+boční panel záznamu se posunou, nic se nepřekrývá a se stránkou jde dál pracovat (zavírá křížek,
+Esc, tlačítko v liště a u nepřipnutého panelu i klik na stránku vedle něj). Třídu `body.quickbar-column-open` přepíná
+`quickbar.js` a po animaci pošle `resize` (kalendář, grafy). Šířku sloupce mění táhlo na jeho levém
+okraji (`[data-quickbar-resizer]`): tažení myší, šipky ←/→ na zaměřeném táhle, dvojklik vrátí 440 px.
+Šířka je jedna pro všechny panely a pamatuje si ji `localStorage` prohlížeče
+(`fancyadmin-quickbar-column-width`). Meze drží jen `clamp()` v `_quickbar.scss` (320 px, stránce
+zůstane aspoň 400 px); JS nastaví `--quickbar-column-user` na `body`. Na mobilu je panel nad lištou
+s překryvem. Šablona `src/UI/Presenters/@quickbar.latte` (layout ji
+vloží sám), styly `assets/scss/_quickbar.scss` (součást `app.scss`), chování `assets/js/quickbar.js`.
+Otevřený panel (kromě hledání) zůstane otevřený i na další stránce (i bez ajaxu) a po obnovení (F5) -
+AI i s otevřenou konverzací a režimem celé plochy, bez přesunu kurzoru do panelu. Stav drží
+`sessionStorage` záložky (ukládá se při `pagehide`), zavřený panel zůstane zavřený.
+**Připnutí** - připínáček v hlavičce panelu (`[data-quickbar-column-pin]`, jen od `md`, kde je panel sloupec)
+nechá sloupec otevřený i po kliku na stránku vedle něj a po kliku na odkaz v panelu: výsledek hledání,
+notifikaci nebo odkaz ve zprávě chatu. Nepřipnutý panel klik na stránku zavře; klik do lišty, na hlášku,
+do modalu nebo do rozbaleného seznamu či kalendáře vloženého do `body` (Tom Select, flatpickr) ne. Hledání tak zůstane i s dotazem a výsledky a dá se procházet výsledek po výsledku
+(šipky a Enter). Připnutí platí pro všechny panely a pamatuje si ho `localStorage`
+(`fancyadmin-quickbar-pinned`); připnuté hledání se obnoví i na stránce bez ajaxu a po F5. Křížek,
+Esc a tlačítko v liště zavřou i připnutý panel.
+
+**Zapnutí a položky** — řádek `quickbar` v tabulce `configuration` (Nastavení), zakládá ho
+migrace `Version20261026120000` (klíč `ai` doplní `Version20261027120000`). Výchozí je vypnutá:
+
+```json
+{"enabled": false, "search": true, "ai": true, "todo": true, "notifications": true, "chat": true}
+```
+
+Čte ho `QuickbarSettings::getItems()`; `BasePresenterTrait::getQuickbarItems()` jde v projektu přepsat
+(např. položky podle oprávnění). Ikony jsou v pořadí AI, Notifikace, Úkoly, Chat, hledání vždy vlevo.
+
+**Jen Menu na mobilu** - klíč `mobileMenu: true` (výchozí `false`): vypnutá lišta se i tak vykreslí, ale jen pod
+576 px a jen s tlačítkem **Menu** (třída `quickbar--menu-only`, pilulka s jedním tlačítkem) místo spodního
+mobilního menu s ikonami. Na širší obrazovce se nekreslí vůbec. Projekt bez tabulky `configuration` dodá vlastní `QuickbarSettings`
+s přepsaným `getValues()` (pole jako JSON výše) - přepsat jen `getItems()` nestačí, `isMobileMenu()` by sáhlo
+do databáze. Režim jde také přepsat v `BasePresenterTrait::isQuickbarMobileMenu()`. JS lišty (`@fancyadmin/js/quickbar`)
+si projekt importuje sám.
+
+**Hledání z klávesnice** — kurzor zůstává v poli hledání, výsledky se vybírají šipkami ↑ ↓ (na konci
+seznamu se zastaví) a Enter vybraný otevře stejně jako klik. Vybraný řádek má podklad
+`--quickbar-selected` a vpravo klávesu ↵ (`.quickbar-item--selected`, `.quickbar-item-enter`). Místo pro ni
+má každý řádek, u nevybraných je průhledná, takže text ani badge při změně výběru neodskočí; na mobilu
+(pod `sm`) je skrytá. Najetí myší výsledek vybere taky, takže je označený vždy jen jeden. Každé nové hledání vybere první výsledek.
+Enter stisknutý dřív, než dorazí výsledky dopsaného textu, počká na ně a otevře první z nich (ne výsledek
+předchozího hledání). Pole je `role="combobox"`, výsledky `role="listbox"` a vybraný řádek ohlašuje
+`aria-activedescendant`.
+
+**AI asistent** se v liště ukáže jen se zapnutým `fancyadmin.ai` (sekce 30), právem k AI presenteru
+(`<modul>.ai`) a v multi-tenant režimu s plnými daty. Panel hostí widget adt-ai-chat: lišta si při prvním
+otevření načte jeho konfiguraci ze signálu `AiPresenterTrait::handleAiQuickbar()` (presenter hledá jako
+`Ai:default`, jinde přepsat `BasePresenterTrait::getQuickbarAiUrl()`), otevře poslední konverzaci
+a nedávné konverzace bere z `urls.conversations` widgetu. Projekt musí importovat `@fancyadmin/js/aiChat`
+(sekce 30), jinak zůstane panel prázdný. Během načítání panel ukáže „Načítám AI asistenta…“, požadavky
+mají limit 15 s; když načtení selže (výpadek sítě, uspaný počítač), panel napíše, že AI není dostupná,
+a načte se znovu při dalším otevření nebo sám po návratu sítě (událost `online`).
+
+**Stránka za lištou** — lišta je v layoutu mimo snippet `body`, ajaxový přechod na jinou stránku ji
+nepřekreslí: otevřený panel, konverzace AI i rozepsaný text zůstanou. Zvýraznění aktuální položky
+v okně Menu má vlastní snippet `quickbarMenu`. Když AI otevře stránku (výsledek nástroje
+`{type: navigate, url}` z adt/ai-chat, událost `ai-chat:navigate`) nebo uživatel klikne v odpovědi
+na odkaz do aplikace, lišta ji načte ajaxem za panelem (jako klik na odkaz, se zápisem do historie).
+Odpověď, která dorazí do zavřeného panelu, stránku nemění.
+
+**Diktování a zkratka AI** — pevná zkratka **Ctrl+Alt+Shift+A** otevře AI s kurzorem v poli
+zprávy a konverzací na konci (i u už otevřeného panelu). Posílá ji desktopová aplikace **ADTalk**
+(repozitář `adt/adtalk`, zatím prototyp pro macOS: podržená Fn → přepis lokálním Whisperem →
+text do pole a odeslání). Projekt s vlastními zkratkami volá totéž přes
+`import { openQuickbarAi } from '@fancyadmin/js/quickbar'`. Zpráva odeslaná do 15 s po
+zkratce (ADTalk ji pošle znovu těsně před napsáním přepisu) jde s `routeConversation` (událost `ai-chat:before-send` z adt/ai-chat 1.8): uživatel ji
+nemířil do konkrétní konverzace, a když projekt registruje `ADT\AiChat\ConversationRouter`
+(služba v DI, autowiring), server rozhodne, jestli navazuje na otevřenou konverzaci, nebo začne
+novou - widget pak ukáže tu novou. Bez routeru zůstane v otevřené. Zkratka **Ctrl+Alt+Shift+N**
+(povel „nový chat“ v ADTalk) otevře AI s prázdnou novou konverzací.
+
+**Předčítání odpovědí** — tlačítko s reproduktorem v hlavičce AI panelu (`quickbarSpeech.js`,
+zapnutí si pamatuje prohlížeč v `localStorage`). Zapnuté pošle každou novou odpověď (událost
+`ai-chat:reply` widgetu z adt/ai-chat 1.6) - jen text, bez tabulek, grafů, kódu a tlačítek -
+desktopové aplikaci **ADTalk** na `http://127.0.0.1:41730`. Ta ji přečte lokálně vlastním hlasem
+(Piper, Kasandra), na každém systému stejně; data, časy a částky převede na slova sama. Hlasy
+prohlížeče se nepoužívají (na každém OS jiné, Chrome nabízí i síťové). Proto `connect-src` v CSP
+(`config/security.neon`) povoluje `http://127.0.0.1:41730` - projekt, který `connect-src` přepisuje,
+ho musí uvést taky. Když ADTalk neběží, zapnuté tlačítko ukáže přeškrtnutý reproduktor. Během
+čtení je z tlačítka Zastavit, čtení ukončí i Esc a zkratka diktování (nový povel).
+
+**JS** — importovat modul (`app.js` fancyadminu ho importuje sám) a předat mu zdroj dat; bez něj jsou panely prázdné:
+
+```js
+import { setQuickbarSource } from '@fancyadmin/js/quickbar';
+
+setQuickbarSource({
+	search: (query) => fetch(...).then((r) => r.json()),   // [{ label, items: [...] }]
+	notifications: { list, read, readAll },
+	todos: { list, add, setDone },
+	chats: { list, messages, send, read },
+});
+```
+
+Zdroj se netýká AI, to má vlastní backend. Tvar dat je popsaný v hlavičce `quickbar.js`. Metody můžou vracet hodnotu i Promise, chybějící
+metoda se bere jako prázdný výsledek.
+
+**Položky menu v hledání** — nad výsledky zdroje lišta sama přidá skupinu *Menu*: položky a podpoložky
+bočního menu (`@sideMenu.latte`, jen ty, které se uživateli vykreslily) podle názvu, bez ohledu na velikost
+písmen a diakritiku; podpoložka se najde i podle nadřazené položky, ta je u ní jako `meta` a dává jí ikonu.
+Nejvýš 6 položek, první je vybraná, takže Enter rovnou přejde na stránku. Projekt nic nenastavuje.
+
+**Notifikace** — položka z `notifications.list()` s `href` je odkaz: klik ji označí jako přečtenou
+(`read(id)`), naviguje (ajaxem) a lištu zavře; bez `href` ji klik jen přečte.
+
+**Úkoly** — úkol z `todos.list()` s `href` má název jako odkaz na detail (naviguje a lištu zavře),
+hotový ho označí jen zaškrtávátko (`setDone(id, done)`); bez `href` zaškrtne úkol klik kamkoli na řádek.
+
+**Chat** — panel otevře seznam konverzací (nepřečtené nahoře, jinak pořadí zdroje = od nejnovější
+zprávy), klik otevře vlákno, šipka zpět nebo Esc vrací do seznamu. Nadpis *Chat* s připínáčkem
+a křížkem zůstává i v otevřené konverzaci, pod ním je její hlavička (šipka zpět, protějšek, plus). Řádek bere `preview`, `time`
+a `kind` (`colleague` / `group` = barva avataru) z `chats.list()`; položka s `contact: true` (kolega bez
+konverzace) se ukáže jen při hledání. Zpráva z `chats.messages()` může mít `link: { text, href }`:
+první výskyt `text` ve zprávě je odkaz (např. jméno pacienta na jeho kartu), klik naviguje a lištu zavře.
+Otevřený seznam nebo vlákno
+obnoví projekt voláním `refreshQuickbarChat()` (polling, push); zavřený chat ho ignoruje.
+
+**Chat - téma, plus a výběr zpráv (volitelné)** — co zdroj neumí, lišta neukáže:
+
+- `chats.messages()` může místo pole vrátit `{ messages, topic }`. `topic: { label, href? }` je téma
+  konverzace (např. řešený pacient) v pruhu nad polem zprávy, s `chats.clearTopic(chatId)` v něm
+  je tlačítko *Ukončit*. Zpráva navíc nese `id` a `tag: { text, href? }` - souvislá řada zpráv se
+  stejným štítkem je jeden blok (linka vlevo, podbarvení, štítek nahoře), takže je vidět, kde téma
+  začíná a končí; štítek s `href` je odkaz (na mobilu lištu zavře).
+- `chats.menu(chatId) → [{ id, icon, label, meta? }]` ukáže svislé tři tečky vpravo v hlavičce konverzace
+  (u protějšku), klik pod nimi otevře nabídku (šipky, Esc). Položka volá `chats.menuAction(chatId, id)`, po jejím dokončení lišta
+  zprávy načte znovu (téma se mohlo změnit).
+- `chats.selectionActions(chatId) → [{ id, icon?, label }]` přidá do nabídky *Vybrat zprávy*: zprávy
+  s `id` jdou klikem (i mezerou) vybrat, místo pole zprávy je lišta s počtem, akcemi (první je
+  hlavní) a *Zrušit*. Akce volá `chats.selectionAction(chatId, id, messageIds)`; vrácené `false`
+  = uživatel si to rozmyslel a výběr zůstane, jinak se výběr ukončí a zprávy načtou znovu.
+- `pickInQuickbar({ title, placeholder?, hint?, minLength?, suggestions?, search })` (export `quickbar.js`)
+  ukáže přes vlákno výběr položky s hledáním: bez textu `suggestions` (pole nebo Promise, nadpis
+  *Návrhy*), od `minLength` znaků (2) výsledky `search(query)` s prodlevou jako hledání v liště.
+  Bez návrhů je pod polem `hint` (co psát). Položka `{ id, label, meta?, initials? }`, šipky a Enter
+  vybírají, Esc a křížek zavřou; Enter stisknutý před příchodem výsledků počká na první z nich.
+  Vrací Promise s vybranou položkou, nebo `null`. Hodí se pro akce nabídky a výběru zpráv.
+
+**Chat - kanály, vlákna, připnuté zprávy, připomenutí a přílohy (volitelné)** - zase jen to, co zdroj umí:
+
+- Konverzace z `chats.list()` s `kind: 'channel'` má avatar „#“, s `private: true` zámek (v seznamu i v hlavičce).
+- `chats.createChannel({ name, private, memberIds })` → chat přidá pod hledání *Nový kanál*: formulář s názvem,
+  zaškrtávátkem *Soukromý* a výběrem členů s hledáním z `chats.colleagues() → [{ id, name, initials? }]`
+  (`memberIds` = jejich `id`). Vrácený chat lišta zařadí do seznamu a otevře.
+- `chats.browseChannels() → [{ id, name, private, members, joined }]` přidá *Procházet kanály*: u kanálu bez
+  `joined` je *Připojit* (`chats.joinChannel(id)` → chat, lišta ho otevře), u připojeného *Otevřít*
+  (`id` kanálu = `id` konverzace v `chats.list()`). Šipka zpět a Esc vrací do seznamu.
+- `chats.messages()` může vrátit i `pinned: [{ id, text, author?, time? }]` - sbalený pruh *Připnuté (n)* nad
+  zprávami, rozbalená položka zprávu posune do středu a krátce zvýrazní.
+- `chats.messages()` může vrátit i `members: [{ id, name, initials?, me?, admin? }]` - u konverzace s `kind` `channel`
+  nebo `group` je v hlavičce pod názvem počet členů (*Kanál · 6 členů*), klik pod hlavičkou rozbalí jejich
+  seznam s avatary (`me` = za jménem *(vy)*, `admin` = štítek *správce*). U přímé konverzace dvou lidí se nic neukazuje.
+- Správa členů: `chats.messages()` vrátí `canManageMembers: true` a zdroj má `addMembers(chatId)`
+  a `removeMember(chatId, memberId)`. V rozbaleném seznamu je pak nahoře *Přidat člena* (výběr kolegů si zdroj
+  udělá sám, např. přes `pickInQuickbar()`) a u ostatních členů (ne u `me`) křížek *Odebrat z konverzace*,
+  který se nejdřív zeptá (*Odebrat* / *Zrušit*). `memberId` dostane zdroj ve stejném typu, v jakém ho poslal.
+  Po akci (i po chybě, hlášku dává zdroj) lišta načte zprávy znovu. Kdo smí členy měnit, rozhoduje zdroj
+  (a server), bez `canManageMembers` je seznam jen pro čtení.
+- Odchod: zdroj s `leave(chatId)` dá křížek i k `me` (bez ohledu na `canManageMembers`), s popiskem *Opustit kanál*
+  a potvrzením *Opustit* / *Zrušit*. Po odchodu se lišta vrátí do seznamu konverzací; po chybě načte zprávy znovu.
+- Konverzace z `chats.list()` s `muted: true` je ztlumená: za názvem má přeškrtnutý zvonek (v seznamu i v hlavičce)
+  a počet nepřečtených šedě místo červeně. `chats.messages()` může vrátit `muted` (boolean), který přepíše
+  položku seznamu, takže hlavička změnu ukáže hned. Ztlumit a zrušit ztlumení dává zdroj do `chats.menu()`.
+- Zpráva může mít `author` (jméno nad bublinou cizí zprávy), `system: true` (šedý text uprostřed, bez akcí),
+  `attachments: [{ name, url, size?, image? }]` (obrázek jako náhled, jinak soubor s velikostí - `size`
+  v bajtech, nebo hotový text; obojí otevírá nová záložka) a `pinned` (špendlík u času).
+- Akce zprávy (zpráva s `id`) jsou pod třemi tečkami vedle bubliny (svisle na jejím středu, ne u jména a času), které se ukážou po najetí (u spodních zpráv se nabídka otevře nahoru): *Odpovědět ve vlákně* se `chats.thread`, *Připnout* /
+  *Odepnout* se `chats.pin` u zprávy s `canPin` (`pin(chatId, messageId, pinned)`, pak lišta zprávy načte znovu)
+  a *Připomenout později* se `chats.remind(chatId, messageId, when) → { label }`; `when` je `'20m'`, `'1h'`,
+  `'tomorrow'` nebo vlastní čas v ISO 8601 (UTC, `toISOString()`), `label` se u zprávy na 4 s ukáže jako potvrzení.
+- `chats.thread(chatId, messageId) → { parent, replies }` - pod zprávou s `replyCount` je souhrn (iniciály
+  z `replyAuthors`, počet, `lastReplyTime`), klik otevře vlákno místo konverzace (nahoře zpráva, pod ní
+  odpovědi, šipka zpět a Esc vrací). Odpověď jde přes `chats.send(chatId, text, { parentId })`.
+  `refreshQuickbarChat()` obnoví i otevřené vlákno.
+- `chats.attachments = true` přidá sponku k poli zprávy: vybrané soubory jsou čipy nad polem (jdou odebrat)
+  a odejdou jako `File` objekty v `chats.send(chatId, text, { files })` - text může být prázdný. Během
+  odesílání jsou sponka a odeslání zakázané, soubory zmizí až po úspěchu.
+- `send` dostane třetí argument jen ve vlákně nebo s přílohami, jinak je volání stejné jako dřív.
+- Sledovaná vlákna: `chats.threadsUnread() → počet` (nové odpovědi ve vláknech, která uživatel sleduje) se přičte
+  k počtu u Chatu a ukáže se u tlačítka *Vlákna* vedle *Nového kanálu* nad seznamem konverzací (v seznamu jsou jen konverzace) (jen se `chats.threads`).
+  `chats.threads() → [{ chatId, chatName, kind?, private?, messageId, text, author?, time?, replyCount, unread,
+  lastReplyTime?, lastReply?: { author, text } }]` (od nejnovější odpovědi) je seznam za tímto řádkem: konverzace,
+  zpráva vlákna, poslední odpověď a počet; vlákno s `unread` je tučné s počtem. Klik otevře konverzaci rovnou
+  ve vlákně, šipka zpět vede do konverzace, Esc ze seznamu do konverzací. `refreshQuickbarChat()` obnoví i seznam vláken.
+- Zpráva s `newReplies` (počet nových odpovědí) má souhrn vlákna zvýrazněný s tečkou a textem *N nová odpověď /
+  nové odpovědi / nových odpovědí*. `chats.messages()` může vrátit `threadsWithNews: [messageId, …]` - pruh
+  *Nové odpovědi ve vláknech* nad zprávami, klik otevře první z nich.
+- `chats.thread()` může vrátit `following` - se `chats.follow(chatId, messageId, following)` je v hlavičce vlákna
+  *Sledovat* / *Přestat sledovat*. Načtení vlákna ho má na serveru označit přečtené, po zavření vlákna lišta
+  načte zprávy znovu (zvýraznění zmizí) a obnoví `threadsUnread`.
+- Připomenout později: se `chats.reminders` je vedle *Vláken* tlačítko *Připomenout později* s neutrálním počtem
+  `chats.remindersCount() → počet` (k počtu u Chatu se nepřičítá, připomínka se v čas ozve sama; obnoví se i po
+  `remind()`). `chats.reminders() → [{ id, chatId, chatName, kind?, private?, messageId, parentId?, text, author?,
+  at, due }]` (podle času; `at` je hotový popisek času, `due` = čas už nastal a položka je zvýrazněná) je seznam
+  za řádkem. Klik otevře konverzaci a zvýrazní zprávu, s `parentId` rovnou vlákno se zvýrazněnou odpovědí;
+  tlačítko *Hotovo* volá `chats.reminderDone(id)` a seznam i počet načte znovu.
+
+**AI na celou plochu** — tlačítko v hlavičce roztáhne okno od bočního menu k okraji
+(`--side-panel-width`), vlevo seznam konverzací po dnech, vpravo konverzace v bublině.
+Zmenšit nebo Esc vrátí malé okno.
+
+**AI – nepřečtené odpovědi** — odpověď, která dorazí, když uživatel konverzaci nevidí (okno zavřené,
+přehled nedávných), lišta označí a ukáže počet na tlačítku AI. Drží je v `sessionStorage`; trvale je
+může dodat backend polem `unread` u konverzace (stejně jako náhled `preview`).
+
+**Mobil** (pod 576 px, zlom `sm`) — boční menu je skryté a spodní mobilní menu (`@mobileMenu.latte`) se s lištou
+nevykresluje. Navigaci nahrazuje tlačítko **Menu** vlevo v liště: okno `@quickbarMenu.latte` má položky bočního
+menu (podmenu se rozbaluje, otevřené je jen jedno) a pod čarou uživatele s Můj profil, Tmavý režim a Odhlásit se.
+V liště 46 px vysoké je šest ikonových tlačítek 52 × 36 px bez rámečků (Menu, Hledat, AI, Notifikace, Úkoly, Chat), otevřené má podbarvení;
+pod 400 px je lišta přes celou šířku a tlačítka se dělí rovným dílem. Hledání lištu roztáhne na pole, okna jsou 16 px
+od krajů, AI na celou plochu na mobilu není.
+
+**Místo pod lištou** - `.container-main` má dole rezervu, aby lišta nepřekryla konec stránky; flash zprávy jsou nad lištou,
+vodorovná lišta gridu (`.table-bottom-scroll`) pod ní u spodní hrany okna. Sticky `bottom` se měří od rezervy, proto ji odečítá.
+
+**Linky panelů** pod hlavičkou a nad patičkou se ukážou, jen když je obsah posunutý pod hlavičku
+nebo pod patičkou ještě pokračuje (třídy `quickbar-panel--scrolled` / `--more`, jako boční panel).
+
+**Barvy** — proměnné `--quickbar-*` na `body` (výchozí z `--fa-*` a `--primaryColor`), projekt
+může přemapovat na své tokeny. Texty jsou v `fcadmin.layout.quickbar.*`.
+
+## 30. AI asistent (volitelné)
 
 Chat nad daty projektu postavený na [adt/ai-chat](https://github.com/AppsDevTeam/ai-chat)
 (Anthropic Managed Agents). Uživatel se ptá v přirozeném jazyce, AI si sama píše `SELECT`y
@@ -2939,7 +3544,7 @@ konverzaci v bočním panelu, napojení na ACL a překlady; tah AI běží ve wo
 > `multiTenant: true` ji proto `AiPresenterTrait` pustí jen uživateli s `fullDataAclResource`,
 > ostatní dostanou 403.
 
-### 28.1 Entity
+### 30.1 Entity
 
 Konverzace, zprávy a mapování agentů na schéma. Traity nesou mapování i anonymizační atributy:
 
@@ -2973,7 +3578,7 @@ Rozhraní `AiConversation` atd. záměrně nerozšiřují `ADT\DoctrineComponent
 (nesedí signatura `getId()`) — `Entity` přinese `BaseEntity` projektu. Migraci vygenerujte
 přes `migrations-diff`.
 
-### 28.2 Query, grid, presenter
+### 30.2 Query, grid, presenter
 
 ```php
 // app/Model/Queries/AiConversationQuery.php
@@ -3015,10 +3620,30 @@ analýzu kolegy). U každé zprávy se ukládá odesílatel (`AiMessageTrait::$s
 ukazuje nad zprávou kolegy (jméno z `formatAiSender()`, výchozí `getFullName()`). Hodnotit
 a mazat jde vždy jen vlastní konverzace. Konverzace se mažou měkce (`deleted`).
 
-Otevřená konverzace je v URL (`?conversation=ID`), odkaz jde poslat: stránka po načtení
-konverzaci rovnou otevře v bočním panelu (signál `aiOpen!`), pokud ji příjemce smí vidět.
+Odkaz na konverzaci je stránka AI s parametrem gridu (`?aiConversationGrid-id=ID`, stejná adresa
+zůstane v adresním řádku po otevření konverzace z gridu): stránka po načtení konverzaci otevře
+v bočním panelu (signál `aiOpen!`), pokud ji příjemce smí vidět. V rychlé liště ho dá tlačítko
+Kopírovat odkaz. Widget do URL stránky nic nepíše - lišta je na každé stránce a parametr by se
+přidával k cizím adresám. Staré odkazy s `?conversation=ID` fungují dál.
 
-### 28.3 Konfigurace
+**Kontext stránky** (adt/ai-chat 1.6): widget posílá se zprávou cestu stránky (`page`), na které
+uživatel píše (rychlá lišta je na každé stránce). Presenter ji v `getAiPageContext(string $page): ?string`
+převede na poznámku pro AI - typicky otevřený záznam, aby „tento pacient" nebo jeho jméno
+mířilo na něj. AI ji dostane za zprávou jen v tomto tahu, do přepisu konverzace nejde. `page`
+je z prohlížeče: práva ověřit, záznam uvést kotvou subjektu (kontext se nepseudonymizuje):
+
+```php
+protected function getAiPageContext(string $page): ?string
+{
+	if (!preg_match('~^/client/(\d+)~', $page, $m) || !$this->getUser()->isAllowed('portalBackoffice.client')) {
+		return null;
+	}
+
+	return sprintf('[Poznámka systému: uživatel má otevřenou kartu klienta [KLIENT #%d].]', $m[1]);
+}
+```
+
+### 30.3 Konfigurace
 
 ```neon
 fancyadmin:
@@ -3037,6 +3662,7 @@ fancyadmin:
 		# chat: [rateLimitPerMinute: 20, attachments: [maxCount: 5, maxBytes: 10485760]]
 		# piiLabels: texty místo odstraněných osobních údajů (výchozí česky)
 		# logger: @monolog.logger   # PSR logger pro chyby tahů; výchozí Tracy přes PSR adaptér
+		# pseudonymization: osobní údaje z textu uživatele do AI neodejdou (30.9)
 
 backgroundQueue:
 	callbacks:
@@ -3058,7 +3684,7 @@ fancyadmin:
 		apiKeyProvider: @App\Model\Ai\ClinicApiKeyProvider
 ```
 
-Typicky klíč čte z konfigurace typu `secret` (viz 28.8) a když není vyplněný, vrátí
+Typicky klíč čte z konfigurace typu `secret` (viz 30.8) a když není vyplněný, vrátí
 záložní `apiKey`. Agenti, prostředí, sessions a soubory Managed Agents patří workspace
 klíče - po změně klíče je potřeba agenta zajistit znovu (`AgentProvisioner::ensureProvisioned()`
 po smazání mapování v `agentClass`) a staré konverzace pod novým klíčem nepokračují.
@@ -3111,7 +3737,7 @@ UPDATE ai_message m JOIN ai_conversation c ON c.id = m.conversation_id
 ```
 
 (názvy tabulek a sloupců upravte podle entit projektu). Frontend přebuildujte s novou verzí
-widgetu (28.5). Konverzace z doby před 0.8 (bez modelu) dostanou při další zprávě novou
+widgetu (30.5). Konverzace z doby před 0.8 (bez modelu) dostanou při další zprávě novou
 session s přepisem.
 
 **Aktualizace na fancyadmin s adt/ai-chat 0.10.** Model a přemýšlení jsou jen u zpráv,
@@ -3168,7 +3794,7 @@ uživatele). `AiMcpTokenTrait` používá `McpTokenTrait`, rozhraní `AiMcpToken
 `McpToken`. Vlastní API projektu pro jiné AI může ověřovat stejné tokeny přes
 `McpTokenAuthenticator::authenticate()` (`McpTokenException` s 401/403).
 
-### 28.4 Anonymizované schéma a read-only uživatel
+### 30.4 Anonymizované schéma a read-only uživatel
 
 1. Osobní údaje v entitách projektu označte `#[Anonymize(AnonymizationType::…)]` (traity
    fancyadminu už označené jsou). Neoznačený sloupec AI čte, jak je; `SECRET` a `BANK_ACCOUNT`
@@ -3206,14 +3832,14 @@ generování smaže:
 Další entity přidá `ai.excludedEntities: [App\Model\Entities\Něco]`. Když si projekt
 registruje `AnonymizationPolicy` sám, musí seznam předat sám.
 
-### 28.5 Frontend
+### 30.5 Frontend
 
 ```bash
 yarn add adt-ai-chat@github:AppsDevTeam/ai-chat#v1.0.0 marked dompurify chart.js
 ```
 
 ```js
-// entry point projektu (např. portal.js) - za nette.ajax.js
+// entry point projektu (např. portal.js) - za app.js FancyAdminu
 import '@fancyadmin/js/aiChat';
 ```
 
@@ -3221,14 +3847,14 @@ import '@fancyadmin/js/aiChat';
 konverzace obnoví grid. Konfiguraci widgetu jde rozšířit přepsáním
 `AiPresenterTrait::getAiChatConfig()`, velikost panelu `getAiSidePanelSize()`.
 
-### 28.6 Boční panel bez formuláře
+### 30.6 Boční panel bez formuláře
 
 Konverzace využívá `SidePanelControl::setBodyTemplate($file, $params)` — panel vykreslí blok
 `body` šablony místo formuláře. Kořenový element bloku musí mít třídu `side-panel-body`
 (podle ní se panel otevře), atribut `data-fancyadmin-side-panel-no-dirty` vypne dotaz
 „Opravdu zavřít bez uložení?".
 
-### 28.7 MCP server (volitelné)
+### 30.7 MCP server (volitelné)
 
 Stejná anonymizovaná data jako chat jde zpřístupnit i jiným AI agentům — Claude Code, Claude
 Desktop a dalším MCP klientům — přes [Model Context Protocol](https://modelcontextprotocol.io).
@@ -3338,7 +3964,7 @@ claude mcp add --transport http <project> https://<host>/mcp --header "Authoriza
 Každé volání nástroje se zaloguje (`ai.logger`, info) s `identityId` a `mcpTokenId`.
 Smazání tokenu v gridu ho okamžitě zneplatní.
 
-### 28.8 Tajné hodnoty v konfiguraci
+### 30.8 Tajné hodnoty v konfiguraci
 
 Konfigurace typu `secret` (`ConfigurationTypeEnum::TYPE_SECRET`) je pro API klíče a hesla,
 která si zadává sám uživatel v Nastavení (např. Anthropic klíč kliniky). Hodnota se ukládá
@@ -3355,12 +3981,194 @@ $value = $configuration->getValue();
 $apiKey = SecretCipher::isEncrypted($value) ? $secretCipher->decrypt($value) : null;
 ```
 
----
+### 30.9 Pseudonymizace vstupu (volitelné)
 
-## 29. Font Awesome
+Pohledy `_anon` chrání data v databázi, ne to, co uživatel napíše do chatu („Pošli SMS Janě
+Novákové, RČ 4848518484"). Pseudonymizace (adt/ai-chat `Pseudonymizer`, README ai-chat
+„Input pseudonymization") nahradí osobní údaje v textu kotvami dřív, než text odejde do AI:
+
+- údaj, který patří právě jednomu subjektu (pacient, klient…) → `[PACIENT #123]` - ID není
+  osobní údaj, AI ho rovnou použije v SQL i nástrojích,
+- ostatní → `[OSOBA_1]`, `[EMAIL_1]`, `[ADRESA_1]`…; hodnota zůstane jen u nás (entita kotev),
+  stejná hodnota má v konverzaci stejnou kotvu.
+
+Odpověď AI se uloží se skutečnými údaji, AI má jen kotvy. Nad odpovědí widget ukáže sbalený
+blok „Osobní údaje jsme před AI skryli - zobrazit, co AI dostala" s textem, jak ho AI dostala.
+
+Údaje hledají regulární výrazy (RČ, e-mail, telefon, účet, IBAN), LLM detektor (qwen na naší
+infrastruktuře - jména v jakémkoli pádě, adresy, data narození, doklady…) a resolver projektu.
+
+```neon
+fancyadmin:
+	ai:
+		pseudonymization:
+			enabled: true
+			required: true                  # bez kontroly detektorem text do AI neodejde (výchozí)
+			pseudonymClass: App\Model\Entities\AiPseudonym
+			resolver: @App\Model\Ai\PatientPiiResolver   # nebo třída; volitelný
+			subjectAnchor: '[PACIENT #%%s]'  # %s = ID subjektu, v neonu jako %%s
+			labels:                         # druh údaje => název kotvy; výchozí česky (AI_PSEUDONYMIZATION_LABELS)
+				name: OSOBA
+				birth_number: RČ
+				email: EMAIL
+				# insurance_number, file_number, phone, address, birth_date, bank_account, document_number, other
+			# note: poznámka pro AI, co kotvy znamenají (%%1$s = ukázková kotva subjektu); výchozí česky (AI_PSEUDONYMIZATION_NOTE)
+			# candidatesNote: řádek pro AI u kotvy, kterou může být víc subjektů (resolver s PiiSubjectCandidates z adt/ai-chat 1.3), %%1$s = kotva, %%2$s = kotvy kandidátů; výchozí česky
+			detector:                       # OpenAI-kompatibilní API, POST {url}/v1/chat/completions
+				url: %env.AI_URL%
+				model: %env.AI_MODEL%
+				apiKey: %env.AI_API_KEY%        # hlavička X-Api-Key
+				authUser: %env.AI_AUTH_USER%    # volitelně basic auth
+				authPassword: %env.AI_AUTH_PASSWORD%
+				# timeout: 20
+				# systemPrompt: prompt detektoru; výchozí anglický z adt/ai-chat
+```
+
+**Entita kotev.** Unikátní index Doctrine z traitu nepřečte, patří na entitu:
+
+```php
+#[ORM\Entity]
+#[ORM\Table(name: 'ai_pseudonym')]
+#[ORM\UniqueConstraint(name: 'uniq_ai_pseudonym_anchor', columns: ['conversation_id', 'anchor'])]
+class AiPseudonym extends BaseEntity implements \ADT\FancyAdmin\Model\Entities\AiPseudonym
+{
+	use \ADT\FancyAdmin\Model\Entities\AiPseudonymTrait;   // anchor VARCHAR(40), value TEXT
+}
+```
+
+Entitu fancyadmin sám vyřadí z anonymizovaného schématu (30.4) - hodnoty kotev AI nesmí
+vidět ani v `_anon`.
+
+**Resolver** (`ADT\AiChat\Pseudonymization\PiiSubjectResolver`) zná subjekty projektu:
+`resolve()` vrátí ID jediného subjektu podle údaje (e-mail, RČ, jméno v 1. pádě…), jinak null;
+`isReadable()` nechá čitelné např. jméno zaměstnance, které neodpovídá žádnému subjektu;
+`findInText()` přidá nálezy z vlastních dat (jména ze skloňování); `label()` vrátí, co uživatel
+uvidí místo kotvy subjektu (celé jméno). Příklad dohledání podle e-mailu:
+
+```php
+public function resolve(PiiFinding $finding): int|string|null
+{
+	if ($finding->kind !== PiiFinding::EMAIL) {
+		return null;
+	}
+	$ids = $this->em->getConnection()->fetchFirstColumn('SELECT id FROM patient WHERE LOWER(email) = LOWER(?) LIMIT 2', [$finding->text]);
+
+	return count($ids) === 1 ? (int) $ids[0] : null;
+}
+```
+
+Bez resolveru dostane každý údaj obecnou kotvu.
+
+**Povinná kontrola.** S `required: true` zprávu zastaví nenastavený detektor (bez `url`),
+jeho výpadek i odpověď bez JSON: do AI nejde nic, nezaloží se žádná kotva a konverzace dostane
+chybovou odpověď (`fcadmin.aiChat.error.piiCheckUnavailable`). Kombinace `required: true`
+bez `url` je platná - asistent pak na každou zprávu odpoví chybou, dokud detektor nebude
+nastavený. Lokálně a v CI, kde detektor není, dejte `required: false`: zbydou regulární výrazy
+a resolver. Do logu nejde text uživatele ani odpověď detektoru.
+
+**Audit.** Každá zpráva zapíše do `audit_log` akci `ai_pii_check` (viz 21, Události AI
+asistenta) - jen počty nahrazených údajů podle druhu, nikdy hodnoty.
+
+**Přílohy** se nahrávají do Anthropic Files API už ve webovém requestu a pseudonymizace na ně
+nedosáhne. Při zapnuté pseudonymizaci jsou proto ve výchozím stavu vypnuté
+(`ai.chat.attachments.maxCount: 0`, widget tlačítko příloh schová); výslovné nastavení
+projektu má přednost.
+
+**Migrace** (adt/ai-chat 0.8): sloupec `ai_message.sent_content` (`LONGTEXT NULL`; mapuje ho
+`AiMessageTrait` vždy, plní se jen při pseudonymizaci) a tabulka entity kotev. Vygenerujte přes
+`migrations-diff`.
+
+### 30.10 Nástroje chatu a otevření stránky (`open_page`)
+
+**Nástroje chatu skládá fancyadmin sám** (`fancyadmin.ai.toolExecutor` = `CompositeToolExecutor`):
+vestavěné nástroje adt/ai-chat (`fancyadmin.ai.toolHandler`, SQL nad `_anon`, tabulka, graf, CSV)
+a **všechny služby typu `ADT\AiChat\Tool\Tool`** - projektový nástroj stačí zaregistrovat jako
+službu. ChatService i provisioning agenta ho dostanou autowiringem `ToolExecutor`, agent se po
+nasazení aktualizuje sám. `toolHandler` se neautowiruje (MCP server ho dostává jménem a nabízí
+dál jen schéma a SQL).
+
+**`open_page`** (`Model\AiChat\Page\OpenPageTool`) otevře uživateli stránku administrace - načte
+se za otevřeným chatem (výsledek `{type: navigate}` z adt/ai-chat, rychlá lišta ji natáhne
+ajaxem). AI dostane v popisu nástroje seznam stránek a vybírá z výčtu, cestu si vymyslet nemůže:
+
+- **stránky z menu** - položky a podpoložky `NavbarMenuFactory` s odkazem, název je odkaz
+  (`CashBook:default`), popisek z menu („Pokladna › Pokladní kniha"). Práva stejně jako v menu
+  (ACL resource položky, jinak odvozený z presenteru, a `setCondition()`). Menu se vyhodnocuje
+  mimo požadavek (worker fronty), **podmínka položky proto dostane místo presenteru `null`** -
+  podmínky, které na presenter sahají, musí `null` snést;
+- **stránky záznamů** - služby projektu implementující `Model\AiChat\Page\AiPage`: `getName()`
+  (`client`), `getDescription()` (pro AI: co je `id`), `resolve(int $id): ?AiPageTarget` (cíl
+  v modulu backoffice, parametry, popisek tlačítka - u osoby kotva `[KLIENT #12]`, ne jméno;
+  null = záznam neexistuje nebo ho uživatel nevidí). Právo na presenter cíle
+  (`<modul>.<presenter>`) kontroluje nástroj.
+
+Kontrola práv v nástroji je kvůli srozumitelné odpovědi AI - stránka si práva při načtení
+kontroluje sama. Konfigurace:
+
+```neon
+fancyadmin:
+	ai:
+		pages:
+			menuFactory: App\UI\PortalBackoffice\Presenters\NavbarMenuFactory   # bez něj jen stránky záznamů
+			module: PortalBackoffice    # výchozí z defaultBackofficeRoute
+```
+
+**Aktualizace.** Projekt, který si skládal vlastní `ToolExecutor` (toolHandler bez autowiringu
++ vlastní kompozit), ho smaže a své nástroje nechá jako služby typu `Tool` - jinak budou
+autowirovaní kandidáti na `ToolExecutor` dva. `NavbarMenuItem::isVisible()` /
+`NavbarSubmenuItem::isVisible()` berou presenter jako `?Component`.
+
+### 30.11 Skilly, služby jen pro AI, sůl pohledů a log volání API
+
+Co projekt přidává k AI, patří do konfigurace - podtřída `FancyAdminExtension` kvůli tomu
+není potřeba:
+
+```neon
+fancyadmin:
+	ai:
+		# skilly (adt/ai-chat): SkillProvider projektu, nástroje list_skills / get_skill přidá fancyadmin
+		skillProvider: App\Model\Ai\AiSkillProvider(@nettrine.orm.managers.shared.entityManager)
+		# služby, které mají smysl jen se zapnutým AI - stejný zápis jako sekce services
+		services:
+			- App\Model\Ai\Pages\PatientAiPage           # stránka záznamu pro open_page
+			- App\Model\Ai\Api\AiEndpointRegistry         # ToolProvider: nástroje z endpointů API
+			- App\Model\Ai\AiChatWorker
+		# tajná sůl hashů v pohledech _anon (anonymization:generate-views); prázdná příkaz zastaví
+		anonymizationSalt: %env.ANONYMIZATION_SALT_SECRET%
+```
+
+Nástroje chatu jsou všechny služby typu `ADT\AiChat\Tool\Tool` a nástroje služeb
+`ADT\AiChat\Tool\ToolProvider` (sada nástrojů vzniklá za běhu, např. z endpointů API).
+
+**Log volání API** bez podtříd klientů - v neonu přes `decorator`:
+
+```neon
+decorator:
+	ADT\AiChat\Client\GuzzleManagedAgentsClient:
+		setup:
+			- addMiddleware(@App\ApiCallLogger::createMiddleware(anthropic), apiLog)
+	ADT\AiChat\Pseudonymization\OpenAiCompatiblePiiDetector:
+		setup:
+			- addMiddleware(@App\ApiCallLogger::createMiddleware(pii), apiLog)
+	ADT\FancyAdmin\Model\WebPush\WebPushSender:
+		setup:
+			- '$onCall[]' = @App\ApiCallLogger::createListener(webPush)
+```
+
+`WebPushSender::$onCall` dostane adresu odběru, HTTP kód (null = spojení selhalo), tělo
+odpovědi, chybu a začátek volání (`hrtime(true)`).
+
+ACL resource v konfiguraci (`customerAclResource` …) jde zapsat jako případ enumu projektu
+(`App\Model\Entities\Enums\AclResourceNameEnum::CUSTOMER_HOME`). Služba `jsComponents`
+fancyadminu se autowiruje jen na vlastní třídu, takže nekoliduje se službou `ADT\Utils\JsComponents`
+projektu.
+
+## 31. Font Awesome
 
 Fancyadmin používá **Font Awesome Free** (`@fortawesome/fontawesome-free`, styly *solid*
-a *regular*) — není potřeba žádný token ani placená licence. Projekt, který bunduluje
+a *regular*) — není potřeba žádný token ani placená licence. Regular má ve Free jen zlomek
+ikon, takže ikony z projektu (menu, rychlá lišta, akce a řazení gridu) se kreslí jako
+*solid* a regular je jen tam, kde ho Free má. Projekt, který bunduluje
 assety fancyadminu ze zdrojáků přes vlastní Vite, si balíček nainstaluje sám:
 
 ```bash
@@ -3392,6 +4200,16 @@ yarn add @fortawesome/fontawesome-pro@^6.7.2
 ```
 
 Free webfont se pak vůbec nestáhne (jeho `@font-face` zůstane v CSS nevyužitá). Pro
-styly s jinou tloušťkou (light, thin…) je potřeba přepsat i `font-weight`. Pozor jen
+styly s jinou tloušťkou (light, thin…) je potřeba přepsat i `font-weight` — obrysový
+vzhled všech ikon dá např. Pro *regular* s `.fa-solid { font-family: 'Font Awesome 6 Pro'; font-weight: 400; }`. Pozor jen
 na to, že Pro balíček vyžaduje token pro registr `npm.fontawesome.com` v `.yarnrc.yml`
 projektu.
+
+## Vývoj fancyadminu: testy
+
+- **PHP** (Nette Tester, `tests/*.phpt`): `composer test`.
+- **JS** (vitest + jsdom, `tests/js/*.test.js`): `bin/yarn test` (Node z `NODE_VERSION` v `.env`).
+  Testy načtou skutečné jQuery, Naja a skripty z `assets/js` a odpovědi serveru
+  simulují přes `window.fetch`. jsdom nemá layout, takže co závisí na rozměrech (scroll),
+  si test emuluje sám. Chování v opravdovém prohlížeči pokrývají akceptační testy projektů
+  (např. `AjaxNavigationCest` v adt-dent).

@@ -1,16 +1,27 @@
 {varType ADT\FancyAdmin\Model\Security\SecurityUser $user}
 {varType ADT\FancyAdmin\Model\Menu\UserMenu $userMenu}
+{var $identity = $user->getIdentity()}
+{var $roleNames = implode(', ', array_map(fn($role) => $role->getName(), $identity->getRoles()))}
 <div class="bottom-menu">
-    <div class="d-flex dropdown justify-content-center user">
-        <button class="btn btn-avatar" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-            <i class="fa-solid fa-xl fa-user"></i>
-            <img src="{$user->getIdentity()->getGravatar()}" alt="gravatar" />
+    <div class="dropdown user">
+        <button class="btn user-button" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="btn-avatar">
+                <i class="fa-solid fa-xl fa-user"></i>
+                <img src="{$identity->getGravatar()}" alt="gravatar" />
+            </span>
+            <span class="user-button-info">
+                <span class="user-button-name">{$identity->getFullName()}</span>
+                <span n:if="$roleNames" class="user-button-role">{$roleNames}</span>
+                <span n:if="$userMenu->getButtonNote()" class="user-button-note">{$userMenu->getButtonNote()}</span>
+            </span>
+            {* Ve sbaleném menu pod avatarem, jako popisky položek menu *}
+            <span n:if="$userMenu->getButtonNote()" class="user-button-note user-button-note--collapsed">{$userMenu->getButtonNote()}</span>
         </button>
         <ul class="dropdown-menu dropdown-menu-end user-dropdown dropdown-menu-bottom">
             <li class="dropdown-item user-item-wrapper">
                 <div class="user-item">
                     <div class="col-auto">
-                        <i class="fa-solid fa-circle-user"></i>
+                        <i class="fa-regular fa-circle-user"></i>
                         <img src="{$user->getIdentity()->getGravatar()}" alt="gravatar" />
                     </div>
                     <div class="col-auto">
@@ -18,7 +29,7 @@
                             <div n:foreach="$userMenu->getHeaderLines() as $line">{$line}</div>
                         {else}
                             <div>{$user->getIdentity()->getFirstName()}</div>
-                            <div>{$user->getIdentity()->getEmail()}</div>
+                            <div n:if="$roleNames">{$roleNames}</div>
                         {/if}
                     </div>
                 </div>
@@ -44,26 +55,6 @@
                     </div>
                 </div>
             </a>
-            <li n:if="$userMenu->isFirebaseMenuItem()" class="dropdown-item" data-adt-notifications="" data-adt-notifications-enable="" style="display:none">
-                <div>
-                    <div>
-                        <i class="fa-solid fa-bell"></i>
-                    </div>
-                    <div>
-                        Povolit notifikace
-                    </div>
-                </div>
-            </li>
-            <li n:if="$userMenu->isFirebaseMenuItem()" class="dropdown-item" data-adt-notifications="" data-adt-notifications-disable="" style="display:none">
-                <div>
-                    <div>
-                        <i class="fa-solid fa-bell-slash"></i>
-                    </div>
-                    <div>
-                        Vypnout notifikace
-                    </div>
-                </div>
-            </li>
             {foreach $userMenu->getMenuItems() as $item}
                 {var $link = $presenter->link($item->getLink(), $item->getLinkArgs())}
                 <a href="{$link}" class="dropdown-item">
@@ -77,9 +68,47 @@
                     </div>
                 </a>
             {/foreach}
+            {* Výběry (UserMenuSelect) - řádek s vybranou volbou, seznam voleb vyjede vedle po najetí
+               myší (na dotyk po kliknutí, userMenuSelect.js), volba je odkaz (signál uloží a přesměruje) *}
+            <li n:foreach="$userMenu->getSelects() as $select" class="dropdown-item user-menu-submenu" data-fancyadmin-user-menu-submenu tabindex="0">
+                <div>
+                    <div>
+                        <i class="fa-solid fa-{$select->getFaIcon()}"></i>
+                    </div>
+                    <div class="user-menu-submenu-text">
+                        <span class="user-menu-select-label">{_$select->getLabel()}</span>
+                        <span class="user-menu-submenu-value">{if $select->getSelectedLabel() !== null}{$select->getSelectedLabel()}{elseif $select->getPrompt() !== null}{_$select->getPrompt()}{/if}</span>
+                    </div>
+                    <i class="fa-solid fa-chevron-right user-menu-submenu-arrow"></i>
+                </div>
+                <ul class="user-menu-submenu-list">
+                    <li n:foreach="$select->getOptions() as $value => $optionLabel">
+                        <a href="{$presenter->link($select->getLink(), $select->getLinkArgsFor($value))}" n:class="dropdown-item, $select->isSelected($value) ? active">
+                            <i n:class="fa-solid, fa-check, !$select->isSelected($value) ? invisible"></i>{$optionLabel}
+                        </a>
+                    </li>
+                </ul>
+            </li>
+            {* Přepínač barevného režimu (themeToggle.js) - klik dropdown nezavírá,
+               aby uživatel změnu hned viděl a mohl ji vrátit. *}
+            <li>
+                <button type="button" class="dropdown-item theme-toggle" data-fancyadmin-theme-toggle role="switch" aria-checked="false">
+                    <div>
+                        <div>
+                            <i class="fa-solid fa-moon"></i>
+                        </div>
+                        <div>
+                            {_fcadmin.layout.sideMenu.user.darkMode}
+                        </div>
+                    </div>
+                    <span class="form-check form-switch theme-toggle-switch">
+                        <input class="form-check-input" type="checkbox" tabindex="-1" aria-hidden="true">
+                    </span>
+                </button>
+            </li>
             <li><hr class="dropdown-divider"></li>
             <li class="logout-item">
-                <a class="dropdown-item" n:href=":Portal:Sign:out">
+                <a class="dropdown-item noajax" n:href=":Portal:Sign:out">
                     <div>
                         <div>
                             <i class="fa-solid fa-right-to-bracket"></i>

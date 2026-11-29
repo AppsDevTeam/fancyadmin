@@ -73,6 +73,15 @@ test('vychozi hodnoty konfigurace', function () {
 	Assert::null($config->faviconFileNamePng);
 	Assert::null($config->faviconFileNameSvg);
 	Assert::true($config->multiTenant);
+	Assert::same('default', $config->radius);
+});
+
+
+test('rezim zaobleni prijme jen znamou hodnotu', function () {
+	foreach (['square', 'default', 'round'] as $radius) {
+		Assert::same($radius, process(['radius' => $radius])->radius);
+	}
+	Assert::exception(fn() => process(['radius' => 'pill']), ValidationException::class);
 });
 
 
@@ -94,6 +103,15 @@ test('ACL zdroj jde prebit vlastnim objektem', function () {
 
 test('ACL zdroj musi byt Resource, ne retezec', function () {
 	Assert::exception(fn() => process(['customerAclResource' => 'customer.dashboard']), ValidationException::class);
+});
+
+
+test('ACL zdroj jde v neonu zapsat jako pripad enumu', function () {
+	Assert::same(
+		AclResourceNameEnum::FULL_DATA,
+		process(['fullDataAclResource' => AclResourceNameEnum::class . '::FULL_DATA'])->fullDataAclResource,
+	);
+	Assert::exception(fn() => process(['fullDataAclResource' => AclResourceNameEnum::class . '::NEEXISTUJE']), ValidationException::class);
 });
 
 
@@ -172,6 +190,18 @@ test('nepovinne barvy jdou doplnit', function () {
 });
 
 
+test('tmave barvy jsou nepovinne a jdou doplnit', function () {
+	$darkColors = process()->darkColors;
+
+	Assert::null($darkColors->primaryColor);
+	Assert::null($darkColors->textColor);
+
+	$darkColors = process(['colors' => REQUIRED_COLORS, 'darkColors' => ['primaryColor' => '#A8789A']])->darkColors;
+
+	Assert::same('#A8789A', $darkColors->primaryColor);
+});
+
+
 test('neznama polozka konfigurace se odmitne', function () {
 	// Preklep v neonu se ma poznat pri kompilaci, ne tim, ze nastaveni tise nefunguje.
 	Assert::exception(fn() => process(['neexistujiciVolba' => true]), ValidationException::class);
@@ -202,6 +232,10 @@ test('AI je ve vychozi konfiguraci vypnute', function () {
 	Assert::same([], $config->ai->excludedEntities);
 	Assert::false($config->ai->mcp->enabled);
 	Assert::null($config->ai->mcp->tokenClass);
+	// skilly, služby projektu jen pro AI a sůl pohledů _anon jsou nepovinné
+	Assert::null($config->ai->skillProvider);
+	Assert::same([], $config->ai->services);
+	Assert::null($config->ai->anonymizationSalt);
 	// bez klíče nejde tajná konfigurace uložit ani přečíst
 	Assert::null($config->secretKey);
 });

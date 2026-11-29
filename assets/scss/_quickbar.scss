@@ -1,0 +1,3021 @@
+@use 'variables' as *;
+@use 'glass' as *;
+
+// Rychlá lišta dole uprostřed - src/UI/Presenters/@quickbar.latte, chování v assets/js/quickbar.js.
+// Na body kvůli značkovým barvám; projekt si paletu přemapuje na své tokeny.
+body {
+	--quickbar-surface: var(--fa-surface);
+	--quickbar-tint: var(--fa-tint-primary, color-mix(in srgb, var(--primaryColor) 10%, var(--fa-surface)));
+	--quickbar-primary: var(--primaryColor);
+	--quickbar-secondary: var(--fa-secondary, var(--fa-text-muted));
+	--quickbar-on-primary: #fff;
+	--quickbar-danger: var(--bs-danger);
+	--quickbar-warning: var(--bs-warning);
+	--quickbar-line: var(--fa-border);
+	--quickbar-border: var(--fa-border);
+	--quickbar-heading: var(--fa-heading, var(--fa-text));
+	--quickbar-text: var(--fa-text);
+	--quickbar-text-strong: var(--fa-text-strong, var(--fa-text));
+	--quickbar-muted: var(--fa-text-muted);
+	--quickbar-faint: var(--fa-text-faint);
+	--quickbar-item-radius: var(--bs-border-radius-xs);
+	// Najetí a výběr řádku neutrálně, primární barva patří jen aktivním prvkům
+	--quickbar-hover: color-mix(in srgb, var(--quickbar-heading) 6%, transparent);
+	--quickbar-selected: color-mix(in srgb, var(--quickbar-heading) 8%, transparent);
+
+	--quickbar-width: 440px;
+	--quickbar-width-open: 560px;
+	--quickbar-bottom: 20px;
+	// 8 + 40 + 8 obsah, 2 rámeček
+	--quickbar-height: 58px;
+	// Panel 10 px nad lištou
+	--quickbar-panel-bottom: calc(var(--quickbar-bottom) + var(--quickbar-height) + 10px);
+}
+
+// Na mobilu lišta i okna 16 px od krajů; spodní menu fancyadminu se s lištou nevykresluje
+@include media-breakpoint-down(sm) {
+	body {
+		--quickbar-width: calc(100vw - 32px);
+		--quickbar-width-open: var(--quickbar-width);
+		// 4 + 36 + 4 obsah, 2 rámeček
+		--quickbar-height: 46px;
+	}
+}
+
+// Lišta jen s Menu (.quickbar--menu-only) je vidět jen na mobilu, rezervy pod ní tedy taky
+@mixin quickbar-reserve($bar) {
+	$reserve: calc(var(--quickbar-bottom) + var(--quickbar-height) + 16px);
+
+	// Rezerva, aby lišta nepřekryla konec stránky („Načíst další"); konec obsahu 16 px nad lištou
+	body:has(#{$bar}) .container-main {
+		padding-bottom: $reserve;
+	}
+
+	// Flash zprávy nad lištou, jinak je překryje
+	body:has(#{$bar}) .flash-stack {
+		bottom: var(--quickbar-panel-bottom);
+	}
+
+	// Vodorovný scroll gridu pod lištu, ne za ni: 9 px vysoký a 5 px mezera; sticky měří od rezervy, proto ji odečítá
+	body:has(#{$bar}) .table-bottom-scroll {
+		bottom: calc(var(--quickbar-bottom) - 14px - #{$reserve});
+	}
+}
+
+@include quickbar-reserve('.quickbar:not(.quickbar--menu-only)');
+
+@include media-breakpoint-down(sm) {
+	@include quickbar-reserve('.quickbar--menu-only');
+}
+
+.quickbar {
+	// Ve světlém o 17 bodů průhlednější než panely nad ní, ve tmavém sytější, jinak splyne se stránkou
+	@include glass(53%, 70%, 85%, $dark-alpha: 84%);
+	position: fixed;
+	left: 50%;
+	bottom: var(--quickbar-bottom);
+	transform: translateX(-50%);
+	z-index: 1060;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	max-width: calc(100vw - 32px);
+	padding: 8px 10px 8px 8px;
+	// Zaoblení stupně xl - lišta je vyšší než běžný ovládací prvek
+	border-radius: $control-radius-xl;
+	transition: width .25s ease, border-color .15s;
+
+	&.quickbar--with-search {
+		width: var(--quickbar-width);
+	}
+
+	// Hledání a AI lištu rozšíří
+	&.quickbar--wide {
+		width: var(--quickbar-width-open);
+	}
+
+	&.quickbar--open-search {
+		border-color: var(--quickbar-primary);
+	}
+
+	// Mobil: šest ikonových tlačítek, hledání jen jako ikona
+	@include media-breakpoint-down(sm) {
+		&:not(.quickbar--open-search) {
+			width: auto;
+			gap: 0;
+			padding: 4px;
+
+			:is(.quickbar-search, .quickbar-divider) {
+				display: none;
+			}
+
+			// Tlačítka AI-Chat jako přímé položky lišty, jinak by se pod 400 px nedělila rovným dílem
+			.quickbar-buttons {
+				display: contents;
+			}
+		}
+
+		// Hledání lištu jen roztáhne, výška zůstává; ze šířky auto nejde přechod, proto animace od změřené šířky
+		&.quickbar--open-search {
+			padding: 4px;
+			animation: quickbar-search-open .25s ease;
+
+			.quickbar-search {
+				animation: quickbar-search-field .2s ease;
+			}
+		}
+
+		// Při hledání zůstane v liště jen pole
+		&.quickbar--open-search :is(.quickbar-menu-button, .quickbar-search-button, .quickbar-divider, .quickbar-buttons) {
+			display: none;
+		}
+	}
+
+	// Úzký mobil: lišta přes celou šířku, tlačítka stejné díly
+	@media (max-width: 399.98px) {
+		&:not(.quickbar--open-search) {
+			width: var(--quickbar-width);
+
+			.quickbar-button.btn:is(.btn-glass, .btn-primary) {
+				flex: 1 1 0;
+				width: auto;
+				min-width: 0;
+			}
+		}
+	}
+}
+
+@keyframes quickbar-search-open {
+	from {
+		width: var(--quickbar-closed-width, var(--quickbar-width));
+	}
+}
+
+@keyframes quickbar-search-field {
+	from {
+		opacity: 0;
+	}
+}
+
+// Menu a ikonové hledání jsou jen na mobilu, lišta bez položek s nimi celá
+@include media-breakpoint-up(sm) {
+	.quickbar :is(.quickbar-menu-button, .quickbar-search-button),
+	.quickbar.quickbar--menu-only {
+		display: none;
+	}
+}
+
+// Jen Menu: pilulka s jedním tlačítkem, ani pod 400 px se neroztahuje přes celou šířku
+.quickbar.quickbar--menu-only {
+	width: auto;
+
+	.quickbar-button.btn.quickbar-menu-button {
+		flex: none;
+		width: 52px;
+	}
+}
+
+.quickbar-search {
+	flex: 1;
+	min-width: 0;
+	height: $control-height;
+	padding: 0 12px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	border-radius: $control-radius;
+	color: var(--quickbar-muted);
+	cursor: text;
+
+	@include media-breakpoint-down(sm) {
+		height: 36px;
+		padding: 0 8px;
+
+		// Zkratka na dotyku nedává smysl
+		.quickbar-key {
+			display: none;
+		}
+	}
+}
+
+.quickbar-search-input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	outline: 0;
+	padding: 0;
+	background: transparent;
+	font: inherit;
+	color: var(--quickbar-text);
+
+	&::placeholder {
+		color: var(--quickbar-muted);
+	}
+
+	@include media-breakpoint-down(sm) {
+		font-size: 14px;
+	}
+}
+
+.quickbar-key {
+	padding: 1px 6px;
+	border: 1px solid var(--quickbar-border);
+	border-radius: var(--quickbar-item-radius);
+	background: transparent;
+	font-family: inherit;
+	font-size: 12px;
+	color: var(--quickbar-faint);
+	white-space: nowrap;
+}
+
+// Tmavý režim: lupa a „Hledat“ napůl k textu, aby byly čitelné i nad světlým obsahem pod sklem
+:root[data-bs-theme="dark"] .quickbar-search {
+	$readable: color-mix(in srgb, var(--quickbar-text) 50%, var(--quickbar-muted));
+	color: $readable;
+
+	.quickbar-search-input::placeholder {
+		color: $readable;
+		opacity: 1;
+	}
+
+	.quickbar-key {
+		border-color: color-mix(in srgb, #fff 22%, transparent);
+		color: var(--quickbar-muted);
+	}
+}
+
+.quickbar-divider {
+	flex: none;
+	width: 1px;
+	height: 24px;
+	background: var(--quickbar-border);
+}
+
+.quickbar-buttons {
+	display: flex;
+	gap: 6px;
+}
+
+// Rámeček napevno u obou stavů, jinak ikona i badge při přepnutí na btn-primary poskočí
+.quickbar-button.btn {
+	position: relative;
+	border-width: 1.5px;
+	border-style: solid;
+}
+
+// AI se mezi ostatními ikonami odlišuje barvou
+.quickbar-button--ai.btn-glass {
+	--bs-btn-color: var(--quickbar-primary);
+	--bs-btn-hover-color: var(--quickbar-primary);
+	--bs-btn-active-color: var(--quickbar-primary);
+}
+
+// Přes .quickbar-button - Bootstrap má .btn .badge { position: relative }
+.quickbar-button .quickbar-badge {
+	position: absolute;
+	top: -6px;
+	right: -6px;
+	padding: 3px 5px;
+	font-size: 10px;
+	// Prstenec, aby byl badge vidět i na aktivním (primárním) tlačítku
+	box-shadow: 0 0 0 2px var(--quickbar-surface);
+}
+
+// Mobil: tlačítka bez rámečku a podkladu, otevřené má tint; selektor 0,4,0 přebije i tmavé .btn-glass
+@include media-breakpoint-down(sm) {
+	.quickbar .quickbar-button.btn:is(.btn-glass, .btn-primary) {
+		--bs-btn-color: var(--quickbar-text-strong);
+		--bs-btn-bg: transparent;
+		--bs-btn-border-color: transparent;
+		--bs-btn-hover-color: var(--quickbar-text-strong);
+		--bs-btn-hover-bg: var(--quickbar-hover);
+		--bs-btn-hover-border-color: transparent;
+		--bs-btn-active-color: var(--quickbar-text-strong);
+		--bs-btn-active-bg: var(--quickbar-hover);
+		--bs-btn-active-border-color: transparent;
+		width: 52px;
+		height: 36px;
+		border: 0;
+		// Ovál podle DS: tlačítka lišty jsou navigační položky bez rámečku
+		border-radius: var(--bs-border-radius-pill);
+		box-shadow: none;
+		// Navigační lišta bez rámečků má ikonu větší než škála tlačítek (handoff mobil v2)
+		--btn-icon-size: 18px;
+		transition: background-color .15s, color .15s, transform .1s;
+		-webkit-tap-highlight-color: transparent;
+
+		&:active {
+			transform: scale(0.94);
+		}
+
+		&.btn-primary {
+			--bs-btn-color: var(--quickbar-primary);
+			--bs-btn-bg: var(--quickbar-tint);
+			--bs-btn-hover-color: var(--quickbar-primary);
+			--bs-btn-hover-bg: var(--quickbar-tint);
+			--bs-btn-active-color: var(--quickbar-primary);
+			--bs-btn-active-bg: var(--quickbar-tint);
+		}
+
+		&.quickbar-button--ai {
+			--bs-btn-color: var(--quickbar-primary);
+			--bs-btn-hover-color: var(--quickbar-primary);
+			--bs-btn-active-color: var(--quickbar-primary);
+		}
+
+		// Odznak u ikony, ať leží celý v podbarvení
+		.quickbar-badge {
+			top: 3px;
+			right: auto;
+			left: calc(50% + 3px);
+		}
+	}
+}
+
+// === Panely nad lištou ===
+
+.quickbar-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 1040;
+}
+
+.quickbar-panel {
+	@include glass(70%);
+	@include glass-inputs;
+	--quickbar-panel-width: var(--quickbar-width);
+	// Vycentrované přes left/right místo translateX, jinak by roztažení AI na celou plochu nešlo animovat
+	--quickbar-panel-inset: max(16px, calc(50% - var(--quickbar-panel-width) / 2));
+	position: fixed;
+	left: var(--quickbar-panel-inset);
+	right: var(--quickbar-panel-inset);
+	bottom: var(--quickbar-panel-bottom);
+	z-index: 1050;
+	display: flex;
+	flex-direction: column;
+	max-height: min(560px, calc(100vh - 140px));
+	overflow: hidden;
+	border-radius: var(--overlay-radius);
+	color: var(--quickbar-text);
+	transition: left .3s ease, right .3s ease, height .3s ease, border-radius .3s ease;
+
+	&.quickbar-panel--search {
+		--quickbar-panel-width: var(--quickbar-width-open);
+
+		.quickbar-panel-body {
+			gap: 4px;
+			padding: 8px;
+		}
+	}
+
+	&.quickbar-panel--todo .quickbar-panel-body {
+		padding: 8px 8px 4px;
+	}
+
+	&.quickbar-panel--chat,
+	&.quickbar-panel--ai {
+		height: min(520px, calc(100vh - 140px));
+	}
+
+	&.quickbar-panel--ai {
+		--quickbar-panel-width: var(--quickbar-width-open);
+	}
+
+	// Na mobilu skoro celá výška obrazovky, AI na celou plochu tu není (quickbar.js)
+	@include media-breakpoint-down(sm) {
+		--quickbar-panel-inset: 16px;
+		max-height: calc(100dvh - var(--quickbar-panel-bottom) - 16px);
+
+		&.quickbar-panel--chat,
+		&.quickbar-panel--ai {
+			height: calc(100dvh - var(--quickbar-panel-bottom) - 16px);
+		}
+
+		.quickbar-ai-full-button,
+		.quickbar-panel-hint {
+			display: none;
+		}
+	}
+
+	// AI roztažené od bočního menu k okraji, lišta pod ním zůstává
+	&.quickbar-panel--full {
+		left: calc(var(--side-panel-width, 0px) + 16px);
+		right: 16px;
+		height: calc(100vh - var(--quickbar-panel-bottom) - 16px);
+		max-height: none;
+		border-radius: var(--bs-border-radius-lg);
+	}
+}
+
+// === Sloupec vpravo (od md) ===
+// Otevřený panel vyjede zprava přes celou výšku a stránka se o něj zúží: obsah (.container-main),
+// lišta i boční panel záznamu - nic nepřekrývá a se stránkou jde dál pracovat (překryv, který
+// panel zavíral kliknutím mimo, tu není; zavírá křížek, Esc a tlačítko v liště). Třídu
+// body.quickbar-column-open přepíná quickbar.js. Na mobilu zůstává panel nad lištou.
+@include media-breakpoint-up(md) {
+	body {
+		// --quickbar-column-user nastavuje táhlo (quickbar.js), meze hlídá jen tenhle clamp - stránce zůstane aspoň 400 px
+		--quickbar-column-width: clamp(320px, var(--quickbar-column-user, 440px), calc(100vw - var(--side-panel-width, 0px) - 400px));
+		--quickbar-column: 0px;
+	}
+
+	body.quickbar-column-open {
+		--quickbar-column: var(--quickbar-column-width);
+	}
+
+	.quickbar-overlay {
+		display: none;
+	}
+
+	// html a :has(.quickbar) kvůli síle selektoru - přebíjí šířku obsahu z _theme.scss
+	// i body.menu-wide z _sidepanel.scss
+	html body:has(.quickbar):has(.side-panel .menu) .container-main {
+		right: var(--quickbar-column);
+		width: auto;
+		transition: left 180ms ease, right .25s ease;
+	}
+
+	// Lišta uprostřed zúžené stránky
+	.quickbar {
+		left: calc(50% - var(--quickbar-column) / 2);
+		max-width: calc(100vw - var(--quickbar-column) - 32px);
+		transition: width .25s ease, left .25s ease, border-color .15s;
+	}
+
+	// Jen otevřený - zavřený je posunutý za pravý okraj o svou šířku
+	body.quickbar-column-open .side-panel-template-container--open {
+		right: calc(var(--quickbar-column) + 12px);
+	}
+
+	.quickbar-panel,
+	.quickbar-panel.quickbar-panel--chat,
+	.quickbar-panel.quickbar-panel--ai {
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: auto;
+		width: var(--quickbar-column-width);
+		height: auto;
+		max-height: none;
+		border-width: 0 0 0 1px;
+		border-radius: 0;
+		animation: quickbar-column-in .25s ease;
+	}
+
+	// AI na celé ploše: od bočního menu k okraji, přes stránku
+	.quickbar-panel.quickbar-panel--full {
+		left: var(--side-panel-width, 0px);
+		width: auto;
+		animation: none;
+	}
+
+	// Táhlo šířky na levém okraji sloupce, linka uprostřed pruhu 8 px
+	.quickbar-column-resizer {
+		position: fixed;
+		top: 0;
+		bottom: 0;
+		right: calc(var(--quickbar-column) - 4px);
+		z-index: 1051;
+		width: 8px;
+		cursor: col-resize;
+		touch-action: none;
+
+		&::after {
+			content: '';
+			position: absolute;
+			top: 0;
+			bottom: 0;
+			left: 3px;
+			width: 2px;
+			transition: background-color .15s;
+		}
+
+		&:hover::after {
+			background-color: var(--quickbar-border);
+		}
+
+		&:focus-visible {
+			outline: none;
+		}
+
+		&:focus-visible::after,
+		body.quickbar-column-resizing &::after {
+			background-color: var(--quickbar-primary);
+		}
+	}
+
+	// Při tažení stránka i panely jedou s kurzorem bez animace a text se neoznačuje
+	body.quickbar-column-resizing {
+		cursor: col-resize;
+		user-select: none;
+
+		.container-main,
+		.quickbar,
+		.side-panel-template-container {
+			transition: none !important;
+		}
+	}
+}
+
+// Pod md je panel nad lištou a táhlo nemá co měnit
+@include media-breakpoint-down(md) {
+	.quickbar-column-resizer {
+		display: none;
+	}
+}
+
+// Připnout jde jen sloupec, pod md je panel nad lištou s překryvem
+@include media-breakpoint-down(md) {
+	.quickbar-panel .quickbar-column-pin {
+		display: none;
+	}
+}
+
+@keyframes quickbar-column-in {
+	from {
+		transform: translateX(100%);
+	}
+}
+
+.quickbar-panel-header {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 12px 12px 10px 16px;
+	border-bottom: 1px solid transparent;
+	transition: border-color .15s;
+
+	// Linky jen při posunutém obsahu, třídy panelu nastavuje quickbar.js
+	.quickbar-panel--scrolled & {
+		border-bottom-color: var(--quickbar-line);
+	}
+
+	// Seznam chatu zajíždí pod vyhledávací pole, konverzaci odděluje její hlavička (.quickbar-chat-head),
+	// obsah AI na celé ploše bublina
+	:is(.quickbar-panel--chat, .quickbar-panel--full) & {
+		border-bottom-color: transparent;
+	}
+}
+
+// Dlouhý název se zkrátí, akce vpravo zůstanou
+.quickbar-panel-heading {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+// Linka nad patičkou, dokud je pod ní další obsah
+%quickbar-footer-line {
+	border-top: 1px solid transparent;
+	transition: border-color .15s;
+
+	.quickbar-panel--more & {
+		border-top-color: var(--quickbar-line);
+	}
+}
+
+.quickbar-panel-title {
+	min-width: 0;
+	margin: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--quickbar-heading);
+}
+
+// Pole s lupou - hledání v seznamu chatu a konverzací AI
+.quickbar-search-field {
+	position: relative;
+	display: flex;
+	align-items: center;
+
+	> i {
+		position: absolute;
+		left: 12px;
+		font-size: 13px;
+		color: var(--quickbar-muted);
+		pointer-events: none;
+	}
+
+	.form-control {
+		padding-left: 34px;
+		padding-right: 34px;
+	}
+
+	// Souměrně s lupou vlevo - stejné odsazení i velikost
+	.quickbar-search-clear {
+		@include field-clear($control-padding-x-sm);
+		font-size: 13px;
+	}
+
+	input:not(:placeholder-shown) ~ .quickbar-search-clear {
+		display: flex;
+	}
+}
+
+.quickbar-panel-actions {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.quickbar-panel-body {
+	@include thin-scrollbar;
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 6px;
+}
+
+.quickbar-panel-hint {
+	flex: none;
+	display: flex;
+	gap: 16px;
+	@extend %quickbar-footer-line;
+	padding: 8px 16px;
+	font-size: 12px;
+	color: var(--quickbar-faint);
+
+	> span {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+}
+
+.quickbar-panel-form {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	@extend %quickbar-footer-line;
+	padding: 10px 12px 12px;
+}
+
+// Jinak se ikonové tlačítko vedle pole roztáhne na obdélník
+.quickbar-panel-form .btn {
+	flex: none;
+}
+
+.quickbar-empty {
+	padding: 24px 12px;
+	text-align: center;
+	font-size: 14px;
+	color: var(--quickbar-muted);
+}
+
+.quickbar-group-title {
+	padding: 10px 10px 4px;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+	color: var(--quickbar-muted);
+
+	&:first-child {
+		padding-top: 8px;
+	}
+}
+
+// Řádek seznamu - výsledek hledání, notifikace i úkol
+.quickbar-item {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	margin: 0;
+	padding: 8px 10px;
+	border: 0;
+	border-radius: var(--quickbar-item-radius);
+	background: transparent;
+	font: inherit;
+	text-align: left;
+	text-decoration: none;
+	color: var(--quickbar-text);
+	cursor: pointer;
+
+	&:hover,
+	&:focus-visible {
+		background: var(--quickbar-hover);
+		color: var(--quickbar-text);
+	}
+}
+
+// Výsledek hledání vybraný šipkami nebo myší (quickbar.js) - kurzor zůstává v poli, Enter ho otevře.
+// Myš výběr posouvá taky, vlastní podklad při najetí by ukázal dva označené řádky.
+.quickbar-panel--search .quickbar-item {
+	&:hover {
+		background: transparent;
+	}
+
+	&.quickbar-item--selected {
+		background: var(--quickbar-selected);
+	}
+}
+
+// Klávesa Enter jen u vybraného výsledku; místo má každý řádek, jinak by badge při najetí uskočil
+.quickbar-item-enter {
+	flex: none;
+	display: block;
+	opacity: 0;
+	transition: opacity 0.12s;
+
+	.quickbar-item--selected > & {
+		opacity: 1;
+	}
+
+	// Na dotyku se šipkami ani Enterem nevybírá
+	@include media-breakpoint-down(sm) {
+		display: none;
+	}
+}
+
+.quickbar-item-icon {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--quickbar-muted);
+}
+
+.quickbar-avatar {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: var(--quickbar-tint);
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--quickbar-primary);
+}
+
+.quickbar-item-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.quickbar-item-label {
+	font-size: 14px;
+	font-weight: 500;
+	color: var(--quickbar-text-strong);
+
+	&.quickbar-item-label--strong {
+		font-weight: 600;
+	}
+}
+
+.quickbar-item-meta {
+	font-size: 12px;
+	color: var(--quickbar-muted);
+}
+
+// === Notifikace ===
+
+.quickbar-notification {
+	align-items: flex-start;
+	padding: 10px;
+
+	// Podklady na skle poloprůhledné, kvůli čitelnosti i na barevném pozadí
+	.quickbar-item-icon {
+		border-radius: 50%;
+		background: color-mix(in srgb, var(--quickbar-surface) 75%, transparent);
+	}
+}
+
+.quickbar-notification-text {
+	font-size: 13px;
+	color: var(--quickbar-muted);
+	text-wrap: pretty;
+}
+
+.quickbar-notification-time {
+	font-size: 12px;
+	color: var(--quickbar-faint);
+}
+
+.quickbar-unread-dot {
+	flex: none;
+	width: 8px;
+	height: 8px;
+	margin-top: 6px;
+	border-radius: 50%;
+	background: var(--quickbar-primary);
+}
+
+@each $tone in danger, primary, warning {
+	.quickbar-item-icon--tone-#{$tone} {
+		color: var(--quickbar-#{$tone});
+	}
+}
+
+// === Úkoly ===
+
+.quickbar-todo {
+	align-items: flex-start;
+	gap: 10px;
+
+	.form-check-input {
+		flex: none;
+		margin: 2px 0 0;
+	}
+
+	.quickbar-item-label {
+		font-weight: 400;
+	}
+
+	// S detailem úkolu ukončí úkol jen zaškrtávátko, název je odkaz
+	&:not(label) {
+		cursor: default;
+	}
+
+	a.quickbar-item-text {
+		color: inherit;
+		text-decoration: none;
+
+		&:hover .quickbar-item-label {
+			text-decoration: underline;
+		}
+	}
+
+	&.quickbar-todo--done .quickbar-item-label {
+		text-decoration: line-through;
+		color: var(--quickbar-faint);
+	}
+}
+
+// === Chat - seznam konverzací, po výběru vlákno ===
+
+.quickbar-chat-list {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+
+	.quickbar-panel--chat-thread & {
+		display: none;
+	}
+}
+
+.quickbar-chat-search {
+	flex: none;
+	padding: 10px 12px 6px;
+}
+
+.quickbar-panel-body.quickbar-chats {
+	gap: 0;
+	padding: 4px 6px 8px;
+}
+
+.quickbar-chat-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	padding: 10px;
+	border: 0;
+	border-radius: var(--quickbar-item-radius);
+	background: transparent;
+	font: inherit;
+	text-align: left;
+	color: var(--quickbar-text);
+	cursor: pointer;
+
+	&:hover,
+	&:focus-visible {
+		background: var(--quickbar-hover);
+	}
+}
+
+.quickbar-chat-avatar {
+	flex: none;
+	width: 40px;
+	height: 40px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: var(--quickbar-tint);
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--quickbar-primary);
+
+	&.quickbar-chat-avatar--group {
+		background: color-mix(in srgb, var(--quickbar-secondary) 14%, transparent);
+		color: var(--quickbar-secondary);
+	}
+
+	&.quickbar-chat-avatar--channel {
+		border-radius: var(--quickbar-item-radius);
+		background: color-mix(in srgb, var(--quickbar-secondary) 14%, transparent);
+		font-size: 16px;
+		color: var(--quickbar-secondary);
+	}
+
+	&.quickbar-chat-avatar--sm {
+		width: 30px;
+		height: 30px;
+		font-size: 11px;
+	}
+}
+
+.quickbar-chat-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.quickbar-chat-line {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+
+	& + & {
+		align-items: center;
+	}
+}
+
+.quickbar-chat-name,
+.quickbar-chat-preview {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.quickbar-chat-name {
+	font-size: 14px;
+	font-weight: 500;
+	color: var(--quickbar-text-strong);
+}
+
+.quickbar-chat-preview {
+	font-size: 13px;
+	color: var(--quickbar-muted);
+}
+
+.quickbar-chat-time {
+	font-size: 12px;
+	white-space: nowrap;
+	color: var(--quickbar-faint);
+}
+
+.quickbar-chat-row--unread {
+	.quickbar-chat-name {
+		font-weight: 700;
+	}
+
+	.quickbar-chat-preview {
+		font-weight: 600;
+		color: var(--quickbar-text-strong);
+	}
+
+	.quickbar-chat-time {
+		font-weight: 600;
+		color: var(--quickbar-primary);
+	}
+}
+
+.quickbar-chat-lock,
+.quickbar-chat-muted {
+	margin-left: 6px;
+	font-size: 10px;
+	color: var(--quickbar-faint);
+}
+
+// Nový kanál, Vlákna a Připomenout později pod hledáním (v seznamu pod nimi jsou jen konverzace)
+.quickbar-chat-tools {
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding: 0 8px 4px;
+
+	&[hidden] {
+		display: none;
+	}
+
+	// Tři tlačítka se vejdou do panelu na jeden řádek
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding-inline: 8px;
+		color: var(--quickbar-muted);
+
+		&:hover {
+			color: var(--quickbar-primary);
+		}
+	}
+}
+
+.quickbar-panel--channels .quickbar-chat-search {
+	display: none;
+}
+
+.quickbar-panel-body.quickbar-chats[hidden] {
+	display: none;
+}
+
+// Nový kanál a procházení kanálů - místo seznamu konverzací
+.quickbar-channels {
+	@include thin-scrollbar;
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	animation: quickbar-pop .14s ease-out;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.quickbar-channels-header {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 12px 4px;
+}
+
+.quickbar-channels-title {
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--quickbar-heading);
+}
+
+// Formulář nového kanálu vyplní panel - seznam kolegů zabere zbytek výšky, tlačítko je dole
+.quickbar-channel-form {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 8px 16px 16px;
+
+	.form-label {
+		margin-bottom: 4px;
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--quickbar-text-strong);
+	}
+}
+
+.quickbar-channel-field {
+	display: flex;
+	flex-direction: column;
+
+	&:has(.quickbar-channel-members) {
+		flex: 1;
+		min-height: 160px;
+	}
+}
+
+.quickbar-channel-hint {
+	font-size: 12px;
+	color: var(--quickbar-muted);
+}
+
+.quickbar-channel-members-label .badge {
+	background: var(--quickbar-tint);
+	color: var(--quickbar-primary);
+}
+
+.quickbar-channel-members {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	margin-top: 6px;
+	@include thin-scrollbar;
+}
+
+.quickbar-channel-member {
+	gap: 10px;
+	padding: 6px 8px;
+
+	.form-check-input {
+		flex: none;
+		margin: 0;
+	}
+}
+
+.quickbar-channel-submit {
+	align-self: flex-start;
+}
+
+.quickbar-channel-list {
+	display: flex;
+	flex-direction: column;
+	padding: 4px 6px 8px;
+}
+
+.quickbar-channel-row {
+	cursor: default;
+
+	.btn {
+		flex: none;
+	}
+}
+
+// Hlavička otevřené konverzace pod nadpisem Chat: vlevo šipka zpět, protějšek a jestli je to kolega
+// nebo skupina, vpravo plus s nabídkou konverzace (rozbalí se pod ním)
+.quickbar-chat-head {
+	position: relative;
+	flex: none;
+	display: none;
+	align-items: center;
+	gap: 8px;
+	padding: 0 12px 10px 16px;
+	border-bottom: 1px solid transparent;
+	transition: border-color .15s;
+
+	.quickbar-panel--chat-thread & {
+		display: flex;
+	}
+
+	.quickbar-panel--scrolled & {
+		border-bottom-color: var(--quickbar-line);
+	}
+}
+
+.quickbar-chat-current {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+
+	> .btn:first-child {
+		margin-left: -6px;
+	}
+}
+
+.quickbar-chat-current-text {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.quickbar-chat-current-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 1.2;
+	color: var(--quickbar-heading);
+}
+
+.quickbar-chat-current-sub {
+	font-size: 12px;
+	line-height: 1.3;
+	color: var(--quickbar-muted);
+}
+
+// „Kanál · 6 členů“ - klik rozbalí seznam členů pod hlavičkou
+.quickbar-chat-members-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	align-self: flex-start;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	font-family: inherit;
+	text-align: left;
+	cursor: pointer;
+
+	&:hover,
+	&:focus-visible {
+		color: var(--quickbar-text-strong);
+	}
+
+	&[aria-expanded="true"] .quickbar-chat-members-chevron {
+		transform: rotate(180deg);
+	}
+}
+
+.quickbar-chat-members-chevron {
+	font-size: 9px;
+	transition: transform .2s ease;
+}
+
+.quickbar-chat-members {
+	@include thin-scrollbar;
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	max-height: 220px;
+	overflow: auto;
+	padding: 6px;
+	border-bottom: 1px solid var(--quickbar-line);
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.quickbar-chat-member {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	padding: 4px 8px;
+	font-size: 13px;
+	color: var(--quickbar-text);
+}
+
+.quickbar-chat-member-name {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.quickbar-chat-member-me {
+	flex: none;
+	color: var(--quickbar-muted);
+}
+
+// Správce kanálu (member.admin) - jen on přidává a odebírá členy
+.quickbar-chat-member-admin {
+	flex: none;
+	padding: 1px 7px;
+	border-radius: var(--bs-border-radius-pill);
+	background: var(--quickbar-tint);
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--quickbar-primary);
+}
+
+// Správa členů (zdroj s canManageMembers): řádek Přidat člena, křížek u člena a potvrzení odebrání
+.quickbar-chat-member-add {
+	width: 100%;
+	border: 0;
+	border-radius: var(--quickbar-item-radius);
+	background: transparent;
+	font-family: inherit;
+	text-align: left;
+	color: var(--quickbar-primary);
+	cursor: pointer;
+
+	&:hover,
+	&:focus-visible {
+		background: var(--quickbar-hover);
+	}
+}
+
+.quickbar-chat-member-add-icon {
+	background: var(--quickbar-tint);
+	color: var(--quickbar-primary);
+	font-size: 12px;
+}
+
+.quickbar-chat-member-remove {
+	margin-left: auto;
+	color: var(--quickbar-muted);
+	opacity: 0;
+
+	// Na dotyku hover není - křížek je vidět vždy
+	@media (hover: none) {
+		opacity: 1;
+	}
+
+	.quickbar-chat-member:hover &,
+	&:focus-visible {
+		opacity: 1;
+	}
+
+	&:hover {
+		color: var(--quickbar-danger);
+	}
+}
+
+.quickbar-chat-member-confirm {
+	display: flex;
+	flex: none;
+	gap: 4px;
+	margin-left: auto;
+}
+
+.quickbar-chat-member--confirm {
+	border-radius: var(--quickbar-item-radius);
+	background: color-mix(in srgb, var(--quickbar-danger) 8%, transparent);
+}
+
+.quickbar-panel--chat:not(.quickbar-panel--chat-thread) :is(.quickbar-thread, .quickbar-chat-form, .quickbar-chat-members, .quickbar-chat-pinned, .quickbar-chat-news, .quickbar-chat-files) {
+	display: none;
+}
+
+.quickbar-thread {
+	@include thin-scrollbar;
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 12px 14px;
+	background: color-mix(in srgb, var(--quickbar-heading) 4%, transparent);
+}
+
+.quickbar-message {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+
+	&.quickbar-message--mine {
+		justify-content: flex-end;
+	}
+
+	// Zpráva otevřená z připnutých - bublina krátce dostane prstenec, řádek zůstává bez podkladu
+	&.quickbar-message--highlight :is(.quickbar-bubble, .quickbar-message-files) {
+		animation: quickbar-message-highlight 2s ease-out;
+	}
+}
+
+@keyframes quickbar-message-highlight {
+	0%, 60% {
+		box-shadow: 0 0 0 2px var(--quickbar-surface), 0 0 0 4px var(--quickbar-primary);
+	}
+
+	100% {
+		box-shadow: 0 0 0 2px transparent, 0 0 0 4px transparent;
+	}
+}
+
+// Obsah zprávy je široký jen jako bublina - lišta akcí se k ní kotví, ne ke kraji panelu
+.quickbar-message-content {
+	position: relative;
+	flex: 0 1 auto;
+	min-width: 0;
+	// Vedle bubliny zbývá místo na tři tečky akcí
+	max-width: calc(100% - 40px);
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+
+	.quickbar-message--mine & {
+		align-items: flex-end;
+	}
+
+	.quickbar-bubble {
+		max-width: 100%;
+	}
+}
+
+// Bublina s přílohami - tři tečky akcí se svisle vystředí k ní, ne k celé zprávě se jménem a časem
+.quickbar-message-main {
+	position: relative;
+	max-width: 100%;
+	display: flex;
+	flex-direction: column;
+	align-items: inherit;
+	gap: 2px;
+}
+
+// Řada zpráv se stejným štítkem (např. řešený pacient) - blok s linkou vlevo a štítkem nahoře,
+// ať je vidět, kde téma začíná a kde končí
+.quickbar-message-group {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 4px -6px;
+	padding: 8px 10px 10px 13px;
+	border-radius: var(--bs-border-radius-sm);
+	background: color-mix(in srgb, var(--quickbar-primary) 5%, transparent);
+	box-shadow: inset 3px 0 0 color-mix(in srgb, var(--quickbar-primary) 55%, transparent);
+}
+
+.quickbar-message-group-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+
+	// Linka za štítkem odděluje hlavičku bloku od zpráv
+	&::after {
+		content: '';
+		flex: 1;
+		height: 1px;
+		background: color-mix(in srgb, var(--quickbar-primary) 18%, transparent);
+	}
+}
+
+.quickbar-message-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	max-width: 80%;
+	padding: 2px 9px 2px 8px;
+	border-radius: var(--bs-border-radius-pill);
+	background: var(--quickbar-tint);
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 18px;
+	color: var(--quickbar-primary);
+	text-decoration: none;
+
+	> i {
+		font-size: 10px;
+	}
+
+	> span {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	&[href]:hover {
+		background: color-mix(in srgb, var(--quickbar-primary) 18%, transparent);
+		color: var(--quickbar-primary);
+	}
+}
+
+// Výběr zpráv - celý řádek je přepínač s kolečkem vlevo
+.quickbar-thread--selecting .quickbar-message {
+	margin: -4px -8px;
+	padding: 4px 8px;
+	border-radius: var(--quickbar-item-radius);
+	cursor: pointer;
+	transition: background-color .15s;
+
+	&:hover {
+		background: var(--quickbar-hover);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--quickbar-primary);
+		outline-offset: -2px;
+	}
+
+	&.quickbar-message--selected {
+		background: var(--quickbar-tint);
+	}
+}
+
+.quickbar-message-check {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: 1.5px solid var(--quickbar-faint);
+	border-radius: 50%;
+	font-size: 10px;
+	color: transparent;
+	transition: background-color .15s, border-color .15s;
+
+	.quickbar-message--selected & {
+		border-color: var(--quickbar-primary);
+		background: var(--quickbar-primary);
+		color: var(--quickbar-on-primary);
+	}
+}
+
+.quickbar-bubble {
+	max-width: 80%;
+	padding: 8px 12px;
+	border: 1px solid var(--fa-line);
+	border-radius: var(--overlay-radius);
+	background: color-mix(in srgb, var(--quickbar-surface) 85%, transparent);
+	font-size: 14px;
+	line-height: 1.4;
+	color: var(--quickbar-text);
+
+	.quickbar-message--mine & {
+		border-color: var(--quickbar-primary);
+		background: var(--quickbar-primary);
+		color: var(--quickbar-on-primary);
+	}
+}
+
+// Odkaz ve zprávě (link ze zdroje) - barvu bere z bubliny, čitelný i ve vlastní zprávě na primární barvě
+.quickbar-bubble-link {
+	color: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 2px;
+
+	&:hover {
+		color: inherit;
+		text-decoration-thickness: 2px;
+	}
+}
+
+.quickbar-message-time {
+	padding: 0 4px;
+	font-size: 11px;
+	color: var(--quickbar-faint);
+}
+
+.quickbar-message-pin {
+	margin-right: 4px;
+	font-size: 9px;
+	color: var(--quickbar-primary);
+}
+
+.quickbar-message-author {
+	padding: 0 4px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--quickbar-text-strong);
+}
+
+.quickbar-message--system {
+	justify-content: center;
+
+	.quickbar-message-content {
+		align-items: center;
+	}
+
+	.quickbar-bubble {
+		border: 0;
+		background: transparent;
+		font-size: 12px;
+		color: var(--quickbar-muted);
+	}
+}
+
+// Akce zprávy (vlákno, připnout, připomenout) - tři tečky vedle bubliny po najetí, nabídka pod nimi
+.quickbar-message-actions {
+	position: absolute;
+	// Svisle na střed bubliny bez transformu - ten by fixní nabídce (.quickbar-remind-menu) vzal pozici
+	top: 0;
+	bottom: 0;
+	left: calc(100% + 4px);
+	align-items: center;
+	z-index: 1;
+	display: none;
+
+	.quickbar-message--mine & {
+		left: auto;
+		right: calc(100% + 4px);
+	}
+
+	.quickbar-message:hover &,
+	.quickbar-message:focus-within &,
+	&.quickbar-message-actions--open {
+		display: flex;
+	}
+}
+
+.quickbar-message-action {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--round-button-radius);
+	background: transparent;
+	font-size: 12px;
+	color: var(--quickbar-muted);
+	cursor: pointer;
+
+	&:hover,
+	&:focus-visible {
+		background: var(--quickbar-tint);
+		color: var(--quickbar-text-strong);
+	}
+
+	&.active {
+		color: var(--quickbar-primary);
+	}
+}
+
+// Nabídka je fixní (pozici dopočte placeMessageMenu() v quickbar.js) - uvnitř posuvné konverzace
+// by ji roztahovala a dělala posuvník
+.quickbar-remind-menu {
+	position: fixed;
+	top: var(--quickbar-menu-top, 0);
+	left: var(--quickbar-menu-left, 0);
+	z-index: 10;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 200px;
+	padding: 6px;
+	white-space: nowrap;
+	border: 1px solid var(--quickbar-border);
+	border-radius: var(--bs-border-radius-sm);
+	background: var(--quickbar-surface);
+	box-shadow: 0 12px 32px -12px var(--fa-shadow-color, rgba(0, 0, 0, .25));
+	animation: quickbar-pop .14s ease-out;
+
+	&.quickbar-remind-menu--custom {
+		flex-direction: row;
+		align-items: center;
+		gap: 6px;
+		min-width: 260px;
+	}
+}
+
+.quickbar-message-notice {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 4px;
+	font-size: 12px;
+	color: var(--quickbar-primary);
+}
+
+// Souhrn vlákna pod zprávou - klik ho otevře
+.quickbar-message-replies {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 3px 8px 3px 4px;
+	border: 0;
+	border-radius: var(--quickbar-item-radius);
+	background: transparent;
+	font: inherit;
+	font-size: 12px;
+	color: var(--quickbar-muted);
+
+	&:is(button) {
+		cursor: pointer;
+
+		&:hover,
+		&:focus-visible {
+			background: var(--quickbar-hover);
+		}
+	}
+}
+
+.quickbar-message-replies-avatars {
+	display: inline-flex;
+}
+
+.quickbar-message-replies-avatar {
+	width: 20px;
+	height: 20px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 1.5px solid var(--quickbar-surface);
+	border-radius: 50%;
+	background: var(--quickbar-tint);
+	font-size: 9px;
+	font-weight: 600;
+	color: var(--quickbar-primary);
+
+	& + & {
+		margin-left: -6px;
+	}
+}
+
+.quickbar-message-replies-count {
+	font-weight: 600;
+	color: var(--quickbar-primary);
+}
+
+// Vlákno s novými odpověďmi - souhrn zvýrazněný a s tečkou
+.quickbar-message-replies--new {
+	background: var(--quickbar-tint);
+	color: var(--quickbar-text-strong);
+}
+
+.quickbar-message-replies-dot,
+.quickbar-chat-news-dot {
+	flex: none;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--quickbar-primary);
+}
+
+.quickbar-message-replies-dot {
+	margin-left: 4px;
+}
+
+// Pruh nad zprávami - vlákna konverzace s novými odpověďmi
+.quickbar-chat-news {
+	flex: none;
+	border-bottom: 1px solid var(--quickbar-line);
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.quickbar-chat-news-button {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 7px 14px;
+	border: 0;
+	background: var(--quickbar-tint);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 500;
+	text-align: left;
+	color: var(--quickbar-text-strong);
+	cursor: pointer;
+
+	&:hover,
+	&:focus-visible {
+		background: color-mix(in srgb, var(--quickbar-primary) 18%, var(--quickbar-surface));
+	}
+}
+
+.quickbar-chat-news-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.quickbar-chat-news-open {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--quickbar-primary);
+
+	i {
+		font-size: 10px;
+	}
+}
+
+// Sledovat / Přestat sledovat v hlavičce vlákna
+.quickbar-chat-current .quickbar-thread-follow {
+	flex: none;
+	margin-left: auto;
+	font-size: 12px;
+
+	&.active {
+		color: var(--quickbar-muted);
+	}
+}
+
+// Seznam sledovaných vláken (Vlákna)
+.quickbar-thread-item {
+	align-items: flex-start;
+
+	.quickbar-chat-text {
+		gap: 2px;
+	}
+
+	.quickbar-chat-preview {
+		font-size: 12px;
+	}
+}
+
+.quickbar-thread-item-text {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	font-size: 13px;
+	color: var(--quickbar-text);
+	text-align: left;
+
+	.quickbar-chat-row--unread & {
+		font-weight: 600;
+		color: var(--quickbar-text-strong);
+	}
+}
+
+// Připomínka: řádek s otevřením a vedle něj Hotovo (dvě tlačítka, ne vnořená)
+.quickbar-reminder-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+
+	> .quickbar-chat-row {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.quickbar-reminder-done {
+		flex: none;
+		margin-top: 8px;
+	}
+}
+
+.quickbar-reminder-at {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 11px;
+	color: var(--quickbar-faint);
+
+	.quickbar-reminder-item--due & {
+		font-weight: 600;
+		color: var(--quickbar-primary);
+	}
+}
+
+.quickbar-badge-neutral {
+	background: var(--quickbar-tint);
+	color: var(--quickbar-muted);
+}
+
+.quickbar-thread-item-meta {
+	font-size: 11px;
+	color: var(--quickbar-faint);
+}
+
+.quickbar-replies-divider {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 12px;
+	color: var(--quickbar-muted);
+
+	&::after {
+		content: '';
+		flex: 1;
+		height: 1px;
+		background: var(--quickbar-line);
+	}
+}
+
+// Přílohy zprávy - obrázek jako náhled, ostatní soubor s velikostí
+.quickbar-message-files {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	max-width: 80%;
+
+	.quickbar-message--mine & {
+		justify-content: flex-end;
+	}
+}
+
+.quickbar-file-image {
+	display: block;
+	overflow: hidden;
+	border: 1px solid var(--fa-line);
+	border-radius: var(--quickbar-item-radius);
+
+	img {
+		display: block;
+		max-width: 180px;
+		max-height: 140px;
+		object-fit: cover;
+	}
+}
+
+.quickbar-file,
+.quickbar-chat-file {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	max-width: 100%;
+	padding: 5px 10px;
+	border: 1px solid var(--fa-line);
+	border-radius: var(--quickbar-item-radius);
+	background: color-mix(in srgb, var(--quickbar-surface) 85%, transparent);
+	font-size: 13px;
+	color: var(--quickbar-text);
+	text-decoration: none;
+}
+
+.quickbar-file:hover {
+	border-color: var(--quickbar-primary);
+	color: var(--quickbar-primary);
+}
+
+.quickbar-file-name {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.quickbar-file-size {
+	flex: none;
+	font-size: 11px;
+	color: var(--quickbar-faint);
+}
+
+// Vybrané soubory nad polem zprávy
+.quickbar-chat-files {
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 8px 12px 0;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.quickbar-chat-file-remove {
+	flex: none;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--quickbar-faint);
+	cursor: pointer;
+
+	&:hover {
+		color: var(--quickbar-text-strong);
+	}
+}
+
+// Připnuté zprávy - sbalený pruh pod hlavičkou konverzace
+.quickbar-chat-pinned {
+	flex: none;
+	border-bottom: 1px solid var(--quickbar-line);
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.quickbar-chat-pinned-toggle {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 7px 14px;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	font-size: 13px;
+	font-weight: 500;
+	text-align: left;
+	color: var(--quickbar-text-strong);
+	cursor: pointer;
+
+	> .fa-thumbtack {
+		font-size: 11px;
+		color: var(--quickbar-primary);
+	}
+
+	&:hover {
+		background: var(--quickbar-hover);
+	}
+
+	&[aria-expanded="true"] .quickbar-chat-pinned-chevron {
+		transform: rotate(180deg);
+	}
+}
+
+.quickbar-chat-pinned-label {
+	flex: 1;
+}
+
+.quickbar-chat-pinned-chevron {
+	font-size: 10px;
+	color: var(--quickbar-faint);
+	transition: transform .2s ease;
+}
+
+.quickbar-chat-pinned-list {
+	@include thin-scrollbar;
+	display: flex;
+	flex-direction: column;
+	max-height: 200px;
+	overflow: auto;
+	padding: 0 6px 6px;
+}
+
+.quickbar-chat-pinned-item {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	width: 100%;
+	padding: 6px 8px;
+	border: 0;
+	border-radius: var(--quickbar-item-radius);
+	background: transparent;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+
+	&:hover,
+	&:focus-visible {
+		background: var(--quickbar-hover);
+	}
+}
+
+.quickbar-chat-pinned-meta {
+	font-size: 11px;
+	color: var(--quickbar-muted);
+}
+
+.quickbar-chat-pinned-text {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-size: 13px;
+	color: var(--quickbar-text);
+}
+
+// Tři tečky v hlavičce konverzace - s otevřenou nabídkou zvýrazněné
+.quickbar-chat-plus.active {
+	background: var(--quickbar-tint);
+	color: var(--quickbar-text-strong);
+}
+
+// Nabídka tří teček - pod hlavičkou konverzace u pravého okraje panelu
+.quickbar-chat-menu {
+	position: absolute;
+	top: calc(100% - 4px);
+	right: 10px;
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 240px;
+	max-width: calc(100% - 20px);
+	padding: 6px;
+	border: 1px solid var(--quickbar-border);
+	border-radius: var(--bs-border-radius-sm);
+	background: var(--quickbar-surface);
+	box-shadow: 0 12px 32px -12px var(--fa-shadow-color, rgba(0, 0, 0, .25)), 0 2px 6px -2px var(--fa-shadow-color, rgba(0, 0, 0, .2));
+	animation: quickbar-pop .14s ease-out;
+	transform-origin: top right;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+@keyframes quickbar-pop {
+	from {
+		opacity: 0;
+		transform: translateY(4px) scale(.98);
+	}
+}
+
+.quickbar-chat-menu-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	padding: 7px 8px;
+	border: 0;
+	border-radius: var(--quickbar-item-radius);
+	background: transparent;
+	font: inherit;
+	text-align: left;
+	color: var(--quickbar-text);
+	cursor: pointer;
+
+	&:hover,
+	&:focus-visible {
+		outline: none;
+		background: var(--quickbar-hover);
+	}
+}
+
+.quickbar-chat-menu-icon {
+	flex: none;
+	width: 30px;
+	height: 30px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--quickbar-item-radius);
+	background: var(--quickbar-tint);
+	font-size: 13px;
+	color: var(--quickbar-primary);
+}
+
+.quickbar-chat-menu-text {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.quickbar-chat-menu-label {
+	font-size: 14px;
+	font-weight: 500;
+	color: var(--quickbar-text-strong);
+}
+
+.quickbar-chat-menu-meta {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-size: 12px;
+	color: var(--quickbar-muted);
+}
+
+// Téma konverzace (např. řešený pacient) - pruh nad polem zprávy
+.quickbar-chat-topic {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 12px;
+	border-top: 1px solid var(--quickbar-line);
+	background: var(--quickbar-tint);
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.quickbar-chat-topic-icon {
+	flex: none;
+	width: 26px;
+	height: 26px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: var(--quickbar-primary);
+	font-size: 11px;
+	color: var(--quickbar-on-primary);
+}
+
+.quickbar-chat-topic-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	line-height: 1.25;
+}
+
+.quickbar-chat-topic-label {
+	font-size: 11px;
+	color: var(--quickbar-muted);
+}
+
+.quickbar-chat-topic-name {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--quickbar-text-strong);
+	text-decoration: none;
+
+	&[href]:hover {
+		color: var(--quickbar-primary);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+}
+
+.quickbar-chat-topic-clear {
+	flex: none;
+}
+
+// Lišta výběru zpráv - místo pole zprávy
+.quickbar-chat-selection {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	@extend %quickbar-footer-line;
+	padding: 10px 12px 12px;
+
+	&[hidden] {
+		display: none;
+	}
+
+	// Počet (nápověda) nad akcemi - vedle tří tlačítek by se do šířky panelu nevešel
+	flex-wrap: wrap;
+	row-gap: 6px;
+
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+}
+
+.quickbar-chat-selection-count {
+	flex: 1 1 100%;
+	min-width: 0;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--quickbar-text-strong);
+
+	&.quickbar-chat-selection-count--hint {
+		font-size: 12px;
+		font-weight: 400;
+		color: var(--quickbar-muted);
+	}
+}
+
+.quickbar-chat-selection-actions {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+
+	// Zrušit vpravo, akce vlevo
+	> :last-child {
+		margin-left: auto;
+	}
+}
+
+// Výběr položky s hledáním (pickInQuickbar) - místo vlákna a pole zprávy
+.quickbar-picker {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	border-top: 1px solid var(--quickbar-line);
+	animation: quickbar-pop .14s ease-out;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.quickbar-panel--picking :is(.quickbar-thread, .quickbar-chat-topic, .quickbar-chat-selection, .quickbar-chat-form, .quickbar-chat-menu, .quickbar-chat-members, .quickbar-chat-pinned, .quickbar-chat-news, .quickbar-chat-files) {
+	display: none;
+}
+
+.quickbar-picker-header {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 10px 10px 0 16px;
+}
+
+.quickbar-picker-title {
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--quickbar-heading);
+}
+
+.quickbar-picker-search {
+	flex: none;
+	padding: 10px 12px 6px;
+}
+
+.quickbar-picker-hint {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	padding-top: 40px;
+
+	> i {
+		font-size: 22px;
+		color: var(--quickbar-faint);
+	}
+}
+
+.quickbar-panel-body.quickbar-picker-list {
+	gap: 0;
+	padding: 4px 6px 8px;
+}
+
+.quickbar-picker-row {
+	padding: 8px 10px;
+
+	.quickbar-chat-text {
+		gap: 1px;
+	}
+
+	&.quickbar-picker-row--active {
+		background: var(--quickbar-selected);
+	}
+}
+
+// === AI asistent - vlákno a odesílání je widget adt-ai-chat, tady jen jeho vzhled v liště ===
+
+.quickbar-ai {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.quickbar-ai-chat {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+
+	.quickbar-ai--recent & {
+		display: none;
+	}
+}
+
+// Prázdný stav přes vlákno widgetu - jeho vlastní uvítání má jen jeden řádek textu
+.quickbar-ai-empty {
+	display: none;
+	position: absolute;
+	// Nad patičkou widgetu: 10 + 32 + 12 odsazení a pole
+	inset: 0 0 56px;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	padding: 24px 12px;
+	text-align: center;
+	pointer-events: none;
+
+	.quickbar-ai:has(.ai-chat__welcome):not(.quickbar-ai--recent) & {
+		display: flex;
+	}
+}
+
+.quickbar-ai-empty-icon {
+	width: 40px;
+	height: 40px;
+	margin-bottom: 8px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: var(--quickbar-tint);
+	color: var(--quickbar-primary);
+}
+
+.quickbar-ai-empty-title {
+	font-size: 17px;
+	font-weight: 600;
+	color: var(--quickbar-heading);
+}
+
+.quickbar-ai-empty-text {
+	max-width: 300px;
+	font-size: 13px;
+	color: var(--quickbar-muted);
+	text-wrap: pretty;
+}
+
+// Tři třídy - widget má vlastní CSS (adt-ai-chat/ai-chat.css) a cílí jednou až dvěma
+.quickbar-ai .quickbar-ai-widget.ai-chat {
+	flex: 1;
+	height: auto;
+	min-height: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	font-size: 14px;
+
+	.ai-chat__header,
+	.ai-chat__welcome {
+		display: none;
+	}
+
+	.ai-chat__messages {
+		@include thin-scrollbar;
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding: 14px 16px;
+	}
+
+	.ai-chat__message {
+		margin: 0;
+	}
+
+	.ai-chat__bubble--user {
+		max-width: 85%;
+		padding: 8px 12px;
+		border-radius: var(--overlay-radius);
+		background: var(--quickbar-primary);
+		color: var(--quickbar-on-primary);
+		line-height: 1.4;
+	}
+
+	// Odpověď bez bubliny, vlevo avatar asistenta
+	.ai-chat__message--ai {
+		position: relative;
+		gap: 8px;
+		padding-left: 38px;
+
+		&::before {
+			content: '\f890';
+			position: absolute;
+			top: 0;
+			left: 0;
+			width: 28px;
+			height: 28px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			border-radius: 50%;
+			background: var(--quickbar-tint);
+			color: var(--quickbar-primary);
+			font: normal 400 12px/1 'Font Awesome 6 Pro';
+		}
+	}
+
+	.ai-chat__bubble--ai {
+		max-width: 100%;
+		padding: 4px 0 0;
+		border-radius: 0;
+		background: transparent;
+		color: var(--quickbar-text);
+		line-height: 1.5;
+	}
+
+	.ai-chat__table-wrapper {
+		background: color-mix(in srgb, var(--quickbar-surface) 70%, transparent);
+	}
+
+	.ai-chat__input-area {
+		@extend %quickbar-footer-line;
+		padding: 10px 12px 12px;
+	}
+
+	.ai-chat__input-wrapper {
+		align-items: center;
+		gap: 8px;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+		box-shadow: none;
+	}
+
+	// Rámeček stínem - widget počítá výšku ze scrollHeight bez borderu, ten by přetekl do scrollbaru
+	.ai-chat__textarea {
+		min-height: #{$control-height-sm};
+		padding: 6px #{$control-padding-x-sm};
+		border: 0;
+		border-radius: var(--bs-border-radius-sm);
+		box-shadow: inset 0 0 0 1px var(--quickbar-border);
+		background: var(--inputBackground);
+		font-size: #{$control-font-sm};
+		color: var(--quickbar-text);
+
+		&:hover {
+			box-shadow: inset 0 0 0 1px var(--fa-text-faint);
+		}
+
+		&:focus {
+			background: var(--inputFocusBackground);
+			box-shadow: inset 0 0 0 1px var(--primaryColor);
+		}
+	}
+
+	.ai-chat__attach-btn {
+		color: var(--quickbar-muted);
+	}
+
+	// Velikost stupeň sm jako odesílání v chatu, barvu z .btn-primary vrací _aiChat.scss
+	.ai-chat__send-btn {
+		--control-height: #{$control-height-sm};
+		--control-radius: #{$control-radius-sm};
+
+		@include control-square;
+		min-width: var(--control-height);
+		min-height: var(--control-height);
+		border-radius: var(--control-radius);
+	}
+
+	.ai-chat__loading {
+		text-align: left;
+		font-size: 13px;
+		color: var(--quickbar-muted);
+	}
+}
+
+// === AI - nedávné konverzace (nahrazují vlákno v témže panelu) ===
+
+.quickbar-ai-recent {
+	@include thin-scrollbar;
+	display: none;
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	flex-direction: column;
+	gap: 2px;
+	padding: 10px 10px 14px;
+
+	.quickbar-ai--recent & {
+		display: flex;
+	}
+}
+
+// Mezera mezi řádky, aby podbarvení při najetí nenarazilo na vybraný řádek
+.quickbar-ai-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.quickbar-ai-recent-heading {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 8px 8px 4px;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+	color: var(--quickbar-muted);
+}
+
+.quickbar-ai-back {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	margin-right: -2px;
+	padding: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	background: transparent;
+	font-size: 12px;
+	color: var(--quickbar-muted);
+	cursor: pointer;
+
+	&:hover {
+		color: var(--quickbar-primary);
+	}
+}
+
+.quickbar-ai-conversation {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	width: 100%;
+	padding: 8px;
+	border: 0;
+	border-radius: var(--quickbar-item-radius);
+	background: transparent;
+	font: inherit;
+	text-align: left;
+	color: var(--quickbar-text);
+	cursor: pointer;
+
+	&:hover {
+		background: var(--quickbar-hover);
+	}
+
+	&.quickbar-ai-conversation--current {
+		background: var(--quickbar-selected);
+	}
+
+	> i {
+		flex: none;
+		width: 16px;
+		margin-top: 3px;
+		text-align: center;
+		color: var(--quickbar-faint);
+	}
+}
+
+.quickbar-ai-conversation-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.quickbar-ai-conversation-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 22px;
+}
+
+.quickbar-ai-conversation-title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--quickbar-text-strong);
+
+	.quickbar-ai-conversation--unread & {
+		font-weight: 700;
+	}
+}
+
+.quickbar-ai-conversation-time {
+	font-size: 12px;
+	color: var(--quickbar-faint);
+	white-space: nowrap;
+}
+
+.quickbar-ai-conversation-preview {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 13px;
+	color: var(--quickbar-muted);
+}
+
+// Nová odpověď AI, kterou uživatel ještě neviděl
+.quickbar-ai-conversation .quickbar-unread-dot {
+	margin-top: 0;
+}
+
+.quickbar-ai-all {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 10px 8px 0;
+	font-size: 13px;
+}
+
+// === AI na celé ploše - vlevo seznam konverzací na skle, vpravo konverzace v bublině ===
+
+.quickbar-ai-sidebar {
+	display: none;
+}
+
+.quickbar-panel--full {
+	.quickbar-ai {
+		display: grid;
+		grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+	}
+
+	.quickbar-ai-sidebar {
+		grid-column: 1;
+		grid-row: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.quickbar-ai-recent-button {
+		display: none;
+	}
+
+	.quickbar-ai-chat {
+		grid-column: 2;
+		grid-row: 1;
+		margin: 8px 8px 8px 0;
+		overflow: hidden;
+		border-radius: var(--overlay-radius);
+		background: color-mix(in srgb, var(--quickbar-surface) 55%, transparent);
+		box-shadow: 0 0 0 1px color-mix(in srgb, var(--quickbar-heading) 5%, transparent);
+	}
+
+	// Prázdný stav jen v bublině; absolutní prvek s místem v mřížce se měří k ní
+	.quickbar-ai-empty {
+		grid-column: 2;
+		grid-row: 1;
+		// Nad patičkou: 10 + 40 + 16 odsazení a pole, 8 okraj bubliny
+		inset: 8px 8px 82px 0;
+		gap: 6px;
+	}
+
+	.quickbar-ai-empty-icon {
+		width: 52px;
+		height: 52px;
+		margin-bottom: 10px;
+		font-size: 20px;
+	}
+
+	.quickbar-ai-empty-title {
+		font-size: 22px;
+	}
+
+	.quickbar-ai-empty-text {
+		max-width: 380px;
+		font-size: 14px;
+	}
+
+	// Vlákno vycentrované na 760 px, posuvník zůstává u okraje bubliny
+	.quickbar-ai .quickbar-ai-widget.ai-chat {
+		--quickbar-ai-gutter: max(24px, calc((100% - 760px) / 2));
+		font-size: 15px;
+
+		.ai-chat__messages {
+			gap: 22px;
+			padding: 28px var(--quickbar-ai-gutter) 12px;
+		}
+
+		.ai-chat__bubble--user {
+			max-width: 75%;
+			padding: 10px 14px;
+			line-height: 1.45;
+		}
+
+		.ai-chat__message--ai {
+			padding-left: 44px;
+
+			&::before {
+				width: 32px;
+				height: 32px;
+				font-size: 13px;
+			}
+		}
+
+		.ai-chat__bubble--ai {
+			padding-top: 5px;
+			line-height: 1.6;
+		}
+
+		.ai-chat__input-area {
+			padding: 10px var(--quickbar-ai-gutter) 16px;
+		}
+
+		// Pole výchozí velikosti, ne sm jako v malém okně
+		.ai-chat__textarea {
+			min-height: #{$control-height};
+			padding: 9px #{$control-padding-x};
+			border-radius: var(--bs-border-radius);
+			font-size: #{$control-font};
+		}
+
+		.ai-chat__send-btn {
+			--control-height: #{$control-height};
+			--control-radius: #{$control-radius};
+		}
+	}
+}
+
+.quickbar-ai-sidebar-search {
+	flex: none;
+	padding: 12px 12px 8px;
+}
+
+.quickbar-ai-sidebar-list {
+	@include thin-scrollbar;
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 0 8px 8px;
+
+	.quickbar-group-title {
+		padding: 10px 8px 4px;
+	}
+
+	.quickbar-ai-conversation {
+		padding: 10px;
+	}
+}
+
+.quickbar-ai-sidebar-footer {
+	flex: none;
+	padding: 10px 16px;
+	border-top: 1px solid transparent;
+	transition: border-color .15s;
+
+	.quickbar-ai-sidebar--more & {
+		border-top-color: var(--quickbar-line);
+	}
+
+	.quickbar-ai-all {
+		padding: 0;
+	}
+}
+
+// === Menu - na mobilu místo bočního menu (@quickbarMenu.latte) ===
+
+.quickbar-panel-body.quickbar-menu {
+	gap: 2px;
+	padding: 8px;
+}
+
+// Řádek 1. úrovně; ikony ve sloupci 20 px, aby texty lícovaly i s avatarem a podmenu
+.quickbar-menu-item {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	min-height: 44px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: var(--quickbar-item-radius);
+	background: transparent;
+	font: inherit;
+	font-size: 15px;
+	font-weight: 500;
+	text-align: left;
+	text-decoration: none;
+	color: var(--quickbar-text-strong);
+	cursor: pointer;
+
+	> #{$faIcon}:first-child {
+		flex: none;
+		width: 20px;
+		text-align: center;
+		color: var(--quickbar-muted);
+	}
+
+	&:hover,
+	&:focus-visible {
+		background: var(--quickbar-hover);
+		color: var(--quickbar-text-strong);
+	}
+
+	&.quickbar-menu-item--active {
+		background: var(--quickbar-tint);
+	}
+
+	// Rodič aktivní podstránky jen barvou, podklad patří vybrané podpoložce
+	&:is(.quickbar-menu-item--active, .quickbar-menu-item--active-parent) {
+		font-weight: 600;
+
+		&,
+		> #{$faIcon}:first-child {
+			color: var(--quickbar-primary);
+		}
+	}
+
+	&.quickbar-menu-item--empty {
+		cursor: default;
+
+		&:hover {
+			background: transparent;
+		}
+	}
+}
+
+.quickbar-menu-label {
+	flex: 1;
+	min-width: 0;
+}
+
+.quickbar-menu-chevron {
+	flex: none;
+	font-size: 12px;
+	color: var(--quickbar-muted);
+
+	[aria-expanded="true"] > & {
+		transform: rotate(180deg);
+	}
+}
+
+.quickbar-menu-heading {
+	padding: 10px 10px 6px;
+	font-size: 0.7rem;
+	font-weight: 800;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	color: var(--menu-wide-subheading, var(--quickbar-muted));
+}
+
+.quickbar-menu-sub {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 2px 0 6px;
+}
+
+// Nadpisy skupin podle .submenu-heading bočního menu
+.quickbar-menu-sub-heading {
+	@extend .quickbar-menu-heading;
+	padding-left: 42px;
+}
+
+// Odsazení uvnitř řádku, aby najetí i výběr šly přes celou šířku jako v bočním menu
+.quickbar-menu-sub-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	min-height: 40px;
+	padding: 0 10px 0 42px;
+	border: 0;
+	border-radius: var(--quickbar-item-radius);
+	background: transparent;
+	font: inherit;
+	font-size: 14px;
+	text-align: left;
+	text-decoration: none;
+	color: var(--quickbar-text);
+	cursor: pointer;
+
+	> #{$faIcon} {
+		flex: none;
+		width: 20px;
+		text-align: center;
+		color: var(--quickbar-muted);
+	}
+
+	&:hover,
+	&:focus-visible {
+		background: var(--quickbar-hover);
+		color: var(--quickbar-text);
+	}
+
+	&.quickbar-menu-sub-item--active {
+		background: var(--quickbar-tint);
+		font-weight: 600;
+		color: var(--quickbar-primary);
+	}
+
+	// Výběr (UserMenuSelect) - řádek s popiskem a selectem, ne odkaz
+	&.quickbar-menu-select {
+		padding-top: 6px;
+		padding-bottom: 6px;
+		cursor: default;
+
+		&:hover {
+			background: transparent;
+		}
+	}
+
+	&.quickbar-menu-sub-item--danger {
+		&,
+		> #{$faIcon} {
+			color: var(--quickbar-danger);
+		}
+	}
+}
+
+.quickbar-menu-switch {
+	min-height: 0;
+	margin: 0 0 0 auto;
+	pointer-events: none;
+}
+
+// Čára lícuje s texty položek, ne přes celou šířku
+.quickbar-menu-divider {
+	flex: none;
+	height: 1px;
+	margin: 6px 10px;
+	background: var(--fa-line);
+}
+
+.quickbar-menu-item.quickbar-menu-user {
+	min-height: 52px;
+}
+
+// Avatar 28 px vycentrovaný ve sloupci ikon
+.quickbar-menu-avatar {
+	flex: none;
+	width: 20px;
+	display: flex;
+	justify-content: center;
+
+	> span {
+		flex: none;
+		width: 28px;
+		height: 28px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: 50%;
+		background: var(--quickbar-tint);
+		font-size: 11px;
+		font-weight: 700;
+		color: var(--quickbar-primary);
+	}
+}
+
+.quickbar-menu-user-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.quickbar-menu-user-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 600;
+	line-height: 1.2;
+	color: var(--quickbar-text-strong);
+}
+
+.quickbar-menu-user-role {
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 1.3;
+	color: var(--quickbar-muted);
+}

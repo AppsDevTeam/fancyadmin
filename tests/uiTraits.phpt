@@ -19,6 +19,16 @@ use Tester\Assert;
 require __DIR__ . '/bootstrap.php';
 
 
+final class SidePanelTestPresenter extends Nette\Application\UI\Presenter
+{
+	public bool $ajax = false;
+
+	public function isAjax(): bool
+	{
+		return $this->ajax;
+	}
+}
+
 class FormWithIsActiveField
 {
 	use IsActiveFormField;
@@ -149,6 +159,30 @@ test('vrstveny bocni panel kresli do vlastniho snippetu', function () {
 });
 
 
+test('bocni panel se pri ajaxu s neplatnym snippetem uvnitr posle cely', function () {
+	foreach ([[true, true, true], [true, false, false], [false, true, false]] as [$ajax, $invalid, $sent]) {
+		$presenter = new SidePanelTestPresenter();
+		$presenter->ajax = $ajax;
+		$panel = new class extends SidePanelControl {
+			public function render(): void
+			{
+				echo '<div>panel</div>';
+			}
+		};
+		$presenter->addComponent($panel, 'documentSidePanel');
+		$panel->addComponent($form = new class extends Nette\Application\UI\Control {
+		}, 'form');
+		if ($invalid) {
+			$form->redrawControl('items');
+		}
+
+		Nette\Utils\Arrays::invoke($presenter->onRender, $presenter);
+
+		Assert::same($sent ? ['snippet--sidePanel' => '<div>panel</div>'] : [], (array) ($presenter->payload->snippets ?? []));
+		Assert::same($sent || $invalid, $presenter->isControlInvalid());
+	}
+});
+
 test('vysledek vrstveneho panelu bere popisek z __toString entity', function () {
 	$form = new ADT\DoctrineForms\Form();
 	$form->setEntity(new StackedPanelStringableEntity(42, 'Jan Novak'));
@@ -204,7 +238,8 @@ test('tlacitko pro vrstveny panel umi popisek a vlastni ikonu', function () {
 test('layout obsahuje snippet i zaviraci tlacitko vrstveneho panelu', function () {
 	$layout = file_get_contents(__DIR__ . '/../src/UI/Presenters/@layout.latte');
 
-	Assert::match('~<div class="side-panel-template-container side-panel-template-container--stacked">\s*\{snippet sidePanelStacked\}\{/snippet\}\s*<button type="button" class="btn-close"></button>~', $layout);
+	// Zavírací tlačítko je v hlavičce panelu (nadpis, avatar), snippet až pod ní
+	Assert::match('~<div class="side-panel-template-container side-panel-template-container--stacked" tabindex="-1">\s*<div class="side-panel-template-header">.*?side-panel-template-close.*?</div>\s*\{snippet sidePanelStacked\}\{/snippet\}\s*</div>~s', $layout);
 	Assert::contains('<div class="side-panel-template-backdrop side-panel-template-backdrop--stacked"></div>', $layout);
 });
 

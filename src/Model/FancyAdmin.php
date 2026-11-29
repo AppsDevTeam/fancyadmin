@@ -9,6 +9,8 @@ use Nette\Security\Resource;
 
 class FancyAdmin
 {
+	public const array RADIUS_MODES = ['square', 'default', 'round'];
+
 	public function __construct(
 		protected string $project,
 		protected string $projectName,
@@ -31,6 +33,7 @@ class FancyAdmin
 		protected ?string $context,
 		protected array $jsComponentsConfig = [],
 		protected array $colors = [],
+		protected array $darkColors = [],
 		protected bool $keycloakEnabled = false,
 		protected bool $passkeyEnabled = false,
 		protected bool $passkeyEmailOtpEnabled = true,
@@ -40,6 +43,8 @@ class FancyAdmin
 		protected array $ssoAllowedHosts = [],
 		protected ?string $appIconsDir = null,
 		protected bool $multiTenant = true,
+		protected bool $aiEnabled = false,
+		protected string $radius = 'default',
 	) {}
 
 	/**
@@ -50,6 +55,12 @@ class FancyAdmin
 	public function isMultiTenant(): bool
 	{
 		return $this->multiTenant;
+	}
+
+	/** AI asistent (fancyadmin.ai.enabled) - bez něj nejsou zaregistrované jeho služby */
+	public function isAiEnabled(): bool
+	{
+		return $this->aiEnabled;
 	}
 
 	public function getSsoHostAllowlist(): SsoHostAllowlist
@@ -241,9 +252,19 @@ class FancyAdmin
 		return $this;
 	}
 
+	public function getRadius(): string
+	{
+		return $this->radius;
+	}
+
 	public function getColors(): array
 	{
 		return $this->colors;
+	}
+
+	public function getDarkColors(): array
+	{
+		return $this->darkColors;
 	}
 
 	protected ?KeycloakManager $keycloakManager = null;

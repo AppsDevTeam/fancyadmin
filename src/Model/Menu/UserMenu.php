@@ -10,15 +10,19 @@ class UserMenu
 
 	protected bool $addMyAccountMenuItem = false;
 
-	protected bool $addFirebaseMenuItem = true;
 
 	protected ?string $profileLink = null;
 
 	/** @var string[]|null */
 	protected ?array $headerLines = null;
 
+	protected ?string $buttonNote = null;
+
 	/** @var UserMenuItem[] */
 	protected array $menuItems = [];
+
+	/** @var UserMenuSelect[] */
+	protected array $selects = [];
 
 	protected LinkGenerator $linkGenerator;
 
@@ -42,6 +46,21 @@ class UserMenu
 		return $this->headerLines;
 	}
 
+	/**
+	 * Krátký údaj u uživatele dole v menu (např. aktuální pobočka) - v rozbaleném menu pod
+	 * jménem a rolí, ve sbaleném pod avatarem. Vypisuje se tak, jak je (bez překladu).
+	 */
+	public function setButtonNote(?string $buttonNote): self
+	{
+		$this->buttonNote = $buttonNote;
+		return $this;
+	}
+
+	public function getButtonNote(): ?string
+	{
+		return $this->buttonNote;
+	}
+
 	public function addMenuItem(UserMenuItem $menuItem): self
 	{
 		$this->menuItems[] = $menuItem;
@@ -54,6 +73,21 @@ class UserMenu
 	public function getMenuItems(): array
 	{
 		return $this->menuItems;
+	}
+
+	/** Výběr pod položkami menu (nad přepínačem tmavého režimu) */
+	public function addSelect(UserMenuSelect $select): self
+	{
+		$this->selects[] = $select;
+		return $this;
+	}
+
+	/**
+	 * @return UserMenuSelect[]
+	 */
+	public function getSelects(): array
+	{
+		return $this->selects;
 	}
 
 
@@ -104,17 +138,6 @@ class UserMenu
 	public function isAddMyAccountMenuItem(): bool
 	{
 		return $this->addMyAccountMenuItem;
-	}
-
-	public function setFirebaseMenuItem(bool $value): self
-	{
-		$this->addFirebaseMenuItem = $value;
-		return $this;
-	}
-
-	public function isFirebaseMenuItem(): bool
-	{
-		return $this->addFirebaseMenuItem;
 	}
 
 	public function setProfileLink(string $profileLink): self

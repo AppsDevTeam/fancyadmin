@@ -9,6 +9,7 @@ use ADT\FancyAdmin\UI\RenderToStringTrait;
 use ADT\Forms\BaseForm;
 use Exception;
 use Nette\Application\UI\Control;
+use Nette\Application\UI\Presenter;
 use Stringable;
 use Nette\Http\Url;
 use Nette\Utils\Html;
@@ -31,8 +32,24 @@ class SidePanelControl extends Control
 
 	private ?string $bodyTemplate = null;
 
+	private ?string $title = null;
+
+	private ?string $subtitle = null;
+
+	private ?string $avatar = null;
+
+	/** Upravovaný záznam formuláře, z něj se odvodí nadpis */
+	private ?object $editedEntity = null;
+
 	/** @var array<string, mixed> */
 	private array $bodyParameters = [];
+
+	public function __construct()
+	{
+		$this->monitor(Presenter::class, function (Presenter $presenter): void {
+			$presenter->onRender[] = $this->redrawWhenInvalid(...);
+		});
+	}
 
 	public function render(): void
 	{
@@ -64,6 +81,68 @@ class SidePanelControl extends Control
 		return $this;
 	}
 
+	/**
+	 * Nadpis v hlavičce panelu. Bez něj se u úpravy vezme název záznamu
+	 * a u nového záznamu text tlačítka, které panel otevřelo (sidePanel.js).
+	 */
+	public function setTitle(?string $title): static
+	{
+		$this->title = $title;
+		return $this;
+	}
+
+	/** Řádek pod nadpisem (např. pohlaví a věk u osoby) */
+	public function setSubtitle(?string $subtitle): static
+	{
+		$this->subtitle = $subtitle;
+		return $this;
+	}
+
+	public function getSubtitle(): ?string
+	{
+		return $this->subtitle;
+	}
+
+	/** Kolečko s iniciálami vlevo od nadpisu */
+	public function setAvatar(?string $initials): static
+	{
+		$this->avatar = $initials;
+		return $this;
+	}
+
+	public function getAvatar(): ?string
+	{
+		return $this->avatar;
+	}
+
+	public function getTitle(): ?string
+	{
+		if ($this->title !== null) {
+			return $this->title;
+		}
+
+		$entity = $this->editedEntity;
+		if ($entity === null) {
+			return null;
+		}
+
+		if ($this->resultLabel !== null) {
+			return ($this->resultLabel)($entity);
+		}
+
+		if ($entity instanceof Stringable) {
+			return (string) $entity;
+		}
+
+		foreach (['getFullName', 'getName', 'getTitle'] as $method) {
+			if (method_exists($entity, $method) && is_string($name = $entity->$method()) && $name !== '') {
+				return $name;
+			}
+		}
+
+		return null;
+	}
+
 	public function setFormFactory(callable $formFactory): static
 	{
 		$this->formFactory = $formFactory;
@@ -84,6 +163,10 @@ class SidePanelControl extends Control
 				$url->setQueryParameter('editId', $form->getEntity()->getId());
 			}
 			$form->setAction((string) $url);
+			$entity = $form->getEntity();
+			if (is_object($entity) && !is_callable($entity) && method_exists($entity, 'getId') && $entity->getId() !== null) {
+				$this->editedEntity = $entity;
+			}
 		})
 			->setOnSuccess(function (Form $form) use ($baseForm) {
 				$this->getPresenter()->flashMessageSuccess('fcadmin.sidePanels.control.formSaved');
@@ -152,6 +235,21 @@ class SidePanelControl extends Control
 	public function getSnippetName(): string
 	{
 		return $this->stacked ? 'sidePanelStacked' : 'sidePanel';
+	}
+
+	/**
+	 * Snippet uvnitř panelu (formulář překreslí část sebe, např. po změně výběru) se do stránky nedostane,
+	 * snippet panelu v layoutu je prázdný a plní se jen payloadem - překreslí se proto celý panel.
+	 */
+	private function redrawWhenInvalid(Presenter $presenter): void
+	{
+		if (!$presenter->isAjax() || !$this->isControlInvalid()) {
+			return;
+		}
+
+		$presenter->payload->snippets[$presenter->getSnippetId($this->getSnippetName())] = $this->renderToString();
+		// Vykreslení snippety uvnitř označí za platné a presenter by pak poslal celou stránku (body), která panel zavře
+		$this->redrawControl();
 	}
 
 	/**
