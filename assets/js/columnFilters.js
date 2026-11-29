@@ -6,6 +6,7 @@ import { Dropdown, Modal } from 'bootstrap';
 import flatpickr from 'flatpickr';
 import naja from 'naja';
 
+import { confirmClick, isConfirmed } from './dialog';
 import { onContentLoaded } from './naja';
 
 const TOGGLE = '[data-part="toggle"], .fa-filters-chip.dropdown > .fa-filters-chip-edit';
@@ -386,10 +387,12 @@ document.addEventListener('mousedown', (e) => {
 // Smazání sestavy se potvrzuje dřív, než odkaz převezme Naja
 document.addEventListener('click', (e) => {
 	const link = e.target.closest('[data-fa-filters-confirm]');
-	if (link && !window.confirm(link.dataset.faFiltersConfirm)) {
-		e.preventDefault();
-		e.stopImmediatePropagation();
+	if (!link || isConfirmed(link)) {
+		return;
 	}
+	e.preventDefault();
+	e.stopImmediatePropagation();
+	confirmClick(link, link.dataset.faFiltersConfirm);
 }, true);
 
 // Hledání ve viditelných sloupcích: 400 ms po posledním znaku a aspoň 2 znaky, smazání a Enter hned

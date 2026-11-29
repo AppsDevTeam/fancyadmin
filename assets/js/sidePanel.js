@@ -2,6 +2,7 @@ import naja from 'naja';
 import { interceptServerFlashes, showServerFlash, splitMessage } from './flashes';
 import { onBeforeSnippetUpdate } from './naja';
 import { focusFirstField, keepTabInside, leaveFieldOnEscape } from './formFocus';
+import { showConfirm } from './dialog';
 
 $(function () {
 	const panels = {
@@ -28,9 +29,21 @@ $(function () {
 
 	function tryClose(panelId) {
 		if (!panelId || !panels[panelId]) return;
-		const confirmMessage = $('#' + panelId + ' .side-panel-config').data('close-confirm') || 'Close without saving?';
-		if (panels[panelId].isDirty && !confirm(confirmMessage)) return;
-		closeSidePanel(panelId);
+		if (!panels[panelId].isDirty) {
+			closeSidePanel(panelId);
+			return;
+		}
+
+		// Primarni je zustat v uprave - zahozeni rozdelane prace je ta mene obvykla volba.
+		const config = $('#' + panelId + ' .side-panel-config').data();
+		showConfirm({
+			title: config.closeConfirm || 'Close without saving?',
+			text: config.closeConfirmText || null,
+			confirm: config.closeConfirmDiscard || null,
+			cancel: config.closeConfirmContinue || null,
+			primary: 'cancel',
+			onConfirm: () => closeSidePanel(panelId),
+		});
 	}
 
 	// Formulář, který požadavek odeslal (options.element je formulář nebo jeho tlačítko, naja.js)

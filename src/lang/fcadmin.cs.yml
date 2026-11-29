@@ -834,6 +834,11 @@ aiChat:
       idle: Hotovo
       terminated: Zastaveno
 
+dialog:
+  confirm: Potvrdit
+  cancel: Zrušit
+  close: Zavřít
+
 sidePanels:
   control:
     itemEdit: "Položka byla upravena."
@@ -841,6 +846,9 @@ sidePanels:
     formSaved: "Formulář byl úspěšně uložen."
     closeConfirm: "Opravdu zavřít bez uložení?"
     close: "Zavřít"
+    closeConfirmText: "Změny ještě nejsou uložené. Chcete je zahodit, nebo pokračovat v úpravách?"
+    closeConfirmDiscard: "Zahodit změny"
+    closeConfirmContinue: "Pokračovat v úpravách"
 
 
 keycloak:
