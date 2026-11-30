@@ -550,6 +550,8 @@ document.addEventListener('show.bs.dropdown', (e) => {
 	const menu = menuOf(e.target);
 	if (menu?.matches('.fa-filters-panel')) {
 		liftToForm(menu);
+		menu._faFiltersToggle = e.target;
+		fitToViewport(menu, e.target);
 	}
 });
 
@@ -558,6 +560,23 @@ document.addEventListener('hidden.bs.dropdown', (e) => {
 	if (menu?.matches('.fa-filters-panel')) {
 		returnHome(menu);
 	}
+});
+
+// Panel začíná u tlačítka, výška podle okna by ho na nízké obrazovce nechala přetéct přes
+// okraj a Použít by nešlo stisknout (stránka se pod pevně umístěným panelem neposune).
+// Počítá se z tlačítka, ne z panelu - Popper panel umístí až po události show.
+function fitToViewport(menu, toggle) {
+	const rect = toggle.getBoundingClientRect();
+	const space = Math.max(window.innerHeight - rect.bottom, rect.top) - 16;
+	menu.style.setProperty('--fa-filters-panel-max-height', Math.max(space, 200) + 'px');
+}
+
+window.addEventListener('resize', () => {
+	document.querySelectorAll('.fa-filters-panel.show').forEach((menu) => {
+		if (menu._faFiltersToggle) {
+			fitToViewport(menu, menu._faFiltersToggle);
+		}
+	});
 });
 
 document.addEventListener('shown.bs.dropdown', (e) => {

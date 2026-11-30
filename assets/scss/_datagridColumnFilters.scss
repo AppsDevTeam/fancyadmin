@@ -370,7 +370,8 @@ form:has(> .fa-filters-bar) {
 	--bs-dropdown-color: var(--fa-text);
 	--bs-dropdown-box-shadow: var(--fa-filters-shadow);
 	width: min(var(--fa-filters-panel-width), calc(100vw - 1rem));
-	max-height: calc(100vh - 2rem);
+	// --fa-filters-panel-max-height dopočítá columnFilters.js podle místa pod tlačítkem
+	max-height: var(--fa-filters-panel-max-height, calc(100vh - 2rem));
 	overflow-y: auto;
 	box-shadow: var(--bs-dropdown-box-shadow);
 	font-size: .9375rem;
@@ -413,12 +414,15 @@ form:has(> .fa-filters-bar) {
 }
 
 .fa-filters-panel-foot {
+	position: sticky;
+	bottom: 0;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: .5rem;
 	padding: .75rem .75rem .875rem 1.125rem;
 	border-top: 1px solid var(--fa-line);
+	background: var(--fa-surface);
 }
 
 // Pole filtru [data-part="field"]
