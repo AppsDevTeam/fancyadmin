@@ -20,6 +20,7 @@ use Nette\Application\Attributes\Persistent;
 use Nette\Application\UI\Form;
 use Nette\Forms\Container;
 use Nette\Forms\Controls\BaseControl;
+use Nette\Forms\Controls\ChoiceControl;
 use Nette\Forms\Controls\SelectBox;
 use Nette\Forms\Controls\SubmitButton;
 use Nette\Utils\Json;
@@ -135,9 +136,16 @@ trait ColumnFiltersTrait
 		return $this->unfilteredCountCallback ? ($this->unfilteredCountCallback)() : null;
 	}
 
-	/** Počet vyfiltrovaných záznamů - stránkovaný grid ho má v paginatoru, jinak jsou to vykreslené řádky. */
+	/**
+	 * Počet vyfiltrovaných záznamů - stránkovaný grid ho má v paginatoru. Při načítání při scrollu paginator počet
+	 * nezná a vykreslené jsou jen načtené řádky, řekne ho zdroj dat (už vyfiltrovaný).
+	 */
 	public function getFilteredCount(int $renderedRows): int
 	{
+		if ($this->isInfiniteScroll() && $this->getDataSource() instanceof \Contributte\Datagrid\DataSource\IDataSource) {
+			return $this->getDataSource()->getCount();
+		}
+
 		return $this->isPaginated() ? $this['paginator']->getPaginator()->getItemCount() ?? $renderedRows : $renderedRows;
 	}
 
@@ -213,20 +221,23 @@ trait ColumnFiltersTrait
 	 * Výchozí filtr (setDefaultFilter) jako přepínač v liště, pojmenovaný podle výchozí hodnoty („Jen aktivní“).
 	 * Vypnutí nastaví „Vše“ (DEFAULT_FILTER_ALL), zapnutí vrátí výchozí. Dokud platí výchozí hodnota, řídí se
 	 * viditelnost sloupce filtru nastavením sloupců; jiná hodnota sloupec zobrazí vždy. Volá se po setDefaultFilter().
+	 * Výběr (addFilterSelect) dostane volbu „Vše“ a v panelu tlačítka voleb; jiný filtr (třeba ajax select bez pevných
+	 * voleb) zůstane v panelu jak je, „Vše“ je jen stav přepínače a dotaz ho dostane jako žádnou hodnotu.
 	 */
 	public function addDefaultFilterToggle(string $key, string $label): static
 	{
 		if (!array_key_exists($key, $this->defaultFilter)) {
 			throw new \LogicException("Filtr '$key' nemá výchozí hodnotu, přepínač by neměl co zapnout.");
 		}
-
-		$filter = $this->filters[$key];
-		if (!$filter instanceof \ADT\Datagrid\Filter\FilterSelect) {
-			throw new \LogicException("Přepínač umí jen výběrový filtr (addFilterSelect), '$key' jím není.");
+		if (!isset($this->filters[$key])) {
+			throw new \LogicException("Filtr '$key' neexistuje.");
 		}
 
 		$this->defaultFilterToggles[$key] = $label;
-		$filter->setOptions([self::DEFAULT_FILTER_ALL => 'fcadmin.datagrid.columnFilters.all'] + array_diff_key($filter->getOptions(), ['' => true]));
+		$filter = $this->filters[$key];
+		if ($filter instanceof \ADT\Datagrid\Filter\FilterSelect) {
+			$filter->setOptions([self::DEFAULT_FILTER_ALL => 'fcadmin.datagrid.columnFilters.all'] + array_diff_key($filter->getOptions(), ['' => true]));
+		}
 
 		return $this;
 	}
@@ -974,7 +985,20 @@ trait ColumnFiltersTrait
 
 	public function hasFilterValue(string $key): bool
 	{
-		return self::isFilled($this->filter[$key] ?? null);
+		return $this->isFilterValueFilled($key, $this->filter[$key] ?? null);
+	}
+
+	/**
+	 * Vyplněná hodnota filtru. Nezaškrtnuté zaškrtávátko formulář posílá jako false (v adrese „false“) - to není
+	 * filtr, dotaz ho taky ignoruje (FilterCheckbox::getValue()).
+	 */
+	private function isFilterValueFilled(string $key, mixed $value): bool
+	{
+		if (($this->filters[$key] ?? null) instanceof FilterCheckbox) {
+			return filter_var($value, FILTER_VALIDATE_BOOLEAN);
+		}
+
+		return self::isFilled($value);
 	}
 
 	public function isDefaultFilterValue(string $key): bool
@@ -995,6 +1019,8 @@ trait ColumnFiltersTrait
 			$filter instanceof FilterDate => 'date',
 			$filter instanceof FilterRange => 'range',
 			$filter instanceof FilterCheckbox => 'checkbox',
+			// vlastní výběrový filtr projektu (třeba ajax select), který nedědí z FilterSelect
+			$filter->getType() === 'select' => 'select',
 			default => 'text',
 		};
 	}
@@ -1066,6 +1092,12 @@ trait ColumnFiltersTrait
 			return '„' . $value . '“';
 		}
 
+		// Vlastní výběrový filtr (ajax select): popisek vybrané položky z prvku formuláře, ne ID
+		$control = $this->getComponent('filter', false)?->getComponent('filter', false)?->getComponent($filter->getKey(), false);
+		if ($control instanceof ChoiceControl && is_scalar($value) && ($item = $control->getSelectedItem()) !== null) {
+			return $this->getOptionLabel($item);
+		}
+
 		return is_scalar($value) ? (string) $value : null;
 	}
 
@@ -1083,7 +1115,7 @@ trait ColumnFiltersTrait
 			if ($key === self::FULLTEXT_FILTER) {
 				continue;
 			}
-			if (self::isFilled($value) && !$this->isDefaultFilterValue((string) $key) && !$this->isDefaultFilterAll((string) $key)) {
+			if ($this->isFilterValueFilled((string) $key, $value) && !$this->isDefaultFilterValue((string) $key) && !$this->isDefaultFilterAll((string) $key)) {
 				return true;
 			}
 		}
@@ -1094,7 +1126,11 @@ trait ColumnFiltersTrait
 	/** Na rozdíl od knihovny přehlíží prázdné hodnoty, které formulář filtru posílá i nevyplněné. */
 	public function isFilterDefault(): bool
 	{
-		$filled = static fn(array $filter): array => array_filter(array_map(self::toArray(...), $filter), self::isFilled(...));
+		$filled = fn(array $filter): array => array_filter(
+			array_map(self::toArray(...), $filter),
+			fn(mixed $value, string|int $key): bool => $this->isFilterValueFilled((string) $key, $value),
+			ARRAY_FILTER_USE_BOTH,
+		);
 
 		return $this->defaultFilter !== [] && $filled($this->filter) == $filled($this->defaultFilter);
 	}
