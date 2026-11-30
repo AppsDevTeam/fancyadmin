@@ -27,6 +27,7 @@ use ADT\FancyAdmin\Model\Grid\Export\GridExportXlsxGenerator;
 use ADT\FancyAdmin\UI\Components\ControlTrait;
 use ADT\FancyAdmin\UI\Presenters\SidePanel;
 use ADT\QueryObjectDataSource\IQueryObjectDataSourceFactory;
+use ADT\QueryObjectDataSource\QueryObjectDataSource;
 use LogicException;
 use Nette\Application\AbortException;
 use Nette\Application\Responses\FileResponse;
@@ -57,8 +58,10 @@ trait BaseGridTrait
 				$this->getGrid()->setTemplateFile(__DIR__ . '/DataGridTree.latte');
 			}
 
-			// Počet bez filtrů do „X z Y“ (ColumnFiltersTrait): stejný query objekt jako grid, jen bez filtrů gridu
-			if (method_exists($this->getGrid(), 'setUnfilteredCountCallback')) {
+			// Počet bez filtrů do „X z Y“ (ColumnFiltersTrait): stejný query objekt jako grid, jen bez filtrů gridu.
+			// Grid s jiným zdrojem dat (pole, vlastní IDataSource) si počet dodá sám přes setUnfilteredCountCallback().
+			$hasQueryObject = $this->getGrid()->getDataSource() instanceof QueryObjectDataSource;
+			if ($hasQueryObject && method_exists($this->getGrid(), 'setUnfilteredCountCallback')) {
 				$this->getGrid()->setUnfilteredCountCallback(function (): int {
 					$query = $this->createQueryObject();
 					$this->initQueryObject($query);
@@ -70,7 +73,7 @@ trait BaseGridTrait
 			// Hledání ve viditelných sloupcích (ColumnFiltersTrait): každý textový filtr se pustí na vlastní query objekt
 			// a grid se omezí na sjednocení nalezených ID - filtry s vlastní podmínkou jinak přes NEBO spojit nejde.
 			$grid = $this->getGrid();
-			if (method_exists($grid, 'canAddFulltext') && $grid->canAddFulltext()) {
+			if ($hasQueryObject && method_exists($grid, 'canAddFulltext') && $grid->canAddFulltext()) {
 				$grid->addFilterFulltext(function (QueryObjectInterface $query, string $value, array $filters): void {
 					$ids = [];
 					foreach ($filters as $filter) {
