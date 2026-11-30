@@ -7,6 +7,7 @@ use ADT\DoctrineComponents\QueryObject\QueryObject;
 use ADT\FancyAdmin\DI\Injects\FancyAdminInject;
 use ADT\FancyAdmin\DI\Injects\MailerInject;
 use ADT\FancyAdmin\Model\Entities\Traits\HasIdentity;
+use ADT\FancyAdmin\Model\Security\Keycloak\PasswordResetEmailException;
 use Contributte\Datagrid\Column\Action\Confirmation\StringConfirmation;
 use Contributte\Translation\Exceptions\InvalidArgument;
 use DateMalformedStringException;
@@ -63,10 +64,14 @@ trait ResetPassword
 			// Deaktivovaná instance vrátí null a uživatel dostane lokální recovery mail jako každý jiný.
 			$keycloak = $this->_fancyAdmin->getKeycloakManager()?->getInstanceForIdentity($identity);
 			if ($keycloak !== null) {
-				if ($keycloak->sendPasswordResetEmail($identity, $this->getPresenter()->link('//:Portal:Sign:in'))) {
+				try {
+					$keycloak->sendPasswordResetEmailOrFail($identity, $this->getPresenter()->link('//:Portal:Sign:in'));
 					$this->getPresenter()->flashMessageSuccess('fcadmin.grids.user.messages.mailSuccess');
-				} else {
-					$this->getPresenter()->flashMessageError('fcadmin.grids.user.messages.mailError');
+				} catch (PasswordResetEmailException $e) {
+					$this->getPresenter()->flashMessageError(
+						'fcadmin.grids.user.messages.mailErrorSso.' . $e->reason,
+						parameters: ['instance' => $e->instanceName, 'detail' => (string) $e->detail],
+					);
 				}
 				return;
 			}
