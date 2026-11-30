@@ -68,13 +68,19 @@
 {define outer-filters}
 	{var $_form = $control['filter']}
 	<div class="fa-filters-bar d-flex flex-wrap align-items-center gap-2" data-part="bar">
-		{* Hledání je mimo snippet: překreslení po hledání by uživateli vzalo rozepsaný text i fokus *}
-		{if $control->hasFulltext() || $control->hasPresets()}
-			{include fulltext-search, input => $control->hasFulltext() ? $_form['filter'][$control::FULLTEXT_FILTER] : null}
+		{* Hledání je mimo snippet: překreslení po hledání by uživateli vzalo rozepsaný text i fokus. Vlastní hledání
+		   gridu (filtr search, bez hledání ve viditelných sloupcích) je ve stejné liště jako sestavy. *}
+		{var $_ownSearch = !$control->hasFulltext() && isset($filters['search']) ? $_form['filter'][$filters['search']->getKey()] : null}
+		{if $control->hasFulltext()}
+			{include fulltext-search, input => $_form['filter'][$control::FULLTEXT_FILTER]}
+		{elseif $_ownSearch}
+			{include fulltext-search, input => $_ownSearch, placeholder => ('ublaboo_datagrid.search'|translate)}
+		{elseif $control->hasPresets()}
+			{include fulltext-search, input => null}
 		{/if}
-		{ifset $filters['search']}
+		{if $control->hasFulltext() && isset($filters['search'])}
 			{include filter-search, filter => $filters['search'], input => $_form['filter'][$filters['search']->getKey()]}
-		{/ifset}
+		{/if}
 		<div n:snippet="columnFilters" class="fa-filters-contents" n:attr="data-fa-filters-revealed => $control->getRevealedColumn()">
 		{* Snippet je samostatný blok, proměnné mimo něj by při překreslení neviděl *}
 		{var $_panelFilters = $control->getPanelFilters($switcherValues, $periodFilters)}
@@ -256,6 +262,7 @@
 {* Hledání ve viditelných sloupcích (ColumnFiltersTrait::addFilterFulltext) a uložené sestavy (štítek vybrané
    sestavy, tlačítko seznamu sestav) *}
 {define fulltext-search}
+	{default $placeholder = ('fcadmin.datagrid.columnFilters.searchPlaceholder'|translate)}
 	<div class="fa-filters-search" role="search" data-part="search">
 		<i class="fa-solid fa-magnifying-glass fa-filters-search-icon" aria-hidden="true"></i>
 		<div n:snippet="columnFiltersPresets" class="fa-filters-contents">
@@ -277,8 +284,8 @@
 		</div>
 		{if $input}
 			{input $input, class => 'form-control', type => search, autocomplete => off,
-				placeholder => ('fcadmin.datagrid.columnFilters.searchPlaceholder'|translate),
-				aria-label => ('fcadmin.datagrid.columnFilters.searchPlaceholder'|translate),
+				placeholder => $placeholder,
+				aria-label => $placeholder,
 				data-fa-filters-fulltext => $control::FULLTEXT_MIN_LENGTH,
 				data-autosubmit => null, data-autosubmit-change => null}
 		{else}

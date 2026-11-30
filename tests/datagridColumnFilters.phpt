@@ -239,3 +239,54 @@ test('výběrový filtr s volbou Vše má v Tom Selectu placeholder a jde zruši
 	Assert::same(['{"placeholder":"Vše","allowClear":true}'], $filters['state']->getAttributes()['data-adt-select'] ?? null);
 	Assert::null($grid->addFilterSelect('kind', 'Druh', ['a' => 'A'])->getAttributes()['data-adt-select'] ?? null);
 });
+
+test('nezaškrtnuté zaškrtávátko (false z formuláře i z adresy) není aktivní filtr', function () {
+	$grid = columnFiltersGrid();
+	$grid->addFilterCheckbox('own', 'Jen moje');
+
+	foreach ([false, 'false', '0', ''] as $value) {
+		$grid->setFilter(['own' => $value]);
+		Assert::false($grid->hasFilterValue('own'), var_export($value, true));
+		Assert::false($grid->isFilterActive(), var_export($value, true));
+		Assert::same([], $grid->getFilterChips($grid->getPanelFilters([], [])), var_export($value, true));
+	}
+
+	$grid->setFilter(['own' => true]);
+	Assert::true($grid->hasFilterValue('own'));
+	Assert::true($grid->isFilterActive());
+});
+
+test('přepínač výchozího filtru i na filtr, který není výběr - volby se nemění', function () {
+	$grid = columnFiltersGrid();
+	$grid->setDefaultFilter(['name' => 'Vochomurka']);
+	$grid->addDefaultFilterToggle('name', 'Jen můj');
+
+	Assert::same(['name' => 'Jen můj'], $grid->getDefaultFilterToggles());
+	Assert::same('text', $grid->getFilterFieldType($grid->getPanelFilters([], [])['name']));
+
+	$grid->setFilter(['name' => ColumnFiltersGrid::DEFAULT_FILTER_ALL]);
+	Assert::true($grid->isDefaultFilterAll('name'));
+	Assert::false($grid->isFilterActive());
+});
+
+test('vlastní výběrový filtr projektu (typ select, ne FilterSelect) je v panelu výběr', function () {
+	$grid = columnFiltersGrid();
+	$filter = new class ($grid, 'broker', 'Makléř', 'broker') extends Contributte\Datagrid\Filter\OneColumnFilter {
+		protected ?string $type = 'select';
+
+		public function addToFormContainer(Nette\Forms\Container $container): void
+		{
+			$container->addSelect($this->key, $this->name, [7 => 'Kamil Beranová'])->checkDefaultValue(false);
+		}
+	};
+
+	Assert::same('select', $grid->getFilterFieldType($filter));
+});
+
+test('načítání při scrollu: počet vyfiltrovaných ze zdroje dat, ne z vykreslených řádků', function () {
+	$grid = columnFiltersGrid();
+	$grid->setInfiniteScroll(true);
+	$grid->setDataSource(array_map(fn(int $id) => ['id' => $id, 'name' => "Řádek $id"], range(1, 45)));
+
+	Assert::same(45, $grid->getFilteredCount(30));
+});

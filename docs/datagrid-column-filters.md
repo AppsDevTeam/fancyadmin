@@ -23,15 +23,16 @@ class AppDataGrid extends DataGrid
 jako u `CollapsibleFiltersTrait`. Hromadné akce (`addGroupAction()` a spol.) do lišty nepatří, kreslí je trait
 v plovoucí liště (níže).
 
-Počet bez filtrů grid nezná, dodá ho vlastník gridu (typicky nový query objekt bez filtrů), a projekt může
-přejmenovat „záznamy“:
+Počet bez filtrů grid nezná, dodá ho vlastník gridu (typicky nový query objekt bez filtrů - u gridu nad
+`QueryObjectDataSource` to `BaseGridTrait` udělá sám; grid s jiným zdrojem dat si ho dodá vlastním callbackem),
+a projekt může přejmenovat „záznamy“:
 
 ```php
 $grid->setUnfilteredCountCallback(fn(): int => $this->createUnfilteredQuery()->count());
 $grid->setCountTranslation('app.orderGrid.count'); // '{1}%formatted% objednávka|[2,4]…|[5,+Inf[%formatted% objednávek'
 ```
 
-Výchozí filtr jako přepínač v liště (volá se po `setDefaultFilter()`, jen výběrový filtr):
+Výchozí filtr jako přepínač v liště (volá se po `setDefaultFilter()`):
 
 ```php
 $grid->setDefaultFilter(['active' => 1]);
@@ -110,22 +111,29 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
 - **Zrušit filtr** v panelu vyprázdní jeho pole a odešle formulář, křížek u čipu volá `resetColumnFilter!`,
   „Zrušit filtry“ v pruhu `resetFilter!` (vrátí i výchozí filtr).
 - **Počet** „X z Y“ je jen v pruhu a pruh je jen s aktivním filtrem sloupce. Bez filtru se počet nezobrazuje.
+  Při načítání při scrollu (`setInfiniteScroll()`) dává X zdroj dat - stránkovač počet nezná a vykreslené jsou
+  jen načtené řádky.
 - **Výchozí filtr** gridu (`setDefaultFilter()`) ve výchozí hodnotě se za aktivní nepočítá a čip nemá. Jiná hodnota
   je běžný čip, jehož křížek vrátí výchozí hodnotu, ne prázdný filtr.
 - **Přepínač výchozího filtru** (`addDefaultFilterToggle()`) je v liště, zapnutý = výchozí hodnota. Vypnutí
   nastaví „Vše“ (`DEFAULT_FILTER_ALL`, `all` - prázdná hodnota by z URL zmizela a grid si stav jinde nepamatuje,
-  takže by se po načtení vrátil výchozí filtr) signálem `toggleDefaultFilter!`. Trait přidá volbu „Vše“ do voleb
-  filtru a dotazu ji předá jako žádnou hodnotu. Dokud platí výchozí hodnota, řídí se viditelnost sloupce filtru
+  takže by se po načtení vrátil výchozí filtr) signálem `toggleDefaultFilter!`. Trait přidá volbu „Vše“
+  výběrovému filtru (`addFilterSelect()`) a dotazu ji předá jako žádnou hodnotu; jiný filtr (ajax select bez
+  pevných voleb) zůstane v panelu, jak je, „Vše“ je jen stav přepínače. Dokud platí výchozí hodnota, řídí se viditelnost sloupce filtru
   nastavením sloupců (typicky `setDefaultHide()`); jiná hodnota sloupec zobrazí vždy a sloupec, který vypnutím
   přibyl, se krátce podbarví (`data-fa-filters-revealed`, `.fa-filters-col-new`). Panel sloupce ukazuje volby
   jako tlačítka s poznámkou „výchozí“ a místo Zrušit filtr má Vrátit výchozí.
 - **Hledání ve viditelných sloupcích** (`addFilterFulltext()`, filtr `fulltext`): pole na začátku lišty, mimo
   překreslovaný snippet (rozepsaný text i fokus zůstanou). Odešle se 400 ms po posledním znaku od 2 znaků,
   smazání a Enter hned. Hledá přes NEBO ve všech textových filtrech sloupců, které jsou vidět. `BaseGridTrait`
-  ho přidá každému gridu s textovým filtrem (bez vlastního `search`): každý filtr pustí na nový query objekt
+  ho přidá každému gridu nad `QueryObjectDataSource` s textovým filtrem (bez vlastního `search`): každý filtr
+  pustí na nový query objekt
   gridu (`createQueryObject()` + `initQueryObject()`, vlastní podmínka filtru, jinak `by(sloupce, CONTAINS)`),
   sjednotí nalezená ID a grid omezí `by('id', $ids)` - filtry s vlastní podmínkou přes NEBO jinak spojit nejde.
   Hledání není aktivní filtr: nemá čip ani počet.
+- **Vlastní hledání gridu** (filtr `search`, grid bez hledání ve viditelných sloupcích): pole je ve stejné liště
+  jako sestavy s placeholderem „Hledat“ a odesílá se stejně (od 2 znaků, smazání a Enter hned). Samostatné pole
+  `filter-search` knihovny se kreslí jen u gridu, který má obojí.
 - **Uložené sestavy:** štítek vybrané sestavy (persistentní parametr gridu `preset`) a tlačítko seznamu jsou ve
   vyhledávání, Uložit sestavu v liště (na telefonu v nabídce ⋯). Sestava ukládá filtry kromě hledání a nastavení
   sloupců; výběr (`applyPreset!`) nastaví obojí, křížek na štítku (`clearPreset!`) vrátí výchozí filtry. Když se
@@ -169,9 +177,13 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
 - **Pole podle typu filtru:** text (Obsahuje), výběr a výběr více hodnot (Tom Select, nabídka je v toku panelu),
   výběr s volbami jen 1 a 0 jako přepínač Vše / Ano / Ne, datum, období (rychlé volby + flatpickr `range`
   vložený do panelu, hodnoty do skrytých polí od/do filtru knihovny), rozsah čísel a zaškrtávátko.
+  Vlastní filtr projektu s typem `select` (třeba ajax select, který nedědí z `FilterSelect`) je výběr a čip
+  ukazuje popisek vybrané položky z prvku formuláře, ne její hodnotu.
+- **Zaškrtávátko** (`addFilterCheckbox()`): nezaškrtnuté formulář posílá jako `false` (v adrese `false`), to není
+  aktivní filtr ani čip.
 - **Výběr více hodnot se skupinami** (`addFilterMultiSelect()` s volbami ve skupinách = `optgroup`): klik na nadpis
   skupiny v nabídce Tom Selectu vybere celou skupinu, u celé vybrané ji odznačí. Celá vybraná skupina (víc než
   jedna volba) je v čipu jednou položkou „Skupina (vše)“.
 - **Prázdný výsledek** s aktivním filtrem nabídne „Zrušit všechny filtry“.
-- Hledání (`search`), přepínač aktivity, období (`FilterPeriod`), přepínače a exporty zůstávají v liště.
+- Hledání (`search`, v liště sestav), přepínač aktivity, období (`FilterPeriod`), přepínače a exporty zůstávají v liště.
   Pokročilé hledání (`advancedSearch`) trait nevykresluje.
