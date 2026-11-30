@@ -731,6 +731,10 @@ grids:
       mailSuccess: E-mail pro nastavení hesla byl odeslán
       mailError: E-mail pro nastavení hesla se nepodařilo odeslat
       mailErrorNoEmail: Uživatel nemá vyplněný e-mail, výzvu pro nastavení hesla nelze odeslat.
+      mailErrorSso:
+        adminToken: 'E-mail pro nastavení hesla se nepodařilo odeslat: aplikace se nepřihlásila do SSO %instance% (zkontrolujte Client ID, secret a oprávnění klienta ve správě SSO).'
+        userNotFound: 'E-mail pro nastavení hesla se nepodařilo odeslat: uživatel %detail% v SSO %instance% neexistuje.'
+        requestFailed: 'E-mail pro nastavení hesla se nepodařilo odeslat: SSO %instance% požadavek odmítlo (%detail%).'
   global:
     isActive:
       label: Aktivní
