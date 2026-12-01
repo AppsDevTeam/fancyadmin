@@ -20,6 +20,12 @@ class NavbarMenuItem
 	protected ?Resource $resource = null;
 	protected ?\Closure $condition = null;
 
+	/** @var \Closure(?Component): (bool|int|string|null)|bool|int|string|null */
+	protected \Closure|bool|int|string|null $badge = null;
+
+	/** @var array<string, string|int|bool|null> */
+	protected array $linkAttributes = [];
+
 	public function getLabel(): string
 	{
 		return $this->label;
@@ -144,6 +150,44 @@ class NavbarMenuItem
 		}
 
 		return $this->isMenuLinkCurrent($presenter, $this->getLink(), $this->getLinkArgs());
+	}
+
+	/**
+	 * Štítek u ikony položky: `true` = tečka (např. nepřečtené novinky), číslo nebo text = bublina s hodnotou,
+	 * `null` / `false` / `0` / `''` = nic. `Closure` dostane presenter (null mimo požadavek) a vyhodnotí se až
+	 * při vykreslení menu. Vidět je i ve sbaleném menu a v menu na mobilu.
+	 *
+	 * @param \Closure(?Component): (bool|int|string|null)|bool|int|string|null $badge
+	 */
+	public function setBadge(\Closure|bool|int|string|null $badge): self
+	{
+		$this->badge = $badge;
+		return $this;
+	}
+
+	/** Štítek k vykreslení: `true` = tečka, jinak hodnota; nic = null. */
+	public function getBadge(?Component $presenter = null): bool|int|string|null
+	{
+		$badge = $this->badge instanceof \Closure ? ($this->badge)($presenter) : $this->badge;
+		return $badge === false || $badge === 0 || $badge === '' ? null : $badge;
+	}
+
+	/**
+	 * Další atributy odkazu položky (např. `['data-legacy-panel' => true]` - projekt otevře stránku v bočním
+	 * panelu, `['target' => '_blank']`). `true` = atribut bez hodnoty, `null` / `false` = vynechat.
+	 *
+	 * @param array<string, string|int|bool|null> $attributes
+	 */
+	public function setLinkAttributes(array $attributes): self
+	{
+		$this->linkAttributes = $attributes;
+		return $this;
+	}
+
+	/** @return array<string, string|int|bool|null> */
+	public function getLinkAttributes(): array
+	{
+		return $this->linkAttributes;
 	}
 
 	public function getAclResource(): ?Resource

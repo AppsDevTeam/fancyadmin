@@ -1022,6 +1022,21 @@ $userMenu->addSelect((new UserMenuSelect())
 	->setLink('selectBranch!', 'selectedBranchId'));
 ```
 
+Položka hlavního menu (`NavbarMenuItem`) může mít **štítek u ikony** - `setBadge(true)` = tečka (např.
+nepřečtené novinky), `setBadge(3)` = bublina s číslem, `null` / `false` / `0` nic; `Closure` dostane presenter
+a vyhodnotí se až při vykreslení. Je vidět v bočním menu (i sbaleném), v menu rychlé lišty i na mobilu.
+`setLinkAttributes([...])` přidá odkazu položky další atributy (`['data-legacy-panel' => true]` - projekt
+otevře stránku v bočním panelu, `['target' => '_blank']`). Bez nich se položka vykreslí jako dřív.
+
+```php
+$menu->addMenuItem((new NavbarMenuItem())
+	->setLabel('Novinky')
+	->setFaIcon('bullhorn')
+	->setLink('News:panel')
+	->setBadge(fn() => $this->news->hasUnread($this->user))
+	->setLinkAttributes(['data-legacy-panel' => true]));
+```
+
 Krátký údaj u uživatele dole v menu (např. aktuální pobočka) nastaví `UserMenu::setButtonNote()` -
 v rozbaleném menu je pod jménem a rolí, ve sbaleném pod avatarem jako popisky položek menu.
 
