@@ -30,6 +30,18 @@ datagrid:
       few: '%count% vybrané položky'
       many: '%count% vybraných položek'
   columnFilters:
+    filters: Filtry
+    allFilters: Všechny filtry
+    activeCount: '{0}Žádný aktivní|[1,+Inf[%count% aktivní'
+    section:
+      visible: Sloupce v tabulce
+      hidden: Skryté sloupce
+      more: Další filtry
+    filter: Filtr
+    clearField: Zrušit
+    clearDraft: Zrušit vše
+    hideColumn: Skrýt sloupec
+    searchClear: Vymazat hledání
     count: '{0}%formatted% záznamů|{1}%formatted% záznam|[2,4]%formatted% záznamy|[5,+Inf[%formatted% záznamů'
     of: z
     wholeGroup: '%group% (vše)'
@@ -88,6 +100,23 @@ datagrid:
       link: 'Soubor si můžete stáhnout i po přihlášení do administrace: %link%'
       purged: 'Soubor exportu už byl smazán, vyexportujte data znovu.'
     presets:
+      chipUnsaved: 'Neuloženo v sestavě „%name%“'
+      chipRemoved: V sestavě uložený filtr, který jste odebrali
+      chipRestore: 'Vrátit filtr %label%'
+      saveAs: Uložit jako sestavu
+      savedState: Uloženo
+      saveChangesShort: Uložit změny
+      saveAsNewShort: Uložit jako novou
+      saveAsNewMenu: Uložit jako novou sestavu…
+      moreSave: Další možnosti uložení
+      discard: Zahodit změny
+      newTitle: Nová sestava
+      saveAsTitle: Uložit jako novou sestavu
+      copyName: '%name% - kopie'
+      hint: Uloží se filtry a nastavení sloupců.
+      hintSearch: 'Uloží se filtry, hledaný text „%search%“ a nastavení sloupců.'
+      saveSubmit: Uložit sestavu
+      pick: Sestavy
       title: Uložené sestavy
       mine: Moje sestavy
       shared: Sdílené sestavy

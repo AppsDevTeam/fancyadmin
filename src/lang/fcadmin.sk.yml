@@ -30,6 +30,18 @@ datagrid:
       few: '%count% vybrané položky'
       many: '%count% vybraných položiek'
   columnFilters:
+    filters: Filtre
+    allFilters: Všetky filtre
+    activeCount: '{0}Žiadny aktívny|[1,+Inf[%count% aktívne'
+    section:
+      visible: Stĺpce v tabuľke
+      hidden: Skryté stĺpce
+      more: Ďalšie filtre
+    filter: Filter
+    clearField: Zrušiť
+    clearDraft: Zrušiť všetko
+    hideColumn: Skryť stĺpec
+    searchClear: Vymazať hľadanie
     count: '{0}%formatted% záznamov|{1}%formatted% záznam|[2,4]%formatted% záznamy|[5,+Inf[%formatted% záznamov'
     of: z
     wholeGroup: '%group% (všetko)'
@@ -88,6 +100,23 @@ datagrid:
       link: 'Súbor si môžete stiahnuť aj po prihlásení do administrácie: %link%'
       purged: 'Súbor exportu už bol zmazaný, vyexportujte dáta znova.'
     presets:
+      chipUnsaved: 'Neuložené v zostave „%name%“'
+      chipRemoved: Filter uložený v zostave, ktorý ste odobrali
+      chipRestore: 'Vrátiť filter %label%'
+      saveAs: Uložiť ako zostavu
+      savedState: Uložené
+      saveChangesShort: Uložiť zmeny
+      saveAsNewShort: Uložiť ako novú
+      saveAsNewMenu: Uložiť ako novú zostavu…
+      moreSave: Ďalšie možnosti uloženia
+      discard: Zahodiť zmeny
+      newTitle: Nová zostava
+      saveAsTitle: Uložiť ako novú zostavu
+      copyName: '%name% - kópia'
+      hint: Uložia sa filtre a nastavenie stĺpcov.
+      hintSearch: 'Uložia sa filtre, hľadaný text „%search%“ a nastavenie stĺpcov.'
+      saveSubmit: Uložiť zostavu
+      pick: Zostavy
       title: Uložené zostavy
       mine: Moje zostavy
       shared: Zdieľané zostavy

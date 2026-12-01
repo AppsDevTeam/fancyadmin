@@ -14,6 +14,10 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
+		// !important přebíjí obecných 15 px položek menu z _theme.scss
+		padding: 10px 16px !important;
+		font-size: 15px;
+		line-height: 1.4;
 
 		> i {
 			flex: none;

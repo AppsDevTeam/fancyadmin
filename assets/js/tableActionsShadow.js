@@ -4,7 +4,8 @@ import { onContentLoaded } from './naja';
 
 // Klon přilepené hlavičky (datagridInfiniteScroll.js) je taky .table-responsive, stíny mu nastavuje tabulka
 const TABLE_SELECTOR = '.table-responsive:not(.datagrid-sticky-thead__inner)';
-const FIRST_COLUMN_SELECTOR = '.table-responsive tr > td:first-child > div:not(.item-detail-content)';
+// Buňka přes celý řádek (prázdný výsledek) není první sloupec
+const FIRST_COLUMN_SELECTOR = '.table-responsive tr > td:first-child:not([colspan]) > div:not(.item-detail-content)';
 
 onContentLoaded(function ($el) {
 	// Snippet bývá i řádek tabulky; nativní querySelectorAll najde prvky i podle předka mimo snippet (jQuery find ne)

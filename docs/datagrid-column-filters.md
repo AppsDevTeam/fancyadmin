@@ -1,9 +1,10 @@
 # Filtr v hlavičce sloupce
 
 Náhrada tlačítka **Filtry** a řádku filtrů nad gridem (`CollapsibleFiltersTrait`, viz `datagrid-filters.md`).
-Klik na název sloupce otevře malý panel (Bootstrap dropdown) s polem filtru jen pro tento sloupec. Pod lištou
-je pruh aktivních filtrů: počet „X z Y záznamů“, čipy s hodnotou a křížkem a odkaz „Zrušit filtry“. Výchozí filtr
-gridu může být přepínač v liště („Jen aktivní“).
+Klik na název sloupce otevře malý panel (Bootstrap dropdown) s polem filtru jen pro tento sloupec, ikona v poli
+hledání panel se všemi filtry gridu. Pod lištou je pruh aktivních filtrů: vybraná sestava, počet „X z Y záznamů“,
+čipy s hodnotou a křížkem a odkaz „Zrušit filtry“. Výchozí filtr gridu může být zapínací tlačítko v liště
+(„Jen aktivní“).
 
 ## Použití
 
@@ -32,7 +33,7 @@ $grid->setUnfilteredCountCallback(fn(): int => $this->createUnfilteredQuery()->c
 $grid->setCountTranslation('app.orderGrid.count'); // '{1}%formatted% objednávka|[2,4]…|[5,+Inf[%formatted% objednávek'
 ```
 
-Výchozí filtr jako přepínač v liště (volá se po `setDefaultFilter()`):
+Výchozí filtr jako zapínací tlačítko v liště (volá se po `setDefaultFilter()`):
 
 ```php
 $grid->setDefaultFilter(['active' => 1]);
@@ -89,56 +90,73 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
 | `src/Model/Grid/DoctrineGridPresetStorage.php`, `DoctrineGridColumnSettingsStorage.php` | úložiště v entitách projektu (konfigurace `datagrid`) |
 | `src/Model/Entities/GridFilterPresetTrait.php`, `GridColumnSettingTrait.php`, `Enums/GridFilterType.php` | entity sestav a nastavení sloupců |
 | `src/UI/Components/Grids/DataGridColumnFilters.latte` | lišta, pruh, hlavička s panely, pole podle typu, prázdný výsledek |
-| `assets/js/columnFilters.js` | panely (Popper `fixed`), Použít, Zrušit filtr, vrácení hodnot při zavření, období, fokus |
+| `assets/js/columnFilters.js` | panely (Popper `fixed`), půjčení pole panelu sloupce, Použít, Zrušit filtr, vrácení hodnot při zavření, období, fokus |
 | `assets/scss/_datagridColumnFilters.scss` | vzhled, proměnné `--fa-filters-*` pro světlý i tmavý režim |
 | `src/lang/fcadmin.*.yml` | `fcadmin.datagrid.columnFilters.*` |
 
 ## Chování
 
-- **Kde je pole filtru.** Každé pole je v DOM jen jednou, formulář tak nemá duplicitní `name`:
-  - v hlavičce viditelného sloupce se stejným klíčem (nebo sloupce, nad kterým filtr hledá, `OneColumnFilter::getColumn()`);
-  - u aktivního filtru skrytého sloupce v jeho čipu, s upozorněním a odkazem „Zobrazit sloupec“;
-  - neaktivní filtr skrytého sloupce nikde, nastaví se po zobrazení sloupce;
-  - filtr bez sloupce (ani stejný klíč, ani `getColumn()`) v panelu **Další filtry** v liště
-    (`getMoreFilters()`). Tlačítko ukáže počet aktivních, čip takového filtru otevře tenhle panel. Projekt, který
-    filtr bez sloupce mít nechce, si to hlídá sám (testem nad gridy).
+- **Panel všech filtrů** (`[data-part="more-filters"]`, otevře ho ikona `fa-sliders` v poli hledání s počtem
+  aktivních filtrů, grid bez hledání má místo ní tlačítko Filtry v liště; v testech `[data-fa-filters-column="_more"]`).
+  Má sekce **Sloupce v tabulce**, **Skryté sloupce** (s tlačítkem Zobrazit sloupec) a **Další filtry**
+  (`getFilterSections()`; filtr bez sloupce = ani stejný klíč, ani `getColumn()`). U každého pole je Zrušit
+  (u výchozího filtru Vrátit výchozí), v patičce Zrušit vše a Použít. Zrušit i Zrušit vše jen vyprázdní pole,
+  odešle až Použít. Panel začíná na levé hraně hledání a má jeho šířku (nejméně 360 px). Projekt, který filtr
+  bez sloupce mít nechce, si to hlídá sám (testem nad gridy).
+- **Kde je pole filtru.** Každé pole je v DOM jen jednou, formulář tak nemá duplicitní `name`: domovem je
+  panel všech filtrů. Panel sloupce (hlavička viditelného sloupce se stejným klíčem nebo sloupce, nad kterým
+  filtr hledá, `OneColumnFilter::getColumn()`) si pole při otevření půjčí a po zavření vrátí (`columnFilters.js`).
+- **Panel sloupce:** nadpis sloupce, Skrýt sloupec (`hideColumn!`, ne u prvního sloupce a jen u gridu se
+  skrývatelnými sloupci), pole s popiskem Filtr a patička Zrušit filtr (`[data-part="field-clear"]`, vyprázdní
+  a hned odešle) a Použít. Šířka 280 px.
+- **Čip** filtru viditelného sloupce otevře panel sloupce, filtr skrytého sloupce (ikona `fa-eye-slash`) nebo bez
+  sloupce otevře panel všech filtrů a jeho pole krátce podbarví. Celá hodnota a upozornění na skrytý sloupec
+  jsou v tooltipu.
 - **Kdy se filtruje.** Až tlačítkem **Použít** (nebo Enter v textovém poli). Trait vypíná autosubmit knihovny.
-  Zavření panelu bez Použít (Esc, klik mimo) vrátí pole na hodnoty ze serveru.
-  Panel je vysoký nejvýš do spodního okraje okna (výšku dopočítá `columnFilters.js` podle místa pod
-  tlačítkem), delší obsah se posouvá a patička s Použít zůstává přilepená dole.
+  Zavření panelu bez Použít (Esc, klik mimo, posun stránky) vrátí pole na hodnoty ze serveru.
+  Panel je vysoký nejvýš do spodního okraje okna nebo rychlé lišty (výšku dopočítá `columnFilters.js` podle
+  místa pod tlačítkem), hlavička a patička stojí a posouvá se jen obsah.
 - **Načítání při scrollu** (`datagrid-infinite-scroll`): lišta `.fa-filters-bar` zůstává přilepená nahoře
   stejně jako dřív `.main-search-filter` a hlavička tabulky se přilepí pod ni.
 - **Zrušit filtr** v panelu vyprázdní jeho pole a odešle formulář, křížek u čipu volá `resetColumnFilter!`,
   „Zrušit filtry“ v pruhu `resetFilter!` (vrátí i výchozí filtr).
-- **Počet** „X z Y“ je jen v pruhu a pruh je jen s aktivním filtrem sloupce. Bez filtru se počet nezobrazuje.
+- **Pruh** je vidět jen s aktivním filtrem nebo vybranou sestavou. **Počet** „X z Y“ (X tučně), bez filtrů a
+  hledání jen „Y záznamů“.
   Při načítání při scrollu (`setInfiniteScroll()`) dává X zdroj dat - stránkovač počet nezná a vykreslené jsou
   jen načtené řádky.
 - **Výchozí filtr** gridu (`setDefaultFilter()`) ve výchozí hodnotě se za aktivní nepočítá a čip nemá. Jiná hodnota
   je běžný čip, jehož křížek vrátí výchozí hodnotu, ne prázdný filtr.
-- **Přepínač výchozího filtru** (`addDefaultFilterToggle()`) je v liště, zapnutý = výchozí hodnota. Vypnutí
+- **Přepínač výchozího filtru** (`addDefaultFilterToggle()`) je zapínací tlačítko v liště za výběrem sestavy
+  (`btn-outline-primary`, zapnuté `active` a `aria-pressed`), zapnutý = výchozí hodnota. Vypnutí
   nastaví „Vše“ (`DEFAULT_FILTER_ALL`, `all` - prázdná hodnota by z URL zmizela a grid si stav jinde nepamatuje,
   takže by se po načtení vrátil výchozí filtr) signálem `toggleDefaultFilter!`. Trait přidá volbu „Vše“
   výběrovému filtru (`addFilterSelect()`) a dotazu ji předá jako žádnou hodnotu; jiný filtr (ajax select bez
   pevných voleb) zůstane v panelu, jak je, „Vše“ je jen stav přepínače. Dokud platí výchozí hodnota, řídí se viditelnost sloupce filtru
   nastavením sloupců (typicky `setDefaultHide()`); jiná hodnota sloupec zobrazí vždy a sloupec, který vypnutím
-  přibyl, se krátce podbarví (`data-fa-filters-revealed`, `.fa-filters-col-new`). Panel sloupce ukazuje volby
+  přibyl, se krátce podbarví (`data-fa-filters-revealed`, `.fa-filters-col-new`). Pole ukazuje volby
   jako tlačítka s poznámkou „výchozí“ a místo Zrušit filtr má Vrátit výchozí.
 - **Hledání ve viditelných sloupcích** (`addFilterFulltext()`, filtr `fulltext`): pole na začátku lišty, mimo
   překreslovaný snippet (rozepsaný text i fokus zůstanou). Odešle se 400 ms po posledním znaku od 2 znaků,
-  smazání a Enter hned. Hledá přes NEBO ve všech textových filtrech sloupců, které jsou vidět. `BaseGridTrait`
+  smazání, křížek v poli a Enter hned. Hledá přes NEBO ve všech textových filtrech sloupců, které jsou vidět. `BaseGridTrait`
   ho přidá každému gridu nad `QueryObjectDataSource` s textovým filtrem (bez vlastního `search`): každý filtr
   pustí na nový query objekt
   gridu (`createQueryObject()` + `initQueryObject()`, vlastní podmínka filtru, jinak `by(sloupce, CONTAINS)`),
   sjednotí nalezená ID a grid omezí `by('id', $ids)` - filtry s vlastní podmínkou přes NEBO jinak spojit nejde.
   Hledání není aktivní filtr: nemá čip ani počet.
-- **Vlastní hledání gridu** (filtr `search`, grid bez hledání ve viditelných sloupcích): pole je ve stejné liště
-  jako sestavy s placeholderem „Hledat“ a odesílá se stejně (od 2 znaků, smazání a Enter hned). Samostatné pole
+- **Vlastní hledání gridu** (filtr `search`, grid bez hledání ve viditelných sloupcích): stejné pole
+  s placeholderem „Hledat“ a odesílá se stejně (od 2 znaků, smazání a Enter hned). Samostatné pole
   `filter-search` knihovny se kreslí jen u gridu, který má obojí.
-- **Uložené sestavy:** štítek vybrané sestavy (persistentní parametr gridu `preset`) a tlačítko seznamu jsou ve
-  vyhledávání, Uložit sestavu v liště (na telefonu v nabídce ⋯). Sestava ukládá filtry kromě hledání a nastavení
-  sloupců; výběr (`applyPreset!`) nastaví obojí, křížek na štítku (`clearPreset!`) vrátí výchozí filtry. Když se
-  filtry nebo sloupce od sestavy liší, štítek ukáže „· upraveno“ a panel uložení nabídne Uložit změny do sestavy
-  (POST `overwrite`). Nová sestava `savePreset!` (POST `name`, `shared`), přejmenování a viditelnost
+- **Uložené sestavy:** výběr sestavy je tlačítko za hledáním (záložka, název vybrané sestavy nebo „Sestavy“,
+  persistentní parametr gridu `preset`), vybraná sestava je na začátku pruhu s „· upraveno“ a křížkem. Uložení
+  je vpravo v pruhu podle stavu: bez sestavy „Uložit jako sestavu“, sestava beze změn „Uloženo“, moje upravená
+  sestava „Uložit změny“ (POST `overwrite`) se šipkou (Uložit jako novou sestavu, Zahodit změny = znovu
+  `applyPreset!`), cizí upravená sestava Zahodit změny a Uložit jako novou. Panel nové sestavy předvyplní
+  „název - kopie“ a řekne, co se uloží (filtry, hledaný text, sloupce). Sestava ukládá filtry (i vlastní hledání `search`, vynechává jen
+  `fulltext`) a nastavení sloupců; výběr (`applyPreset!`) nastaví obojí, křížek (`clearPreset!`) vrátí výchozí
+  filtry. Když se filtry nebo sloupce od sestavy liší, pruh ukáže „· upraveno“ a čipy se srovnají se
+  sestavou (`FilterChip::$state`): nejdřív filtry uložené v sestavě, pak neuložené (nové i změněné, čárkovaný
+  obrys `.is-unsaved`) a na konci odebrané filtry sestavy (přeškrtnuté `.is-removed`, vrátí je signál
+  `restorePresetFilter!`). Nová sestava `savePreset!` (POST `name`, `shared`), přejmenování a viditelnost
   `updatePreset!` (POST `id`, `name`, `shared`), smazání `deletePreset!`. Pole sestav nemají `name`, do formuláře
   filtrů se neposílají. Kdo smí sestavu měnit, rozhoduje úložiště (`GridPreset::$editable`, jinak
   `GridPresetException` 403); neplatný název vrátí JS v `payload.faFiltersPresetError`.
@@ -163,20 +181,22 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
   polem (`addGroupSelectAction` s volbami, text) ho ukáže v okně; pole je formuláři přiřazené atributem `form`, okno se
   po dobu otevření přesune do `body`. Výběr přežije načtení dalších řádků (nekonečné stránkování), jiné překreslení
   gridu a provedená akce ho zruší. Esc v liště výběr zruší a vrátí fokus na naposledy zaškrtnutý řádek.
-- **Mezery:** lišta, pruh filtrů a tabulka jsou od sebe 5 px (`form:has(> .fa-filters-bar)`).
+- **Mezery:** lišta, pruh filtrů a tabulka jsou od sebe 16 px (`form:has(> .fa-filters-bar)`, gap 5 px + spodní okraj lišty a pruhu).
 - **Telefon** (pod 576 px): lišta má řádky hledání + ⋯ / přepínač, tlačítka lišty (nastavení
   sloupců, exporty) jsou v nabídce ⋯. Panely jsou spodní list přes celou šířku se ztmavením; po dobu otevření se
   přesunou na konec formuláře gridu, jinak by je přerostly vrstvy lepivé hlavičky tabulky.
 - **Fokus po překreslení:** po Použít na hlavičku, po přepínači na přepínač, po odebrání čipu na další čip
   (bez něj na Zrušit filtry, bez pruhu do lišty).
-- **Hlavička aktivní filtr neznačí**, je vidět jen v pruhu. Čtečka ho přečte ze skrytého textu v hlavičce.
+- **Hlavička:** název filtrovatelného sloupce je tečkovaně podtržený, při najetí a s aktivním filtrem v barvě
+  značky (`.fa-filters-toggle.is-active`), bez podkladu. Čtečka hodnotu filtru přečte ze skrytého textu.
 - **Výběr s volbou Vše:** volba s prázdnou hodnotou (`['' => 'Vše', …]`) je v Tom Selectu placeholder
   a výběr jde zrušit křížkem (`addFilterSelect()` traitu, atribut `data-adt-select`).
 - **Malý grid v panelu** (`CompactDataGridTrait`, [datagrid-compact.md](datagrid-compact.md)) má vlastní šablonu,
   `ColumnFiltersTrait` se s ním nekombinuje - grid v panelu dědí ze třídy projektu bez traitu.
 - **Pole podle typu filtru:** text (Obsahuje), výběr a výběr více hodnot (Tom Select, nabídka je v toku panelu),
-  výběr s volbami jen 1 a 0 jako přepínač Vše / Ano / Ne, datum, období (rychlé volby + flatpickr `range`
-  vložený do panelu, hodnoty do skrytých polí od/do filtru knihovny), rozsah čísel a zaškrtávátko.
+  výběr s volbami jen 1 a 0 jako přepínač Vše / Ano / Ne, datum, období (rychlé volby + pole od - do
+  s kalendářem flatpickr `range`, který se rozbalí pod polem v toku panelu, hodnoty do skrytých polí od/do
+  filtru knihovny), rozsah čísel a zaškrtávátko.
   Vlastní filtr projektu s typem `select` (třeba ajax select, který nedědí z `FilterSelect`) je výběr a čip
   ukazuje popisek vybrané položky z prvku formuláře, ne její hodnotu.
 - **Zaškrtávátko** (`addFilterCheckbox()`): nezaškrtnuté formulář posílá jako `false` (v adrese `false`), to není
@@ -184,8 +204,10 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
 - **Výběr více hodnot se skupinami** (`addFilterMultiSelect()` s volbami ve skupinách = `optgroup`): klik na nadpis
   skupiny v nabídce Tom Selectu vybere celou skupinu, u celé vybrané ji odznačí. Celá vybraná skupina (víc než
   jedna volba) je v čipu jednou položkou „Skupina (vše)“.
-- **Prázdný výsledek** s aktivním filtrem nabídne „Zrušit všechny filtry“.
+- **Prázdný výsledek** s aktivním filtrem nebo hledáním: ikona, nadpis a „Zrušit všechny filtry“ (zruší i hledání),
+  na středu přes celou šířku tabulky (buňka s `colspan` nedostane mez ani zkracování prvního sloupce).
 - Hledání (`search`, v liště sestav), přepínač aktivity, období (`FilterPeriod`), přepínače a exporty zůstávají v liště.
   Pokročilé hledání (`advancedSearch`) trait nevykresluje.
-- Lišta má stupeň sm jako hlavička stránky (`$toolbar-contexts`): tlačítka, hledání i ikonová tlačítka 32 px.
+- Lišta i plovoucí panely filtrů (`.fa-filters-panel`) mají stupeň sm jako hlavička stránky (`$toolbar-contexts`):
+  tlačítka, pole, Tom Select i hledání 32 px, ostatní rozbalovací menu a modaly zůstávají ve výchozím stupni.
   Pole hledání má barvy ostatních polí (`--inputBackground`, `--inputBorder`, hover a fokus jen rámeček).

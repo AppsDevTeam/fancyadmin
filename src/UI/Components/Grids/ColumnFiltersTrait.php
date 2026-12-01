@@ -664,6 +664,14 @@ trait ColumnFiltersTrait
 		return self::normalizeFilters($this->filter);
 	}
 
+	/** Hledaný text, který se uloží se sestavou (vlastní hledání gridu, hledání ve viditelných sloupcích se neukládá). */
+	public function getPresetSearchText(): string
+	{
+		$value = $this->getPresetFilters()['search'] ?? '';
+
+		return is_string($value) ? trim($value) : '';
+	}
+
 	/** @return array<string, mixed> */
 	public function getPresetColumns(): array
 	{
@@ -886,7 +894,31 @@ trait ColumnFiltersTrait
 	}
 
 	/**
-	 * Filtry bez sloupce (ani stejný klíč, ani `getColumn()`): jejich pole jsou v panelu Další filtry v liště.
+	 * Sekce panelu všech filtrů: filtry viditelných sloupců, skrytých sloupců a bez sloupce (prázdné vynechá).
+	 *
+	 * @param array<string, Filter> $panelFilters
+	 * @return array<string, array<string, Filter>>
+	 */
+	public function getFilterSections(array $panelFilters): array
+	{
+		$sections = ['visible' => [], 'hidden' => [], 'more' => []];
+		foreach ($panelFilters as $key => $filter) {
+			$column = $this->getFilterColumn($filter);
+			$section = $column === null ? 'more' : ($this->isColumnVisible($column) ? 'visible' : 'hidden');
+			$sections[$section][$key] = $filter;
+		}
+
+		return array_filter($sections);
+	}
+
+	/** Filtr s hodnotou, která není výchozí - hlavička sloupce ho má v barvě. */
+	public function isFilterApplied(string $key): bool
+	{
+		return $this->hasFilterValue($key) && !$this->isDefaultFilterValue($key) && !$this->isDefaultFilterAll($key);
+	}
+
+	/**
+	 * Filtry bez sloupce (ani stejný klíč, ani `getColumn()`): v panelu všech filtrů jsou v sekci Další filtry.
 	 *
 	 * @param array<string, Filter> $panelFilters
 	 * @return array<string, Filter>
@@ -897,16 +929,13 @@ trait ColumnFiltersTrait
 	}
 
 	/**
-	 * Počet filtrů s hodnotou, která není výchozí - číslo na tlačítku Další filtry.
+	 * Počet filtrů s hodnotou, která není výchozí - číslo u ikony všech filtrů.
 	 *
 	 * @param array<string, Filter> $filters
 	 */
 	public function countActiveFilters(array $filters): int
 	{
-		return count(array_filter(
-			array_keys($filters),
-			fn(string|int $key): bool => $this->hasFilterValue((string) $key) && !$this->isDefaultFilterValue((string) $key) && !$this->isDefaultFilterAll((string) $key),
-		));
+		return count(array_filter(array_keys($filters), fn(string|int $key): bool => $this->isFilterApplied((string) $key)));
 	}
 
 	/** Filtr, jehož panel je v hlavičce viditelného sloupce. */
@@ -928,17 +957,30 @@ trait ColumnFiltersTrait
 
 	/**
 	 * Čipy filtrů s hodnotou v pořadí sloupců gridu, filtry bez sloupce na konci. Výchozí filtr ve výchozí
-	 * hodnotě čip nemá.
+	 * hodnotě čip nemá. S vybranou sestavou jsou nejdřív filtry uložené v sestavě, pak neuložené (nové
+	 * i změněné) a na konci filtry sestavy, které uživatel odebral.
 	 *
 	 * @param array<string, Filter> $panelFilters
 	 * @return list<FilterChip>
 	 */
 	public function getFilterChips(array $panelFilters): array
 	{
+		$preset = $this->hasPresets() ? $this->getActivePreset() : null;
+		$presetFilters = $preset ? self::normalizeFilters($preset->filters) : [];
 		$order = array_flip(array_keys($this->columns));
 		$chips = [];
 		foreach ($panelFilters as $key => $filter) {
-			if (!$this->hasFilterValue($key) || $this->isDefaultFilterValue($key) || $this->isDefaultFilterAll($key)) {
+			$column = $this->getFilterColumn($filter);
+			$columnVisible = $column !== null && $this->isColumnVisible($column);
+
+			if (!$this->isFilterApplied($key)) {
+				$removed = $presetFilters[$key] ?? null;
+				$default = self::normalizeFilters([$key => $this->defaultFilter[$key] ?? null])[$key] ?? null;
+				// Sestava s výchozí hodnotou výchozího filtru nic neodebrala, jen ukládá výchozí stav
+				$removedValue = $removed !== null && $removed != $default ? $this->formatFilterValue($filter, $removed) : null;
+				if ($removedValue !== null) {
+					$chips[] = new FilterChip($key, $this->getFilterLabel($filter), $removedValue, $column, $columnVisible, FilterChip::STATE_REMOVED);
+				}
 				continue;
 			}
 
@@ -947,20 +989,35 @@ trait ColumnFiltersTrait
 				continue;
 			}
 
-			$column = $this->getFilterColumn($filter);
-			$chips[] = new FilterChip(
-				$key,
-				$this->getFilterLabel($filter),
-				$value,
-				$column,
-				$column !== null && $this->isColumnVisible($column),
-			);
+			$state = FilterChip::STATE_NONE;
+			if ($preset) {
+				$current = self::normalizeFilters([$key => $this->filter[$key]])[$key] ?? null;
+				$state = isset($presetFilters[$key]) && $presetFilters[$key] == $current ? FilterChip::STATE_SAVED : FilterChip::STATE_UNSAVED;
+			}
+			$chips[] = new FilterChip($key, $this->getFilterLabel($filter), $value, $column, $columnVisible, $state);
 		}
 
+		$stateOrder = [FilterChip::STATE_NONE => 0, FilterChip::STATE_SAVED => 0, FilterChip::STATE_UNSAVED => 1, FilterChip::STATE_REMOVED => 2];
 		$position = static fn(FilterChip $chip): int => $chip->column !== null ? $order[$chip->column] ?? PHP_INT_MAX : PHP_INT_MAX;
-		usort($chips, static fn(FilterChip $a, FilterChip $b): int => $position($a) <=> $position($b));
+		usort($chips, static fn(FilterChip $a, FilterChip $b): int => [$stateOrder[$a->state], $position($a)] <=> [$stateOrder[$b->state], $position($b)]);
 
 		return $chips;
+	}
+
+	/** Vrácení filtru, který je uložený ve vybrané sestavě a uživatel ho odebral. */
+	public function handleRestorePresetFilter(string $key): void
+	{
+		$preset = $this->getActivePreset() ?? $this->getPresenter()->error();
+		if (!array_key_exists($key, $preset->filters) || !isset($this->filters[$key])) {
+			$this->getPresenter()->error();
+		}
+
+		$this->filter[$key] = $preset->filters[$key];
+		$storedFilters = $this->getStorageData('_grid_filters', []);
+		$storedFilters[$key] = $preset->filters[$key];
+		$this->saveStorageData('_grid_filters', $storedFilters);
+
+		$this->reloadTheWholeGrid();
 	}
 
 	/** Název filtru: překladový klíč, nebo Html (např. s ikonou) jako holý text. */
@@ -1143,7 +1200,7 @@ trait ColumnFiltersTrait
 	 */
 	public function reload(array $snippets = []): void
 	{
-		parent::reload([...$snippets, 'columnFilters', 'columnFiltersActive', 'columnFiltersPresets', 'columnFiltersPresetList', 'table']);
+		parent::reload([...$snippets, 'columnFilters', 'columnFiltersActive', 'columnFiltersAll', 'table']);
 	}
 
 	/** Křížek u čipu výchozího filtru, který uživatel změnil, vrací výchozí hodnotu - knihovna by filtr vyprázdnila. */
