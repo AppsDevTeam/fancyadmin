@@ -155,6 +155,7 @@ widgets:
     custom: Vlastné…
     customFrom: Od
     customTo: Do
+    customEdit: Zmeniť rozsah
     customApply: Použiť
     customInvalid: Dátum „od“ musí byť pred dátumom „do“.
 

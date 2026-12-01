@@ -8,8 +8,9 @@
 {* Společné období mřížky - v pásu hlavičky (fa-widgets-header-period), nebo samostatně v hlavičce stránky
    (renderPeriod(), fa-widgets-page-period). Změna odešle formulář (widgets.js), bez JS tlačítko v <noscript>.
    Bublina (title) ukazuje přesný rozsah zvoleného období i každé volby. S vlastním obdobím (setCustomPeriod)
-   volba „Vlastní…“ ukáže pole od–do a tlačítko Použít; pole jsou mimo vlastní období vypnutá, s ostatními
-   obdobími se tak neposílají. *}
+   volba „Vlastní…“ ukáže pole od–do a tlačítko Použít (panel je po načtení vždy zavřený, se zvoleným vlastním
+   obdobím ho otevře i klik na výběr - widgets.js); pole jsou mimo vlastní období vypnutá, s ostatními obdobími
+   se tak neposílají. *}
 <form class="fa-widgets-period {$class}" method="get" action="{$presenter->getHttpRequest()->getUrl()->getPath()}" title="{$_periodLabel}: {$widgetGrid->getPeriodRangeText($_current)}">
 	<input n:foreach="ADT\FancyAdmin\UI\Components\Controls\Widgets\WidgetControl::queryFields($presenter->getHttpRequest()->getUrl()->getQuery(), $widgetGrid->getPeriodParameterName(), [$widgetGrid->getPeriodFromParameterName(), $widgetGrid->getPeriodToParameterName()]) as $_name => $_value" type="hidden" name="{$_name}" value="{$_value}">
 	<select name="{$widgetGrid->getPeriodParameterName()}" class="form-select form-select-sm" aria-label="{_fcadmin.widgets.period.label}" data-widget-grid-period>
@@ -18,7 +19,9 @@
 			<option value="{$_period->value}" n:attr="selected: $_period === $_current, title: $_range !== null ? $_periodLabel . ': ' . $_range">{if $_period === $_custom && $_customRange !== null}{$widgetGrid->getCustomLabel()}{else}{_$_period->getTranslationKey()}{/if}</option>
 		{/foreach}
 	</select>
-	<div n:if="$widgetGrid->hasCustomPeriod()" class="fa-widgets-period-custom" data-widget-grid-period-custom n:attr="hidden: $_current !== $_custom">
+	{* se zvoleným vlastním obdobím otevře panel od–do (změnit rozsah) *}
+	<button n:if="$_customRange !== null" type="button" class="btn btn-sm fa-widgets-period-custom-toggle" title="{_fcadmin.widgets.period.customEdit}" aria-label="{_fcadmin.widgets.period.customEdit}" data-widget-grid-period-custom-toggle><i class="fa-solid fa-calendar-days"></i></button>
+	<div n:if="$widgetGrid->hasCustomPeriod()" class="fa-widgets-period-custom" data-widget-grid-period-custom hidden>
 		<label class="fa-widgets-period-custom-field">
 			<span>{_fcadmin.widgets.period.customFrom}</span>
 			<input type="date" name="{$widgetGrid->getPeriodFromParameterName()}" value="{$_customRange ? $_customRange[0]->format('Y-m-d')}" class="form-control form-control-sm" required n:attr="disabled: $_current !== $_custom" data-widget-grid-period-from>

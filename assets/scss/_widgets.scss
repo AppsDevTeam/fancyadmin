@@ -85,6 +85,18 @@
 	}
 }
 
+// tlačítko „Změnit rozsah“ vedle výběru se zvoleným vlastním obdobím - barvu přebírá od výběru (pás hlavičky
+// bíle, hlavička stránky tónovaně)
+.fa-widgets-period-custom-toggle {
+	color: inherit;
+	border-color: currentColor;
+	opacity: .85;
+
+	&:hover {
+		opacity: 1;
+	}
+}
+
 // Vlastní období (WidgetGridControl::setCustomPeriod): pole od–do a Použít v panelu pod výběrem, zarovnaném
 // vpravo jako rozbalovací nabídka - v pásu hlavičky i v hlavičce stránky stejně čitelné
 .fa-widgets-period-custom {

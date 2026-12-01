@@ -1419,7 +1419,9 @@ test('vlastni obdobi mrizky: formular s poli od-do, bubliny s rozsahem, bez volb
 	$html = $render('dashboard-period=custom&dashboard-periodFrom=2026-09-01&dashboard-periodTo=2026-10-15&x=1');
 	Assert::contains('title="[fcadmin.widgets.period.label]: 1. 9. 2026 – 15. 10. 2026"', $html);
 	Assert::contains('<option value="custom" selected title="[fcadmin.widgets.period.label]: 1. 9. 2026 – 15. 10. 2026">1. 9. 2026 – 15. 10. 2026</option>', $html);
-	Assert::match('%A%<div class="fa-widgets-period-custom" data-widget-grid-period-custom>%A%', $html);
+	// panel je po načtení zavřený i se zvoleným vlastním obdobím (otevře ho tlačítko Změnit rozsah), pole zapnutá
+	Assert::contains('data-widget-grid-period-custom-toggle', $html);
+	Assert::match('%A%<div class="fa-widgets-period-custom" data-widget-grid-period-custom hidden>%A%', $html);
 	Assert::contains('<input type="date" name="dashboard-periodFrom" value="2026-09-01" class="form-control form-control-sm" required data-widget-grid-period-from>', $html);
 	Assert::contains('<input type="date" name="dashboard-periodTo" value="2026-10-15" class="form-control form-control-sm" required data-widget-grid-period-to>', $html);
 	Assert::contains('<button type="submit" class="btn btn-sm btn-primary" data-widget-grid-period-apply>[fcadmin.widgets.period.customApply]</button>', $html);
@@ -1432,6 +1434,7 @@ test('vlastni obdobi mrizky: formular s poli od-do, bubliny s rozsahem, bez volb
 	// nezvolený vlastní rozsah nemá datum, volba je bez bubliny
 	Assert::contains('<option value="custom">[fcadmin.widgets.period.custom]</option>', $html);
 	Assert::match('%A%<div class="fa-widgets-period-custom" data-widget-grid-period-custom hidden>%A%', $html);
+	Assert::notContains('data-widget-grid-period-custom-toggle', $html, 'tlačítko Změnit rozsah jen se zvoleným vlastním obdobím');
 	Assert::contains('<input type="date" name="dashboard-periodFrom" class="form-control form-control-sm" required disabled data-widget-grid-period-from>', $html);
 
 	// bez setCustomPeriod formulář jako dřív, jen s bublinami

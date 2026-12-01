@@ -16,6 +16,7 @@ beforeEach(() => {
 			<option value="thisMonth" selected title="Období: 1. 11. 2026 – 18. 11. 2026">Tento měsíc</option>
 			<option value="custom">Vlastní…</option>
 		</select>
+		<button type="button" data-widget-grid-period-custom-toggle>Změnit rozsah</button>
 		<div class="fa-widgets-period-custom" data-widget-grid-period-custom hidden>
 			<input type="date" name="dashboard-periodFrom" disabled data-widget-grid-period-from>
 			<input type="date" name="dashboard-periodTo" disabled data-widget-grid-period-to>
@@ -84,6 +85,36 @@ describe('vlastní období mřížky', () => {
 		expect(box().hidden).toBe(true);
 		expect(from().disabled).toBe(true);
 		expect(to().disabled).toBe(true);
+	});
+
+	it('zvolené vlastní období: panel je zavřený, otevře ho tlačítko vedle výběru, zavře klik mimo a Escape', () => {
+		const select = document.querySelector('[data-widget-grid-period]');
+		select.value = 'custom';
+		from().disabled = to().disabled = false;
+		from().value = '2026-09-01';
+		to().value = '2026-10-15';
+
+		const toggle = document.querySelector('[data-widget-grid-period-custom-toggle]');
+		toggle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect(box().hidden).toBe(false);
+		expect(apply().disabled).toBe(false);
+
+		document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect(box().hidden).toBe(true);
+		expect(from().disabled).toBe(false);
+
+		toggle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+		expect(box().hidden).toBe(true);
+	});
+
+	it('klik do kalendáře (mimo formulář) panel nezavře', () => {
+		choose('custom');
+		const calendar = document.createElement('div');
+		calendar.className = 'flatpickr-calendar';
+		document.body.append(calendar);
+		calendar.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect(box().hidden).toBe(false);
 	});
 
 	it('bez vlastního období (bez polí) se změna odešle jako dřív', () => {

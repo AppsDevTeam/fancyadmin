@@ -80,6 +80,33 @@ function onChange(event) {
 }
 
 document.addEventListener('change', onChange);
+
+// Panel od–do je po načtení zavřený. Se zvoleným vlastním obdobím ho otevře / zavře tlačítko vedle výběru
+// (znovu zvolit už zvolenou volbu změnu nevyvolá), zavře ho klik mimo formulář (ne do kalendáře flatpickr -
+// ten je v <body>) nebo Escape. Pole zůstávají zapnutá - zvolené vlastní období se s nimi posílá dál.
+document.addEventListener('click', (event) => {
+	const target = event.target instanceof Element ? event.target : null;
+	if (!target || target.closest('.flatpickr-calendar')) {
+		return;
+	}
+	const toggle = target.closest('[data-widget-grid-period-custom-toggle]');
+	document.querySelectorAll(GRID_CUSTOM).forEach((box) => {
+		const form = box.closest('form');
+		if (toggle && form?.contains(toggle)) {
+			box.hidden = !box.hidden;
+			validateCustomPeriod(box);
+		} else if (!form?.contains(target)) {
+			box.hidden = true;
+		}
+	});
+});
+
+document.addEventListener('keydown', (event) => {
+	if (event.key === 'Escape') {
+		document.querySelectorAll(GRID_CUSTOM).forEach((box) => { box.hidden = true; });
+	}
+});
+
 // psaní data v poli od–do hlídá rozsah hned, ne až po opuštění pole
 document.addEventListener('input', (event) => {
 	const box = event.target instanceof Element ? event.target.closest(GRID_CUSTOM) : null;
