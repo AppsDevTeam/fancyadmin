@@ -2421,7 +2421,7 @@ body {
 		padding-left: 38px;
 
 		&::before {
-			content: '\f890';
+			content: '\e2ca';
 			position: absolute;
 			top: 0;
 			left: 0;
@@ -2433,7 +2433,7 @@ body {
 			border-radius: 50%;
 			background: var(--quickbar-tint);
 			color: var(--quickbar-primary);
-			font: normal 400 12px/1 'Font Awesome 6 Pro';
+			font: normal 900 12px/1 var(--fa-style-family-classic, "Font Awesome 6 Free");
 		}
 	}
 
