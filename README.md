@@ -3964,6 +3964,63 @@ claude mcp add --transport http <project> https://<host>/mcp --header "Authoriza
 Každé volání nástroje se zaloguje (`ai.logger`, info) s `identityId` a `mcpTokenId`.
 Smazání tokenu v gridu ho okamžitě zneplatní.
 
+#### MCP přes OAuth (volitelné)
+
+Konektor claude.ai, Claude Desktop ani další klienti bez vlastní hlavičky token Bearer poslat
+neumí. S `mcpOAuth` jim stačí adresa MCP endpointu: endpoint vrátí 401 s odkazem na metadata,
+klient se sám zaregistruje, pošle uživatele na souhlasnou stránku administrace (nepřihlášeného
+přes přihlášení), uživatel ho povolí a klient dostane token, který si sám obnovuje. Protokol
+(OAuth 2.1 pro MCP: RFC 9728, RFC 8414, RFC 7591, PKCE S256, rotace refresh tokenů) je
+`OAuthServer` z adt/ai-chat; fancyadmin dodává entity, souhlas a routy. Nezávisí na
+`ai.enabled` - jde použít i s vlastním MCP serverem projektu.
+
+```neon
+fancyadmin:
+	mcpOAuth:
+		enabled: true
+		resource: Web:Mcp:default     # cíl odkazu na MCP endpoint (nebo absolutní URL)
+		# policy: App\Model\McpPolicy  # McpTokenPolicy; výchozí s ai.mcp pravidla AI asistenta, jinak každý přihlášený
+		# accessTokenTtl: 3600, refreshTokenTtl: 7776000 (90 dní)
+```
+
+Entity projektu (vygenerovat migraci):
+
+```php
+#[ORM\Entity]
+class AiMcpOAuthClient extends BaseEntity implements \ADT\FancyAdmin\Model\Entities\AiMcpOAuthClient
+{
+	use AiMcpOAuthClientTrait;
+}
+
+#[ORM\Entity]
+class AiMcpOAuthCode extends BaseEntity implements \ADT\FancyAdmin\Model\Entities\AiMcpOAuthCode
+{
+	use AiMcpOAuthCodeTrait;
+}
+
+// token: navíc AiMcpOAuthToken a AiMcpOAuthTokenTrait (klient a refresh token)
+#[ORM\Entity]
+class AiMcpToken extends BaseEntity implements \ADT\FancyAdmin\Model\Entities\AiMcpOAuthToken
+{
+	use AiMcpTokenTrait;
+	use AiMcpOAuthTokenTrait;
+}
+```
+
+Routy přidá router fancyadminu sám (`getRouteList()`): `/.well-known/oauth-protected-resource[/…]`
+a `/.well-known/oauth-authorization-server` na kořeni domény administrace (i když administrace běží
+pod cestou), `<administrace>/oauth/authorize` (souhlas, výchozí presenter `Portal:AiMcpAuthorize`
+s kartou přihlášení) a `<administrace>/oauth/token|register` (holý presenter `Portal:AiMcpOAuth`).
+MCP endpoint musí odpovídat 401 s odkazem na metadata - `AiMcpEndpoint` AI asistenta to dělá
+sám, vlastní endpoint projektu vrátí `AiMcpOAuth::unauthorized()`. Připojení je obyčejný řádek
+v gridu MCP tokenů (název = jméno klienta, platnost = do kdy jde obnovit); smazání klienta odpojí.
+Chyby klienta nebo neregistrovanou adresu pro návrat souhlasná stránka jen ukáže, nepřesměruje.
+CSP `form-action` musí přesměrování na klienta po odeslání souhlasu povolit (nebo chybět).
+
+Připojení v claude.ai: Nastavení → Konektory → *Add custom connector*, adresa `https://<host>/mcp`.
+V Claude Code: `claude mcp add --transport http <project> https://<host>/mcp` (bez hlavičky,
+přihlásí se přes `/mcp` v sezení).
+
 ### 30.8 Tajné hodnoty v konfiguraci
 
 Konfigurace typu `secret` (`ConfigurationTypeEnum::TYPE_SECRET`) je pro API klíče a hesla,

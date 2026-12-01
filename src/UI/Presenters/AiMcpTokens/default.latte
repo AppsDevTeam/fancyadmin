@@ -16,6 +16,7 @@
 		<pre class="mb-3"><code>{$aiMcpEndpointUrl}</code></pre>
 		<p class="mb-1">{_fcadmin.presenters.aiMcpTokens.claudeCode}</p>
 		<pre class="mb-0"><code>claude mcp add --transport http {$aiMcpServerName} {$aiMcpEndpointUrl} --header "Authorization: Bearer &lt;token&gt;"</code></pre>
+		<p n:if="$aiMcpOAuthEnabled ?? false" class="mt-3 mb-0">{_fcadmin.presenters.aiMcpTokens.oauth}</p>
 	</div>
 </div>
 

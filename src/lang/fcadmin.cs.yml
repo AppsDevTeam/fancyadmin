@@ -341,6 +341,16 @@ presenters:
       rating: Hodnocení
       updated: Poslední zpráva
       created: Založeno
+  aiMcpAuthorize:
+    title: Připojení AI aplikace
+    heading: "%client% chce přístup"
+    intro: "Aplikace bude v %project% pracovat pod vaším účtem %user% - se stejnými právy jako vy."
+    redirect: "Po povolení se vrátíte na %host%."
+    revoke: Připojení zrušíte kdykoli v MCP přístupu smazáním jeho tokenu.
+    approve: Povolit
+    deny: Zamítnout
+    errorTitle: Připojení nejde dokončit
+    notAllowed: Váš účet nemá oprávnění k MCP přístupu.
   aiMcpTokens:
     title: MCP přístup
     pageTitle: MCP přístup
@@ -348,6 +358,7 @@ presenters:
     intro: 'Přes MCP (Model Context Protocol) se k datům AI asistenta připojí i jiní AI agenti - Claude Code, Claude Desktop a další MCP klienti. Pracují se stejnými anonymizovanými daty a s vašimi oprávněními. Token je osobní, nesdílejte ho.'
     endpoint: 'Adresa MCP serveru:'
     claudeCode: 'Připojení z Claude Code:'
+    oauth: 'Konektor claude.ai, Claude Desktop nebo jiný klient, který neumí poslat token: zadejte jen adresu MCP serveru, klient vás pošle na přihlášení a připojení povolíte. Připojený klient se objeví mezi tokeny.'
     messages:
       created: 'Token byl vytvořen, uložte si ho - už ho znovu nezobrazíme:<br><code>%token%</code>'
     grid:

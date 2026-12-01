@@ -43,6 +43,8 @@ use ADT\FancyAdmin\Model\AiChat\Page\AiPage;
 use ADT\FancyAdmin\Model\AiChat\Page\OpenPageTool;
 use ADT\FancyAdmin\Model\AiChat\AiChatTranslator;
 use ADT\FancyAdmin\Model\AiChat\AiMcpEndpoint;
+use ADT\FancyAdmin\Model\AiChat\AiMcpOAuth;
+use ADT\FancyAdmin\Model\AiChat\AiMcpOAuthStore;
 use ADT\FancyAdmin\Model\AiChat\AiMcpTokenPolicy;
 use ADT\FancyAdmin\Model\Grid\DoctrineGridColumnSettingsStorage;
 use ADT\FancyAdmin\Model\Grid\DoctrineGridPresetStorage;
@@ -242,6 +244,12 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			'Profile' => DefaultPresenters\Customer\ProfilePresenter::class,
 			'Profiles' => DefaultPresenters\Customer\ProfilesPresenter::class,
 		],
+	];
+
+	/** Výchozí presentery OAuth MCP klientů (modul Portal) - jen s mcpOAuth.enabled. */
+	public const array MCP_OAUTH_PRESENTERS = [
+		'AiMcpOAuth' => DefaultPresenters\Portal\AiMcpOAuthPresenter::class,
+		'AiMcpAuthorize' => DefaultPresenters\Portal\AiMcpAuthorizePresenter::class,
 	];
 
 	/**
@@ -455,6 +463,20 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 					'module' => Expect::string()->nullable()->default(null),
 				]),
 			]),
+			// Přihlášení MCP klientů přes OAuth místo tokenu v hlavičce - konektor claude.ai potřebuje jen
+			// adresu MCP endpointu (README, AI asistent - MCP přes OAuth). Nezávislé na ai.enabled.
+			'mcpOAuth' => Expect::structure([
+				'enabled' => Expect::bool()->default(false),
+				// MCP endpoint: cíl odkazu ('Web:Mcp:default') nebo absolutní URL
+				'resource' => Expect::string()->nullable()->default(null),
+				// jméno v metadatech; null = projectName
+				'resourceName' => Expect::string()->nullable()->default(null),
+				// služba implementující ADT\AiChat\Mcp\McpTokenPolicy (souhlas a refresh tokenu);
+				// null = s ai.mcp pravidla AI asistenta, jinak smí každý přihlášený
+				'policy' => Expect::anyOf(Expect::string(), Expect::type(Statement::class))->nullable()->default(null),
+				'accessTokenTtl' => Expect::int()->default(3600),
+				'refreshTokenTtl' => Expect::int()->default(90 * 86400),
+			]),
 			// Režim zaoblení celého rozhraní, layout ho vypíše jako data-radius na <html> (_radius.scss)
 			'radius' => Expect::anyOf(...FancyAdmin::RADIUS_MODES)->default('default'),
 			'colors' => Expect::structure([
@@ -538,6 +560,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 				'personalDataAclResource' => $this->config->personalDataAclResource,
 				'multiTenant' => $this->config->multiTenant,
 				'aiEnabled' => $this->config->ai->enabled,
+				'mcpOAuthEnabled' => $this->config->mcpOAuth->enabled,
 				'jsComponentsConfig' => $this->config->jsComponentsConfig,
 				'context' => $this->config->context,
 				'radius' => $this->config->radius,
@@ -684,6 +707,10 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 
 		if ($this->config->ai->enabled) {
 			$this->loadAiConfiguration();
+		}
+
+		if ($this->config->mcpOAuth->enabled) {
+			$this->loadMcpOAuthConfiguration();
 		}
 
 		// command registration
@@ -850,6 +877,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 				->setFactory(McpEndpoint::class, [
 					'server' => $this->prefix('@ai.mcpServer'),
 					'authenticator' => $this->prefix('@ai.mcpTokenAuthenticator'),
+					'resourceMetadataUrl' => $this->config->mcpOAuth->enabled ? new Statement([$this->prefix('@mcpOAuth'), 'getResourceMetadataUrl']) : null,
 				])
 				->setAutowired(false);
 
@@ -861,6 +889,33 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			->setFactory(ProvisionAiAgentCommand::class)
 			->addSetup('setLocksDir', [$this->config->locksDir])
 			->setAutowired(false);
+	}
+
+	private function loadMcpOAuthConfiguration(): void
+	{
+		$builder = $this->getContainerBuilder();
+		$oauth = $this->config->mcpOAuth;
+		if (empty($oauth->resource)) {
+			throw new RuntimeException('fancyadmin: mcpOAuth.enabled je zapnuté, ale chybí mcpOAuth.resource (odkaz na MCP endpoint, např. Web:Mcp:default). Viz README (AI asistent - MCP přes OAuth).');
+		}
+
+		$builder->addDefinition($this->prefix('mcpOAuth.store'))
+			->setFactory(AiMcpOAuthStore::class);
+
+		$policy = $oauth->policy ?? ($this->config->ai->enabled && $this->config->ai->mcp->enabled ? $this->prefix('@ai.mcpTokenPolicy') : null);
+		$builder->addDefinition($this->prefix('mcpOAuth'))
+			->setFactory(AiMcpOAuth::class, [
+				'resource' => $oauth->resource,
+				'policy' => is_string($policy) && !str_starts_with($policy, '@') ? new Statement($policy) : $policy,
+				'accessTokenTtlSeconds' => $oauth->accessTokenTtl,
+				'refreshTokenTtlSeconds' => $oauth->refreshTokenTtl,
+				'resourceName' => $oauth->resourceName,
+			]);
+
+		foreach (self::MCP_OAUTH_PRESENTERS as $presenter => $class) {
+			$builder->addDefinition($this->prefix('defaultPresenter.portal.' . $presenter))
+				->setType($class);
+		}
 	}
 
 	/**
@@ -1217,7 +1272,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 
 		$definition->setCreator(FancyAdminPresenterFactory::class, $definition->getCreator()->arguments)
 			->setType(FancyAdminPresenterFactory::class)
-			->addSetup('setDefaultPresenters', [self::defaultPresenterMap($this->config->defaultBackofficeRoute, $this->config->defaultCustomerRoute)]);
+			->addSetup('setDefaultPresenters', [self::defaultPresenterMap($this->config->defaultBackofficeRoute, $this->config->defaultCustomerRoute) + ($this->config->mcpOAuth->enabled ? self::mcpOAuthPresenterMap() : [])]);
 	}
 
 	/**
@@ -1235,6 +1290,18 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			foreach ($presenters as $presenter => $class) {
 				$map[$modules[$role] . ':' . $presenter] = $class;
 			}
+		}
+		return $map;
+	}
+
+	/**
+	 * @return array<string, class-string> 'Portal:AiMcpOAuth' => třída
+	 */
+	public static function mcpOAuthPresenterMap(): array
+	{
+		$map = [];
+		foreach (self::MCP_OAUTH_PRESENTERS as $presenter => $class) {
+			$map['Portal:' . $presenter] = $class;
 		}
 		return $map;
 	}

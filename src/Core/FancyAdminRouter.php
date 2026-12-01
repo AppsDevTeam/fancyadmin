@@ -151,6 +151,16 @@ class FancyAdminRouter
 				]);
 			}
 
+			if ($this->administration->isMcpOAuthEnabled()) {
+				$this->portalRouteList->addRoute('oauth/authorize', [
+					'presenter' => 'AiMcpAuthorize',
+					'action' => 'default',
+				]);
+				$this->portalRouteList->addRoute('oauth/<action token|register>', [
+					'presenter' => 'AiMcpOAuth',
+				]);
+			}
+
 			if ($this->administration->isKeycloakEnabled()) {
 				$this->portalRouteList->addRoute('keycloak-auth/<action>', [
 					'presenter' => 'KeycloakAuth',
@@ -165,12 +175,40 @@ class FancyAdminRouter
 	}
 
 	/**
+	 * Metadata OAuth MCP klientů (RFC 9728, RFC 8414) - vždy na kořeni domény administrace, i když
+	 * administrace sama běží pod cestou (`example.com/admin`). Cesta za well-known (`/mcp`) je cesta
+	 * MCP endpointu, metadata jsou pro všechny stejná.
+	 */
+	public function getMcpOAuthWellKnownRouteList(): ?RouteList
+	{
+		if (!$this->administration->isMcpOAuthEnabled()) {
+			return null;
+		}
+
+		$origin = preg_match('~^(https://[^/]+)~', $this->getPortalRouteList()->getAdminHost(), $m) ? $m[1] : '';
+		$routes = new RouteList('Portal');
+		$routes->addRoute($origin . '/.well-known/oauth-protected-resource[/<path .+>]', [
+			'presenter' => 'AiMcpOAuth',
+			'action' => 'resource',
+		]);
+		$routes->addRoute($origin . '/.well-known/oauth-authorization-server[/<path .+>]', [
+			'presenter' => 'AiMcpOAuth',
+			'action' => 'server',
+		]);
+
+		return $routes;
+	}
+
+	/**
 	 * Vrátí kombinovaný route list (portal + customer + backoffice).
 	 */
 	public function getRouteList(): RouteList
 	{
 		if ($this->routeList === null) {
 			$this->routeList = new RouteList();
+			if ($wellKnown = $this->getMcpOAuthWellKnownRouteList()) {
+				$this->routeList->add($wellKnown);
+			}
 			$this->routeList->add($this->getPortalRouteList());
 			// Single-tenant nemá zákaznický portál (stojí na vybraném účtu v URL)
 			if ($this->administration->isMultiTenant()) {

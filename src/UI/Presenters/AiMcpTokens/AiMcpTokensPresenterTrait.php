@@ -44,6 +44,7 @@ trait AiMcpTokensPresenterTrait
 
 		$this->template->aiMcpEndpointUrl = $this->getAiMcpEndpointUrl();
 		$this->template->aiMcpServerName = $this->getAiMcpClientServerName();
+		$this->template->aiMcpOAuthEnabled = $this->_fancyAdmin->isMcpOAuthEnabled();
 		$this->setPackageTemplateFile(__DIR__ . '/default.latte');
 	}
 
