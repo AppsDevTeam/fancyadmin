@@ -237,11 +237,12 @@ abstract class Widget
 	/**
 	 * Výběr období v hlavičce widgetu; data widgetu pak dostanou zvolené období jako parametr.
 	 *
-	 * @param list<WidgetPeriod>|null $options nabízená období, výchozí všechna
+	 * @param list<WidgetPeriod>|null $options nabízená období, výchozí všechny předvolby (WidgetPeriod::presets())
 	 */
 	public function setPeriods(WidgetPeriod $default, ?array $options = null): static
 	{
-		$options ??= WidgetPeriod::cases();
+		// vlastní rozsah má jen mřížka (WidgetGridControl::setCustomPeriod) - i z WidgetPeriod::cases() se vynechá
+		$options = array_values(array_filter($options ?? WidgetPeriod::presets(), fn(WidgetPeriod $period): bool => $period !== WidgetPeriod::CUSTOM));
 		if (!in_array($default, $options, true)) {
 			throw new InvalidArgumentException('Výchozí období musí být mezi nabízenými.');
 		}

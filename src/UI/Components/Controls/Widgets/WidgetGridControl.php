@@ -20,6 +20,15 @@ class WidgetGridControl extends Control
 	#[Persistent]
 	public ?string $period = null;
 
+	/** Vlastní období (setCustomPeriod(), `period` = custom): první a poslední den, `Y-m-d`. */
+	#[Persistent]
+	public ?string $periodFrom = null;
+
+	#[Persistent]
+	public ?string $periodTo = null;
+
+	private bool $customPeriod = false;
+
 	private int $columns = 3;
 
 	/** @var array<string, Widget> */
@@ -79,17 +88,37 @@ class WidgetGridControl extends Control
 	 * Společné období mřížky: výběr v hlavičce mřížky, platí pro všechny widgety bez vlastního výběru
 	 * (Widget::setPeriods()). Změna načte stránku znovu - mění se tím většina widgetů.
 	 *
-	 * @param list<WidgetPeriod>|null $options nabízená období, výchozí všechna
+	 * @param list<WidgetPeriod>|null $options nabízená období, výchozí všechny předvolby (WidgetPeriod::presets());
+	 *        vlastní rozsah se zapíná setCustomPeriod()
 	 */
 	public function setPeriods(WidgetPeriod $default, ?array $options = null): static
 	{
-		$options ??= WidgetPeriod::cases();
+		$options ??= WidgetPeriod::presets();
+		$options = array_values(array_filter($options, fn(WidgetPeriod $period): bool => $period !== WidgetPeriod::CUSTOM));
 		if (!in_array($default, $options, true)) {
-			throw new InvalidArgumentException('Výchozí období musí být mezi nabízenými.');
+			throw new InvalidArgumentException('Výchozí období musí být mezi nabízenými (vlastní rozsah výchozí být nemůže).');
 		}
 		$this->defaultPeriod = $default;
 		$this->periodOptions = $options;
 		return $this;
+	}
+
+	/**
+	 * Vlastní období od–do (WidgetPeriod::CUSTOM): v nabídce období přibude „Vlastní…“ se dvěma poli pro datum
+	 * a tlačítkem Použít. Rozsah je v adrese (`period=custom&periodFrom=…&periodTo=…`) a pamatuje se jako ostatní
+	 * období; neplatný rozsah (chybné datum, „od“ po „do“) znamená výchozí období. Data widgetů dostanou
+	 * WidgetPeriod::CUSTOM, jehož getRange() vrátí zvolený rozsah (WidgetCustomPeriod).
+	 */
+	public function setCustomPeriod(bool $enabled = true): static
+	{
+		$this->customPeriod = $enabled;
+		$this->rememberedResolved = false;
+		return $this;
+	}
+
+	public function hasCustomPeriod(): bool
+	{
+		return $this->customPeriod && $this->defaultPeriod !== null;
 	}
 
 	public function hasPeriods(): bool
@@ -97,10 +126,59 @@ class WidgetGridControl extends Control
 		return $this->defaultPeriod !== null;
 	}
 
-	/** @return list<WidgetPeriod> */
+	/** @return list<WidgetPeriod> nabízená období, s vlastním rozsahem (setCustomPeriod) jako posledním */
 	public function getPeriodOptions(): array
 	{
-		return $this->periodOptions;
+		return $this->hasCustomPeriod() ? [...$this->periodOptions, WidgetPeriod::CUSTOM] : $this->periodOptions;
+	}
+
+	/**
+	 * Zvolený vlastní rozsah (jen když je zvolené vlastní období a rozsah je platný).
+	 *
+	 * @return array{\DateTimeImmutable, \DateTimeImmutable}|null [první den, poslední den]
+	 */
+	public function getCustomRange(): ?array
+	{
+		return $this->getPeriod() === WidgetPeriod::CUSTOM ? WidgetCustomPeriod::parse($this->periodFrom, $this->periodTo) : null;
+	}
+
+	/**
+	 * Popisek období do výběru: předvolba svým názvem (klíč překladu, `null`), vlastní rozsah datem
+	 * („1. 9. 2026 – 15. 10. 2026“).
+	 */
+	public function getCustomLabel(): ?string
+	{
+		$range = $this->getCustomRange();
+		return $range !== null ? self::formatDay($range[0]) . ' – ' . self::formatDay($range[1]) : null;
+	}
+
+	/**
+	 * Přesný rozsah období do bubliny („1. 11. 2026 – 18. 11. 2026“) - poslední den včetně. Vlastní období bez
+	 * zvoleného rozsahu null.
+	 */
+	public function getPeriodRangeText(WidgetPeriod $period, ?\DateTimeImmutable $now = null): ?string
+	{
+		if ($period === WidgetPeriod::CUSTOM) {
+			return $this->getCustomLabel();
+		}
+		[$from, $to] = $period->getRange($now);
+		return self::formatDay($from) . ' – ' . self::formatDay($to->modify('-1 day'));
+	}
+
+	private static function formatDay(\DateTimeInterface $date): string
+	{
+		return $date->format('j. n. Y');
+	}
+
+	/** Jména polí vlastního rozsahu v URL (`dashboard-periodFrom`, `dashboard-periodTo`). */
+	public function getPeriodFromParameterName(): string
+	{
+		return $this->getParameterId('periodFrom');
+	}
+
+	public function getPeriodToParameterName(): string
+	{
+		return $this->getParameterId('periodTo');
 	}
 
 	/**
@@ -125,7 +203,10 @@ class WidgetGridControl extends Control
 		$this->rememberedResolved = false;
 	}
 
-	/** Zvolené období mřížky; neznámé nebo nenabízené znamená výchozí, bez setPeriods() null. */
+	/**
+	 * Zvolené období mřížky; neznámé nebo nenabízené znamená výchozí, bez setPeriods() null. Vlastní období
+	 * (setCustomPeriod) jen s platným rozsahem - ten pak nastaví WidgetCustomPeriod pro WidgetPeriod::CUSTOM.
+	 */
 	public function getPeriod(): ?WidgetPeriod
 	{
 		if ($this->defaultPeriod === null) {
@@ -133,6 +214,14 @@ class WidgetGridControl extends Control
 		}
 		$this->resolveRememberedPeriod();
 		$period = WidgetPeriod::fromUrl($this->period, $this->defaultPeriod);
+		if ($period === WidgetPeriod::CUSTOM) {
+			$range = $this->customPeriod ? WidgetCustomPeriod::parse($this->periodFrom, $this->periodTo) : null;
+			if ($range === null) {
+				return $this->defaultPeriod;
+			}
+			WidgetCustomPeriod::set(...$range);
+			return WidgetPeriod::CUSTOM;
+		}
 		return in_array($period, $this->periodOptions, true) ? $period : $this->defaultPeriod;
 	}
 
@@ -158,10 +247,18 @@ class WidgetGridControl extends Control
 		if ($storage === null) {
 			return;
 		}
+		// vlastní rozsah se ukládá jako jeden řetězec `custom|od|do` (úložiště drží jen řetězec období)
 		if ($this->periodFromRequest && $this->period !== null) {
-			$storage->set($this->rememberKey, $this->period);
+			$storage->set($this->rememberKey, $this->period === WidgetPeriod::CUSTOM->value
+				? implode('|', [$this->period, (string) $this->periodFrom, (string) $this->periodTo])
+				: $this->period);
 		} elseif ($this->period === null) {
-			$this->period = $storage->get($this->rememberKey);
+			$stored = $storage->get($this->rememberKey);
+			if ($stored !== null && str_starts_with($stored, WidgetPeriod::CUSTOM->value . '|')) {
+				[$this->period, $this->periodFrom, $this->periodTo] = explode('|', $stored, 3) + [1 => null, 2 => null];
+			} else {
+				$this->period = $stored;
+			}
 		}
 	}
 
@@ -169,9 +266,15 @@ class WidgetGridControl extends Control
 	public function saveState(array &$params): void
 	{
 		if (!array_key_exists('period', $params)) {
-			// Výchozí nebo neplatné období do odkazů nepatří
+			// Výchozí nebo neplatné období do odkazů nepatří; rozsah jen u vlastního období
 			$period = $this->getPeriod();
 			$params['period'] = $period !== $this->defaultPeriod ? $period?->value : null;
+			$custom = $period === WidgetPeriod::CUSTOM;
+			$params['periodFrom'] = $custom ? $this->periodFrom : null;
+			$params['periodTo'] = $custom ? $this->periodTo : null;
+		} elseif (($params['period'] ?? null) !== WidgetPeriod::CUSTOM->value) {
+			// odkaz s jiným obdobím rozsah vlastního nepřenáší
+			$params += ['periodFrom' => null, 'periodTo' => null];
 		}
 		parent::saveState($params);
 	}

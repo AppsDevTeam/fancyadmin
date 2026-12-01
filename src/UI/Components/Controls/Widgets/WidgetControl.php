@@ -84,9 +84,10 @@ final class WidgetControl extends Control
 	/**
 	 * Parametry adresy kromě pole období a příznaků překreslení - skrytá pole GET formuláře období.
 	 *
+	 * @param list<string> $exclude další pole, která formulář posílá sám (vlastní rozsah mřížky)
 	 * @return array<string, string>
 	 */
-	public static function queryFields(string $query, string $periodParameter): array
+	public static function queryFields(string $query, string $periodParameter, array $exclude = []): array
 	{
 		$fields = [];
 		foreach (explode('&', $query) as $_pair) {
@@ -94,7 +95,7 @@ final class WidgetControl extends Control
 				continue;
 			}
 			[$_name, $_value] = array_map('urldecode', explode('=', $_pair, 2) + [1 => '']);
-			if ($_name !== $periodParameter && !str_ends_with($_name, '-redraw')) {
+			if ($_name !== $periodParameter && !in_array($_name, $exclude, true) && !str_ends_with($_name, '-redraw')) {
 				$fields[$_name] = $_value;
 			}
 		}

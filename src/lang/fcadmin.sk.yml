@@ -152,6 +152,11 @@ widgets:
     thisQuarter: Tento štvrťrok
     thisYear: Tento rok
     last12Months: Posledných 12 mesiacov
+    custom: Vlastné…
+    customFrom: Od
+    customTo: Do
+    customApply: Použiť
+    customInvalid: Dátum „od“ musí byť pred dátumom „do“.
 
 layout:
   sideMenu:

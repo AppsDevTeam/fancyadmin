@@ -20,12 +20,52 @@ export function periodUrls(select, location = window.location) {
 }
 
 const GRID_SELECT = 'select[data-widget-grid-period]';
+const GRID_CUSTOM = '[data-widget-grid-period-custom]';
+
+/**
+ * Vlastní období mřížky (WidgetGridControl::setCustomPeriod): pole od–do a Použít jsou vidět a odesílají se jen
+ * s volbou „Vlastní…“. Použít jde stisknout, až jsou obě data vyplněná a „od“ není po „do“ - jinak hláška.
+ */
+export function toggleCustomPeriod(box, visible) {
+	box.hidden = !visible;
+	box.querySelectorAll('input').forEach((input) => { input.disabled = !visible; });
+	validateCustomPeriod(box);
+}
+
+export function validateCustomPeriod(box) {
+	const from = box.querySelector('[data-widget-grid-period-from]')?.value ?? '';
+	const to = box.querySelector('[data-widget-grid-period-to]')?.value ?? '';
+	// datum v poli je vždy Y-m-d, řetězce jdou porovnat přímo
+	const invalid = from !== '' && to !== '' && from > to;
+	const error = box.querySelector('[data-widget-grid-period-error]');
+	if (error) {
+		error.hidden = !invalid;
+	}
+	const apply = box.querySelector('[data-widget-grid-period-apply]');
+	if (apply) {
+		apply.disabled = box.hidden || invalid || from === '' || to === '';
+	}
+	return !invalid && from !== '' && to !== '';
+}
 
 function onChange(event) {
 	const target = event.target instanceof Element ? event.target : null;
+	const customBox = target?.closest(GRID_CUSTOM);
+	if (customBox) {
+		validateCustomPeriod(customBox);
+		return;
+	}
 	// Společné období mřížky mění skoro všechny widgety - odešle se formulář a stránka se načte znovu
 	const gridSelect = target?.closest(GRID_SELECT);
 	if (gridSelect) {
+		const custom = gridSelect.form?.querySelector(GRID_CUSTOM);
+		if (custom) {
+			toggleCustomPeriod(custom, gridSelect.value === 'custom');
+			if (gridSelect.value === 'custom') {
+				custom.querySelector('input')?.focus();
+				return;
+			}
+		}
 		gridSelect.form?.requestSubmit();
 		return;
 	}
@@ -40,6 +80,26 @@ function onChange(event) {
 }
 
 document.addEventListener('change', onChange);
+// psaní data v poli od–do hlídá rozsah hned, ne až po opuštění pole
+document.addEventListener('input', (event) => {
+	const box = event.target instanceof Element ? event.target.closest(GRID_CUSTOM) : null;
+	if (box) {
+		validateCustomPeriod(box);
+	}
+});
+
+// Bublina s přesným rozsahem i u voleb rozbalovacího seznamu Tom Select (title nese jen původní <option>)
+document.addEventListener('mouseover', (event) => {
+	const item = event.target instanceof Element ? event.target.closest('.ts-dropdown [data-value]') : null;
+	const select = item?.closest('.ts-wrapper')?.parentElement?.querySelector(GRID_SELECT);
+	if (!item || !select || item.title) {
+		return;
+	}
+	const option = Array.from(select.options).find((candidate) => candidate.value === item.dataset.value);
+	if (option?.title) {
+		item.title = option.title;
+	}
+});
 
 /**
  * Snippet widgetu s grafem, jehož nový obsah je zase graf: místo výměny HTML se jen přepíše data-adt-chart

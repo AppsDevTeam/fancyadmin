@@ -1,12 +1,34 @@
 {varType ADT\FancyAdmin\UI\Components\Controls\Widgets\WidgetGridControl $widgetGrid}
 {default $class = 'fa-widgets-page-period'}
+{var $_current = $widgetGrid->getPeriod()}
+{var $_custom = ADT\FancyAdmin\UI\Components\Controls\Widgets\WidgetPeriod::CUSTOM}
+{var $_customRange = $widgetGrid->getCustomRange()}
+{var $_periodLabel = ('fcadmin.widgets.period.label'|translate)}
 
 {* Společné období mřížky - v pásu hlavičky (fa-widgets-header-period), nebo samostatně v hlavičce stránky
-   (renderPeriod(), fa-widgets-page-period). Změna odešle formulář (widgets.js), bez JS tlačítko v <noscript>. *}
-<form class="fa-widgets-period {$class}" method="get" action="{$presenter->getHttpRequest()->getUrl()->getPath()}">
-	<input n:foreach="ADT\FancyAdmin\UI\Components\Controls\Widgets\WidgetControl::queryFields($presenter->getHttpRequest()->getUrl()->getQuery(), $widgetGrid->getPeriodParameterName()) as $_name => $_value" type="hidden" name="{$_name}" value="{$_value}">
+   (renderPeriod(), fa-widgets-page-period). Změna odešle formulář (widgets.js), bez JS tlačítko v <noscript>.
+   Bublina (title) ukazuje přesný rozsah zvoleného období i každé volby. S vlastním obdobím (setCustomPeriod)
+   volba „Vlastní…“ ukáže pole od–do a tlačítko Použít; pole jsou mimo vlastní období vypnutá, s ostatními
+   obdobími se tak neposílají. *}
+<form class="fa-widgets-period {$class}" method="get" action="{$presenter->getHttpRequest()->getUrl()->getPath()}" title="{$_periodLabel}: {$widgetGrid->getPeriodRangeText($_current)}">
+	<input n:foreach="ADT\FancyAdmin\UI\Components\Controls\Widgets\WidgetControl::queryFields($presenter->getHttpRequest()->getUrl()->getQuery(), $widgetGrid->getPeriodParameterName(), [$widgetGrid->getPeriodFromParameterName(), $widgetGrid->getPeriodToParameterName()]) as $_name => $_value" type="hidden" name="{$_name}" value="{$_value}">
 	<select name="{$widgetGrid->getPeriodParameterName()}" class="form-select form-select-sm" aria-label="{_fcadmin.widgets.period.label}" data-widget-grid-period>
-		<option n:foreach="$widgetGrid->getPeriodOptions() as $_period" value="{$_period->value}" n:attr="selected: $_period === $widgetGrid->getPeriod()">{_$_period->getTranslationKey()}</option>
+		{foreach $widgetGrid->getPeriodOptions() as $_period}
+			{var $_range = $widgetGrid->getPeriodRangeText($_period)}
+			<option value="{$_period->value}" n:attr="selected: $_period === $_current, title: $_range !== null ? $_periodLabel . ': ' . $_range">{if $_period === $_custom && $_customRange !== null}{$widgetGrid->getCustomLabel()}{else}{_$_period->getTranslationKey()}{/if}</option>
+		{/foreach}
 	</select>
+	<div n:if="$widgetGrid->hasCustomPeriod()" class="fa-widgets-period-custom" data-widget-grid-period-custom n:attr="hidden: $_current !== $_custom">
+		<label class="fa-widgets-period-custom-field">
+			<span>{_fcadmin.widgets.period.customFrom}</span>
+			<input type="date" name="{$widgetGrid->getPeriodFromParameterName()}" value="{$_customRange ? $_customRange[0]->format('Y-m-d')}" class="form-control form-control-sm" required n:attr="disabled: $_current !== $_custom" data-widget-grid-period-from>
+		</label>
+		<label class="fa-widgets-period-custom-field">
+			<span>{_fcadmin.widgets.period.customTo}</span>
+			<input type="date" name="{$widgetGrid->getPeriodToParameterName()}" value="{$_customRange ? $_customRange[1]->format('Y-m-d')}" class="form-control form-control-sm" required n:attr="disabled: $_current !== $_custom" data-widget-grid-period-to>
+		</label>
+		<button type="submit" class="btn btn-sm btn-primary" data-widget-grid-period-apply n:attr="disabled: $_current !== $_custom">{_fcadmin.widgets.period.customApply}</button>
+		<span class="fa-widgets-period-custom-error" data-widget-grid-period-error hidden>{_fcadmin.widgets.period.customInvalid}</span>
+	</div>
 	<noscript><button type="submit" class="btn btn-sm btn-light">{_fcadmin.widgets.period.submit}</button></noscript>
 </form>

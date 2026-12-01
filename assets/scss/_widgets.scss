@@ -75,12 +75,53 @@
 }
 
 .fa-widgets-period {
+	position: relative;
 	display: flex;
 	gap: 8px;
 	margin-left: auto;
 
 	.form-select {
 		width: auto;
+	}
+}
+
+// Vlastní období (WidgetGridControl::setCustomPeriod): pole od–do a Použít v panelu pod výběrem, zarovnaném
+// vpravo jako rozbalovací nabídka - v pásu hlavičky i v hlavičce stránky stejně čitelné
+.fa-widgets-period-custom {
+	position: absolute;
+	top: calc(100% + 4px);
+	right: 0;
+	z-index: 30;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 8px;
+	min-width: 280px;
+	padding: 12px;
+	color: var(--bs-body-color);
+	background: var(--bs-body-bg, #fff);
+	border: 1px solid var(--bs-border-color, #dce6f0);
+	box-shadow: 0 12px 32px rgba(0, 32, 74, .14);
+
+	&[hidden] {
+		display: none;
+	}
+
+	.fa-widgets-period-custom-field {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		font-size: .75rem;
+
+		.form-control {
+			width: 9.5rem;
+		}
+	}
+
+	.fa-widgets-period-custom-error {
+		flex-basis: 100%;
+		font-size: .75rem;
+		color: var(--bs-danger, #b81015);
 	}
 }
 

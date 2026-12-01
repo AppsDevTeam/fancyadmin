@@ -18,6 +18,21 @@ enum WidgetPeriod: string
 	case THIS_QUARTER = 'thisQuarter';
 	case THIS_YEAR = 'thisYear';
 	case LAST_12_MONTHS = 'last12Months';
+	/**
+	 * Vlastní rozsah od–do - jen v mřížce se zapnutým WidgetGridControl::setCustomPeriod(), rozsah drží
+	 * WidgetCustomPeriod. Mezi výchozími volbami období (presets()) není.
+	 */
+	case CUSTOM = 'custom';
+
+	/**
+	 * Předvolby - všechna období kromě vlastního rozsahu (výchozí nabídka setPeriods()).
+	 *
+	 * @return list<self>
+	 */
+	public static function presets(): array
+	{
+		return array_values(array_filter(self::cases(), fn(self $period): bool => $period !== self::CUSTOM));
+	}
 
 	/** Neznámá hodnota z URL nemá shodit stránku, jen se nepoužije. */
 	public static function fromUrl(?string $value, self $default): self
@@ -53,6 +68,7 @@ enum WidgetPeriod: string
 			self::THIS_YEAR => [$today->setDate((int) $today->format('Y'), 1, 1), $tomorrow],
 			// Tento měsíc a 11 celých měsíců před ním
 			self::LAST_12_MONTHS => [$today->modify('first day of this month')->modify('-11 months'), $tomorrow],
+			self::CUSTOM => WidgetCustomPeriod::getRange(),
 		};
 	}
 
@@ -60,7 +76,7 @@ enum WidgetPeriod: string
 	 * Stejně dlouhé období před zvoleným, na porovnání. Kalendářní období se posunou o svou jednotku
 	 * a porovnají se ve stejných dnech (tento měsíc do dneška s 1. až N. dnem minulého měsíce); co
 	 * by přesáhlo do zvoleného období, se zkrátí. Celý minulý měsíc se porovná s celým měsícem před
-	 * ním, i když je jinak dlouhý. Dny (dnes, včera, 7 dní) jdou těsně před.
+	 * ním, i když je jinak dlouhý. Dny (dnes, včera, 7 dní) a vlastní rozsah jdou těsně před.
 	 *
 	 * @return array{DateTimeImmutable, DateTimeImmutable}
 	 */
@@ -71,7 +87,7 @@ enum WidgetPeriod: string
 		$shifted = fn(DateTimeImmutable $start): array => [$start, min($start->modify('+' . $days . ' days'), $from)];
 
 		return match ($this) {
-			self::TODAY, self::YESTERDAY, self::LAST_7_DAYS => $shifted($from->modify('-' . $days . ' days')),
+			self::TODAY, self::YESTERDAY, self::LAST_7_DAYS, self::CUSTOM => $shifted($from->modify('-' . $days . ' days')),
 			self::THIS_WEEK => $shifted($from->modify('-7 days')),
 			self::THIS_MONTH => $shifted($from->modify('first day of last month')),
 			self::LAST_MONTH => [$from->modify('first day of last month'), $from],

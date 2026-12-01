@@ -789,8 +789,8 @@ test('obdobi mrizky: widgety bez vlastniho vyberu ho dostanou, vlastni vyber ma 
 	// odkaz jako Closure dostane období widgetu - proklik otevře podrobnosti na stejném období
 	Assert::contains('<a href="/detail?period=thisYear" class="stretched-link fa-widgets-link"', $html);
 	Assert::match('%A%<select name="dashboard-period" class="form-select form-select-sm" aria-label="[fcadmin.widgets.period.label]" data-widget-grid-period>%A%', $html);
-	Assert::contains('<option value="thisYear" selected>[fcadmin.widgets.period.thisYear]</option>', $html);
-	Assert::contains('<option value="last12Months">[fcadmin.widgets.period.last12Months]</option>', $html);
+	Assert::match('%A%<option value="thisYear" selected title="[fcadmin.widgets.period.label]: %a%">[fcadmin.widgets.period.thisYear]</option>%A%', $html);
+	Assert::match('%A%<option value="last12Months" title="[fcadmin.widgets.period.label]: %a%">[fcadmin.widgets.period.last12Months]</option>%A%', $html);
 	// formulář mřížky nese ostatní parametry, formulář widgetu i období mřížky
 	$gridForm = substr($html, 0, strpos($html, '</form>'));
 	Assert::contains('<input type="hidden" name="x" value="1">', $gridForm);
@@ -885,7 +885,7 @@ test('vyber obdobi jde vykreslit zvlast do hlavicky stranky, mrizka ho pak nema'
 	$html = renderWidgetGrid($widgetGrid);
 
 	Assert::contains('<form class="fa-widgets-period fa-widgets-page-period"', $period);
-	Assert::contains('<option value="thisYear" selected>', $period);
+	Assert::contains('<option value="thisYear" selected title="[fcadmin.widgets.period.label]: ', $period);
 	Assert::notContains('data-widget-grid-period', $html);
 	Assert::notContains('fa-widgets-header', $html);
 
@@ -1359,4 +1359,113 @@ test('zapamatovane obdobi mrizky: z adresy se ulozi, bez nej se pouzije ulozene,
 	$noSession = widgetGrid()->setPeriods(WidgetPeriod::THIS_MONTH)->setPeriodRemembered('dashboard');
 	$noSession->loadState(['period' => 'thisYear']);
 	Assert::same(WidgetPeriod::THIS_YEAR, $noSession->getPeriod());
+});
+
+test('vlastni obdobi mrizky: jen se setCustomPeriod, rozsah z adresy, neplatny je vychozi, odkazy a predchozi rozsah', function () {
+	// výchozí nabídka období vlastní rozsah nemá, widget ho mít nemůže
+	Assert::false(in_array(WidgetPeriod::CUSTOM, WidgetPeriod::presets(), true));
+	Assert::same(count(WidgetPeriod::cases()) - 1, count(WidgetPeriod::presets()));
+	// i projekt, který předá WidgetPeriod::cases(), dostane jako dřív jen předvolby
+	Assert::same(WidgetPeriod::presets(), widgetGrid()->addTable('t', 'T', ['a' => 'A'], fn() => [])->setPeriods(WidgetPeriod::TODAY, WidgetPeriod::cases())->getPeriodOptions());
+	Assert::same(WidgetPeriod::presets(), widgetGrid()->setPeriods(WidgetPeriod::TODAY, WidgetPeriod::cases())->getPeriodOptions());
+	Assert::exception(fn() => widgetGrid()->setPeriods(WidgetPeriod::CUSTOM), InvalidArgumentException::class);
+	$plain = widgetGrid()->setPeriods(WidgetPeriod::THIS_MONTH);
+	Assert::false(in_array(WidgetPeriod::CUSTOM, $plain->getPeriodOptions(), true));
+	$plain->loadState(['period' => 'custom', 'periodFrom' => '2026-09-01', 'periodTo' => '2026-10-15']);
+	Assert::same(WidgetPeriod::THIS_MONTH, $plain->getPeriod(), 'bez setCustomPeriod se vlastní rozsah nepoužije');
+
+	$grid = function (array $params): WidgetGridControl {
+		$widgetGrid = widgetGrid()->setPeriods(WidgetPeriod::THIS_MONTH, [WidgetPeriod::THIS_MONTH, WidgetPeriod::THIS_YEAR])->setCustomPeriod();
+		$widgetGrid->loadState($params);
+		return $widgetGrid;
+	};
+	$state = function (WidgetGridControl $widgetGrid, array $params = []): array {
+		$widgetGrid->saveState($params);
+		return [$params['period'], $params['periodFrom'] ?? null, $params['periodTo'] ?? null];
+	};
+
+	$custom = $grid(['period' => 'custom', 'periodFrom' => '2026-09-01', 'periodTo' => '2026-10-15']);
+	Assert::same([WidgetPeriod::THIS_MONTH, WidgetPeriod::THIS_YEAR, WidgetPeriod::CUSTOM], $custom->getPeriodOptions());
+	Assert::same(WidgetPeriod::CUSTOM, $custom->getPeriod());
+	// konec výlučný jako u ostatních období, předchozí stejně dlouhý rozsah těsně před
+	Assert::same(['2026-09-01 00:00', '2026-10-16 00:00'], periodRange(WidgetPeriod::CUSTOM, '2026-11-18'));
+	Assert::same(['2026-07-18 00:00', '2026-09-01 00:00'], periodRange(WidgetPeriod::CUSTOM, '2026-11-18', previous: true));
+	Assert::same('1. 9. 2026 – 15. 10. 2026', $custom->getCustomLabel());
+	Assert::same(['custom', '2026-09-01', '2026-10-15'], $state($custom));
+	// odkaz s jiným obdobím rozsah nepřenáší
+	Assert::same(['thisYear', null, null], $state($custom, ['period' => 'thisYear']));
+
+	foreach ([['2026-10-15', '2026-09-01'], ['2026-02-30', '2026-03-01'], ['1. 9. 2026', '2026-10-15'], [null, '2026-10-15']] as [$from, $to]) {
+		$invalid = $grid(['period' => 'custom', 'periodFrom' => $from, 'periodTo' => $to]);
+		Assert::same(WidgetPeriod::THIS_MONTH, $invalid->getPeriod(), "$from – $to");
+		Assert::null($invalid->getCustomLabel());
+		Assert::same([null, null, null], $state($invalid));
+	}
+
+	// přesný rozsah do bubliny - poslední den včetně
+	Assert::same('1. 11. 2026 – 18. 11. 2026', $plain->getPeriodRangeText(WidgetPeriod::THIS_MONTH, new DateTimeImmutable('2026-11-18 10:00')));
+});
+
+test('vlastni obdobi mrizky: formular s poli od-do, bubliny s rozsahem, bez volby nic navic', function () {
+	$render = function (string $query, bool $custom = true): string {
+		$presenter = pagePresenter($query);
+		$widgetGrid = new WidgetGridControl();
+		$widgetGrid->setPeriods(WidgetPeriod::THIS_MONTH, [WidgetPeriod::THIS_MONTH, WidgetPeriod::THIS_YEAR])->setCustomPeriod($custom)->setHeader('Přehled');
+		$widgetGrid->addKpi('kpi', 'KPI', fn(?WidgetPeriod $period) => 1);
+		$presenter->addComponent($widgetGrid, 'dashboard');
+		return renderWidgetGrid($widgetGrid);
+	};
+
+	$html = $render('dashboard-period=custom&dashboard-periodFrom=2026-09-01&dashboard-periodTo=2026-10-15&x=1');
+	Assert::contains('title="[fcadmin.widgets.period.label]: 1. 9. 2026 – 15. 10. 2026"', $html);
+	Assert::contains('<option value="custom" selected title="[fcadmin.widgets.period.label]: 1. 9. 2026 – 15. 10. 2026">1. 9. 2026 – 15. 10. 2026</option>', $html);
+	Assert::match('%A%<div class="fa-widgets-period-custom" data-widget-grid-period-custom>%A%', $html);
+	Assert::contains('<input type="date" name="dashboard-periodFrom" value="2026-09-01" class="form-control form-control-sm" required data-widget-grid-period-from>', $html);
+	Assert::contains('<input type="date" name="dashboard-periodTo" value="2026-10-15" class="form-control form-control-sm" required data-widget-grid-period-to>', $html);
+	Assert::contains('<button type="submit" class="btn btn-sm btn-primary" data-widget-grid-period-apply>[fcadmin.widgets.period.customApply]</button>', $html);
+	// rozsah posílají pole formuláře, ve skrytých polích ostatních parametrů není
+	Assert::contains('<input type="hidden" name="x" value="1">', $html);
+	Assert::notContains('type="hidden" name="dashboard-periodFrom"', $html);
+
+	// jiné období: pole schovaná a vypnutá (s předvolbou se neposílají), volba „Vlastní…“
+	$html = $render('dashboard-period=thisYear');
+	// nezvolený vlastní rozsah nemá datum, volba je bez bubliny
+	Assert::contains('<option value="custom">[fcadmin.widgets.period.custom]</option>', $html);
+	Assert::match('%A%<div class="fa-widgets-period-custom" data-widget-grid-period-custom hidden>%A%', $html);
+	Assert::contains('<input type="date" name="dashboard-periodFrom" class="form-control form-control-sm" required disabled data-widget-grid-period-from>', $html);
+
+	// bez setCustomPeriod formulář jako dřív, jen s bublinami
+	$html = $render('dashboard-period=thisYear', false);
+	Assert::notContains('data-widget-grid-period-custom', $html);
+	Assert::notContains('value="custom"', $html);
+});
+
+test('vlastni obdobi mrizky se pamatuje i s rozsahem', function () {
+	$storage = new class implements ADT\FancyAdmin\UI\Components\Controls\Widgets\WidgetPeriodStorage {
+		/** @var array<string, string> */
+		public array $values = [];
+
+		public function get(string $key): ?string
+		{
+			return $this->values[$key] ?? null;
+		}
+
+		public function set(string $key, string $period): void
+		{
+			$this->values[$key] = $period;
+		}
+	};
+	$grid = function (array $params, bool $custom = true) use ($storage): WidgetGridControl {
+		$widgetGrid = widgetGrid()->setPeriods(WidgetPeriod::THIS_MONTH)->setCustomPeriod($custom)->setPeriodRemembered('dashboard', $storage);
+		$widgetGrid->loadState($params);
+		return $widgetGrid;
+	};
+
+	Assert::same(WidgetPeriod::CUSTOM, $grid(['period' => 'custom', 'periodFrom' => '2026-09-01', 'periodTo' => '2026-10-15'])->getPeriod());
+	Assert::same(['dashboard' => 'custom|2026-09-01|2026-10-15'], $storage->values);
+	$other = $grid([]);
+	Assert::same(WidgetPeriod::CUSTOM, $other->getPeriod());
+	Assert::same('1. 9. 2026 – 15. 10. 2026', $other->getCustomLabel());
+	// stránka bez vlastního období uložený rozsah nepoužije
+	Assert::same(WidgetPeriod::THIS_MONTH, $grid([], false)->getPeriod());
 });

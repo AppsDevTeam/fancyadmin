@@ -186,6 +186,22 @@ bez období v adrese (příchod z menu, drobečků, odkazu bez období) použije
 stejným klíčem na různých stránkách sdílí jedno období (přehled a jeho podstránky). Období v adrese má přednost;
 uložené, které stránka nenabízí, se nepoužije. Bez relace (testy) volba nic nedělá.
 
+**Vlastní období od–do** (volitelné): `setCustomPeriod()` přidá do výběru volbu „Vlastní…“
+(`WidgetPeriod::CUSTOM`). Její zvolení formulář neodešle, ukáže dvě pole pro datum a tlačítko Použít (jde
+stisknout až s platným rozsahem, „od“ po „do“ ukáže hlášku `fcadmin.widgets.period.customInvalid`). Rozsah je
+v adrese (`dashboard-period=custom&dashboard-periodFrom=2026-09-01&dashboard-periodTo=2026-10-15`) a pamatuje
+se se zapamatovaným obdobím (v úložišti jako `custom|od|do`); neplatný rozsah znamená výchozí období. Ve výběru
+je pak místo „Vlastní…“ rozsah („1. 9. 2026 – 15. 10. 2026“). Data widgetů dostanou `WidgetPeriod::CUSTOM`,
+jehož `getRange()` vrátí zvolený rozsah - enum datum nést nemůže, drží ho `WidgetCustomPeriod`, které mřížka
+nastaví při každém `getPeriod()`. Projekt, který s obdobím pracuje přes `match ($period)`, musí `CUSTOM` ošetřit
+(jinak `UnhandledMatchError`) - proto je volitelné a ve výchozí nabídce období (`WidgetPeriod::presets()`) není.
+Jen mřížka: `setPeriods()` mřížky i widgetu `CUSTOM` z nabídky vynechá (i z `WidgetPeriod::cases()`), výchozím
+být nemůže.
+
+**Bubliny s rozsahem**: výběr období mřížky má `title` „Období: 1. 11. 2026 – 18. 11. 2026“ (zvolené období,
+poslední den včetně) a stejnou bublinu každá volba - i v rozbalovacím seznamu Tom Select (`widgets.js` ji
+doplní z `<option>`). Text dává `getPeriodRangeText()`.
+
 Vzhled mřížky jde projektu nastavit CSS proměnnými (výchozí = vzhled administrace): `--fa-widgets-radius`
 (zaoblení karet a pásu) a `--fa-widgets-max-width` (nejširší obsah mřížky a hlavičky podstránky, uprostřed).
 
@@ -217,7 +233,7 @@ Poznámka statu a parametry šablony mohou být text / pole, nebo `Closure` (ne 
 ## Období
 
 `setPeriods(WidgetPeriod $default, ?array $options = null)` dá widgetu v hlavičce select období (výchozí
-nabídka všech osmi). Data widgetu (callable hodnoty, dlaždic, řádků, parametry šablony, poznámka) pak dostanou
+nabídka všech předvoleb `WidgetPeriod::presets()` - bez vlastního rozsahu `CUSTOM`). Data widgetu (callable hodnoty, dlaždic, řádků, parametry šablony, poznámka) pak dostanou
 zvolené `WidgetPeriod` jako parametr; widget bez období dostane `null`.
 
 - **Stav je v URL**: persistentní parametr podkomponenty `period` (`?<mřížka>-<widget>-period`, na přehledu
@@ -242,6 +258,7 @@ zvolené `WidgetPeriod` jako parametr; widget bez období dostane `null`.
 | `LAST_MONTH` | celý minulý měsíc | celý měsíc před ním |
 | `THIS_QUARTER`, `THIS_YEAR` | od začátku do dneška | stejně dlouhý úsek od začátku předchozího čtvrtletí / roku |
 | `LAST_12_MONTHS` | od 1. dne měsíce před 11 měsíci do dneška | stejný úsek o rok dřív |
+| `CUSTOM` | zvolený rozsah mřížky (`setCustomPeriod()`, poslední den včetně) | stejně dlouhý těsně před |
 
 ## Grafy
 
