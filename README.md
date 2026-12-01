@@ -3955,7 +3955,12 @@ class AiPresenter extends AuthPresenter
 }
 ```
 
-Připojení klienta (stránka správy tokenů ukazuje adresu i příkaz):
+Stránka správy tokenů ukazuje adresu MCP serveru a návody v záložkách Claude, ChatGPT a Gemini, vždy pro
+aplikaci (web, desktop - jen s `mcpOAuth`, token do nich zadat nejde) a pro příkazovou řádku (Claude Code,
+Codex CLI, Antigravity CLI a Gemini CLI; přihlášením s `mcpOAuth`, jinak tokenem). Úvodní text popisuje MCP
+AI asistenta - presenter s vlastním MCP serverem ho přepíše v `getAiMcpIntro()` (klíč překladu).
+
+Připojení klienta z Claude Code:
 
 ```bash
 claude mcp add --transport http <project> https://<host>/mcp --header "Authorization: Bearer <token>"

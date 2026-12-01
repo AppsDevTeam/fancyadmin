@@ -357,8 +357,26 @@ presenters:
     newToken: Nový token
     intro: 'Přes MCP (Model Context Protocol) se k datům AI asistenta připojí i jiní AI agenti - Claude Code, Claude Desktop a další MCP klienti. Pracují se stejnými anonymizovanými daty a s vašimi oprávněními. Token je osobní, nesdílejte ho.'
     endpoint: 'Adresa MCP serveru:'
-    claudeCode: 'Připojení z Claude Code:'
-    oauth: 'Konektor claude.ai, Claude Desktop nebo jiný klient, který neumí poslat token: zadejte jen adresu MCP serveru, klient vás pošle na přihlášení a připojení povolíte. Připojený klient se objeví mezi tokeny.'
+    guide:
+      intro: 'Návod pro nejběžnější AI. Aplikacím na webu a v desktopu stačí adresa MCP serveru - přihlásíte se a připojení povolíte, připojení se pak objeví mezi tokeny níže. V příkazové řádce se přihlásíte stejně, nebo použijete token (Nový token).'
+      introTokenOnly: 'Návod pro nejběžnější AI. Připojení je přes token (Nový token) - aplikace na webu, do kterých token zadat nejde, tenhle server nepřipojí.'
+      app: Aplikace
+      cli: Příkazová řádka
+      withToken: 'S tokenem místo přihlášení:'
+      appNeedsOAuth: 'Aplikace umí jen přihlášení (OAuth), které tenhle server nemá zapnuté - použijte příkazovou řádku s tokenem.'
+      claude:
+        app: 'Settings → Connectors → Add custom connector, zadejte název a adresu MCP serveru, pak Connect - přihlásíte se a připojení povolíte. Vlastní konektory mají placené plány; v plánu Team a Enterprise je přidává vlastník organizace pro všechny.'
+        cliOAuth: 'Přidání serveru, pak v Claude Code příkaz /mcp a u serveru přihlášení:'
+      chatgpt:
+        app: 'Jen na webu: Plugins (chatgpt.com/plugins) → + → Add custom MCP server, zadejte název a Server URL, ověření OAuth, potvrďte „I understand and want to continue“ a Create as a plugin. Plugin nainstalujte, v konverzaci ho zavoláte přes @. V plánech Business a Enterprise ho přidává správce workspace.'
+        cliOAuth: 'Přidání serveru a přihlášení (otevře prohlížeč):'
+        cliEnv: 'Proměnnou %var% nastavte trvale (např. v ~/.zshrc), Codex token čte při každém spuštění.'
+      gemini:
+        app: 'Settings → Connected Apps → Add a custom app, zadejte adresu MCP serveru, Next a přihlaste se. Google vlastní aplikace zatím zpřístupňuje jen osobním účtům v USA, v angličtině a se zapnutou aktivitou - pracovní účty Google Workspace je přidat nemohou.'
+        cliConfig: 'Nástupce Gemini CLI. Server přidejte do ~/.gemini/config/mcp_config.json (sdílí ho i aplikace Antigravity) a CLI restartujte:'
+        cliOAuth: 'Bez tokenu: vynechte headers a v aplikaci Antigravity Customizations → Installed → MCP Servers → Authenticate, přihlaste se a zobrazený kód vložte zpět.'
+        geminiCli: 'Původní Gemini CLI (licence Gemini Code Assist nebo placený API klíč):'
+        geminiCliOAuth: 'Pak v Gemini CLI /mcp auth %name% (otevře prohlížeč).'
     messages:
       created: 'Token byl vytvořen, uložte si ho - už ho znovu nezobrazíme:<br><code>%token%</code>'
     grid:
