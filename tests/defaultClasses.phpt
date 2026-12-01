@@ -215,6 +215,34 @@ test('výchozí formulář: závislosti přes Kdyby Autowired, nová entita i z 
 });
 
 
+test('výchozí formuláře mají getTranslator(), přes který překládají jejich traity (AiMcpToken, ApiKey, Passkey, Tablet, hesla)', function () {
+	$traitsOf = function (string $class) use (&$traitsOf): array {
+		$traits = [];
+		foreach (class_uses($class) as $trait) {
+			$traits = [...$traits, $trait, ...$traitsOf($trait)];
+		}
+		$parent = get_parent_class($class);
+		return $parent ? [...$traits, ...$traitsOf($parent)] : $traits;
+	};
+
+	$missing = [];
+	foreach (glob(__DIR__ . '/../src/UI/Components/Forms/Defaults/*.php') as $file) {
+		$class = 'ADT\\FancyAdmin\\UI\\Components\\Forms\\Defaults\\' . basename($file, '.php');
+		if ((new ReflectionClass($class))->isAbstract()) {
+			continue;
+		}
+		foreach (array_unique($traitsOf($class)) as $trait) {
+			if (str_contains((string) file_get_contents((string) (new ReflectionClass($trait))->getFileName()), '$this->getTranslator()')
+				&& !method_exists($class, 'getTranslator')
+			) {
+				$missing[] = basename($file, '.php');
+			}
+		}
+	}
+	Assert::same([], array_values(array_unique($missing)));
+});
+
+
 test('traity formulářů sahají na EntityManager přes _em z BaseFormTrait, ne na $em projektu', function () {
 	$offenders = [];
 	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../src/UI/Components/Forms')) as $file) {
