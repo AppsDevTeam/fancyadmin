@@ -61,6 +61,8 @@ class WidgetGridControl extends Control
 
 	private ?string $pageTitle = null;
 
+	private ?string $pageTitleHint = null;
+
 	/** @var string|(\Closure(?WidgetPeriod): ?string)|null */
 	private string|\Closure|null $pageSubtitle = null;
 
@@ -491,10 +493,12 @@ class WidgetGridControl extends Control
 	 *
 	 * @param string|(\Closure(?WidgetPeriod): ?string)|null $subtitle podtitul (období, rozsah dat)
 	 * @param array<string, ?string> $breadcrumbs popisek => odkaz (null u aktuální stránky)
+	 * @param string|null $titleHint bublina na nadpisu (definice pojmu, bez ikonky)
 	 */
-	public function setPage(string $title, string|\Closure|null $subtitle = null, array $breadcrumbs = []): static
+	public function setPage(string $title, string|\Closure|null $subtitle = null, array $breadcrumbs = [], ?string $titleHint = null): static
 	{
 		$this->pageTitle = $title;
+		$this->pageTitleHint = $titleHint;
 		$this->pageSubtitle = $subtitle;
 		$this->breadcrumbs = [];
 		foreach ($breadcrumbs as $label => $link) {
@@ -523,6 +527,11 @@ class WidgetGridControl extends Control
 	public function getPageTitle(): ?string
 	{
 		return $this->pageTitle;
+	}
+
+	public function getPageTitleHint(): ?string
+	{
+		return $this->pageTitleHint;
 	}
 
 	public function getPageSubtitle(): ?string

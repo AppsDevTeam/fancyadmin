@@ -1472,3 +1472,28 @@ test('vlastni obdobi mrizky se pamatuje i s rozsahem', function () {
 	// stránka bez vlastního období uložený rozsah nepoužije
 	Assert::same(WidgetPeriod::THIS_MONTH, $grid([], false)->getPeriod());
 });
+
+test('bubliny s definici: nadpis stranky, nadpis skupiny a zahlavi sloupce tabulky; bez nich beze zmeny', function () {
+	$presenter = pagePresenter('');
+	$widgetGrid = new WidgetGridControl();
+	$widgetGrid->setPage('Obrat sítě', 'období', ['Dashboard' => '/', 'Obrat sítě' => null], 'Realizované provize – definice');
+	$widgetGrid->addTable('rows', 'Rozpad', [
+		'name' => 'Pobočka',
+		'commission' => new WidgetTableColumn('Tržba', numeric: true, group: 'Realizované · tržba', hint: 'Tržba za období'),
+		'count' => new WidgetTableColumn('Ks', numeric: true, group: 'Realizované · tržba', groupHint: 'Realizované provize – definice'),
+		'reserved' => new WidgetTableColumn('Provize', numeric: true, group: 'V rezervacích'),
+	], fn() => [['name' => 'Plzeň', 'commission' => 1, 'count' => 1, 'reserved' => 1]]);
+	$presenter->addComponent($widgetGrid, 'dashboard');
+
+	ob_start();
+	$widgetGrid->renderPage();
+	$page = ob_get_clean();
+	$html = renderWidgetGrid($widgetGrid);
+
+	Assert::contains('<h1 class="fa-widgets-page-title" tabindex="0" data-bs-toggle="tooltip" data-bs-title="Realizované provize – definice">Obrat sítě</h1>', $page);
+	// bublina skupiny z kteréhokoli jejího sloupce
+	Assert::match('%A%scope="colgroup" tabindex="0" data-bs-toggle="tooltip" data-bs-title="Realizované provize – definice">Realizované · tržba</th>%A%', $html);
+	Assert::match('%A%scope="colgroup">V rezervacích</th>%A%', $html);
+	Assert::contains('scope="col" tabindex="0" data-bs-toggle="tooltip" data-bs-title="Tržba za období">Tržba</th>', $html);
+	Assert::contains('<th class="text-end" scope="col">Ks</th>', $html);
+});
