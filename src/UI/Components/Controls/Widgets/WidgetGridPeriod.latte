@@ -11,7 +11,8 @@
    volba „Vlastní…“ ukáže pole od–do a tlačítko Použít (panel je po načtení vždy zavřený, se zvoleným vlastním
    obdobím ho otevře i klik na výběr - widgets.js); pole jsou mimo vlastní období vypnutá, s ostatními obdobími
    se tak neposílají. *}
-<form class="fa-widgets-period {$class}" method="get" action="{$presenter->getHttpRequest()->getUrl()->getPath()}" title="{$_periodLabel}: {$widgetGrid->getPeriodRangeText($_current)}">
+ {* data-naja-history=replace: změna období jen přepíše adresu, nový záznam historie nepřidá *}
+<form class="fa-widgets-period {$class}" data-naja-history="replace" method="get" action="{$presenter->getHttpRequest()->getUrl()->getPath()}" title="{$_periodLabel}: {$widgetGrid->getPeriodRangeText($_current)}">
 	<input n:foreach="ADT\FancyAdmin\UI\Components\Controls\Widgets\WidgetControl::queryFields($presenter->getHttpRequest()->getUrl()->getQuery(), $widgetGrid->getPeriodParameterName(), [$widgetGrid->getPeriodFromParameterName(), $widgetGrid->getPeriodToParameterName()]) as $_name => $_value" type="hidden" name="{$_name}" value="{$_value}">
 	<select name="{$widgetGrid->getPeriodParameterName()}" class="form-select form-select-sm" aria-label="{_fcadmin.widgets.period.label}" data-widget-grid-period>
 		{foreach $widgetGrid->getPeriodOptions() as $_period}

@@ -97,6 +97,31 @@ describe('odkazy', () => {
 		expect(window.location.pathname + window.location.search).toBe('/connector?patientId=5');
 	});
 
+	it('Zpět vrátí pozici ve stránce (kontejner aplikace), nová stránka začíná nahoře', async () => {
+		const container = document.createElement('div');
+		container.setAttribute('data-app-container', '');
+		document.body.append(container);
+		try {
+			container.scrollTop = 700;
+			let done = waitForRequests();
+			click('#link');
+			await done;
+			const saved = window.history.state;
+			container.scrollTop = 0;
+
+			done = waitForRequests();
+			window.history.back();
+			await done;
+			await new Promise((resolve) => window.requestAnimationFrame(resolve));
+
+			expect(window.location.pathname).toBe('/connector');
+			expect(container.scrollTop).toBe(700);
+			expect(saved.fancyadminScroll).toBeUndefined();
+		} finally {
+			container.remove();
+		}
+	});
+
 	it.each(['#target', '#noajax', '#hash', '#external', '#prevented'])('%s nejde ajaxem', async (selector) => {
 		click(selector);
 		await new Promise((resolve) => setTimeout(resolve, 10));
