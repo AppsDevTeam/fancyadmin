@@ -187,3 +187,5 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
 - **Prázdný výsledek** s aktivním filtrem nabídne „Zrušit všechny filtry“.
 - Hledání (`search`, v liště sestav), přepínač aktivity, období (`FilterPeriod`), přepínače a exporty zůstávají v liště.
   Pokročilé hledání (`advancedSearch`) trait nevykresluje.
+- Lišta má stupeň sm jako hlavička stránky (`$toolbar-contexts`): tlačítka, hledání i ikonová tlačítka 32 px.
+  Pole hledání má barvy ostatních polí (`--inputBackground`, `--inputBorder`, hover a fokus jen rámeček).

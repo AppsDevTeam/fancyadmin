@@ -1,18 +1,19 @@
 // Filtr v hlavičce sloupce (ColumnFiltersTrait, docs/datagrid-column-filters.md): lišta, pruh aktivních filtrů
 // s čipy, klikací hlavička s panelem filtru a prázdný výsledek. Barvy jen z proměnných fancyadminu a --fa-filters-*.
 
+@use 'variables' as *;
+
 // Proměnné filtrů pro světlý a tmavý režim, barvy odvozené z --primaryColor
 :root {
 	--fa-filters-accent-soft: color-mix(in srgb, var(--primaryColor) 9%, var(--fa-surface));
 	--fa-filters-accent-line: color-mix(in srgb, var(--primaryColor) 32%, var(--fa-surface));
 	--fa-filters-accent-text: color-mix(in srgb, var(--primaryColor) 85%, #000);
-	--fa-filters-search-bg: var(--fa-surface-active);
 	--fa-filters-shadow: 0 12px 32px rgb(20 24 30 / 16%), 0 2px 6px rgb(20 24 30 / 8%);
 	--fa-filters-underline: var(--fa-text-faint);
 	--fa-filters-panel-width: 22.5rem;
 	--fa-filters-panel-radius: var(--overlay-radius);
 	--fa-filters-strip-radius: var(--bs-border-radius-lg);
-	--fa-filters-search-height: 2.75rem;
+	--fa-filters-search-height: #{$control-height-sm};
 	--fa-filters-chip-height: 1.875rem;
 	--fa-filters-scrim: rgb(16 19 24 / 42%);
 	--fa-filters-bulkbar-shadow: 0 12px 32px rgb(0 0 0 / 28%);
@@ -155,6 +156,18 @@ form:has(> .fa-filters-bar) {
 	> [id$='-columnFiltersActive']:not(:has(*)) {
 		display: none;
 	}
+
+	// Od tabulky nebo pruhu filtrů 16 px jako lišta klasického gridu (11 + gap 5)
+	> .fa-filters-bar {
+		margin-bottom: 11px;
+	}
+}
+
+// Přilepená lišta (načítání při scrollu) má nad sebou 16 px jako hlavička stránky; podklad 10 px dole z _datagrid.scss
+.datagrid-infinite-scroll form:has(> .fa-filters-bar) > .fa-filters-bar {
+	margin-top: -16px;
+	margin-bottom: 1px;
+	padding-top: 16px;
 }
 
 .fa-filters-count {
@@ -179,14 +192,19 @@ form:has(> .fa-filters-bar) {
 	max-width: 48rem;
 	min-height: var(--fa-filters-search-height);
 	padding: 0 .3125rem 0 1rem;
-	border: 1px solid transparent;
-	border-radius: var(--control-radius-md);
-	background: var(--fa-filters-search-bg);
+	// Barvy jako ostatní pole (.form-control), rámeček a pozadí kreslí obal, pole uvnitř je průhledné
+	border: var(--inputBorder);
+	border-radius: var(--control-radius-sm);
+	background: var(--inputBackground);
+}
+
+.fa-filters-search:hover:not(:focus-within) {
+	border: var(--inputHoverBorder, var(--inputBorder));
 }
 
 .fa-filters-search:focus-within {
-	border-color: var(--fa-input-focus);
-	background: var(--fa-surface);
+	border: var(--inputFocusBorder);
+	background: var(--inputFocusBackground);
 }
 
 .fa-filters-search-icon {
@@ -244,6 +262,17 @@ form:has(> .fa-filters-bar) {
 
 .fa-filters-icon-btn.is-small:hover {
 	background: var(--fa-filters-accent-line);
+}
+
+// V liště má ikonové tlačítko výšku stupně sm (jako tlačítka vedle), ve vyhledávání je o rámeček a mezeru nižší
+:where(.fa-filters-bar) .fa-filters-icon-btn:not(.is-small, .dropdown-menu *) {
+	width: $control-height-sm;
+	height: $control-height-sm;
+}
+
+.fa-filters-search .fa-filters-icon-btn:not(.is-small, .dropdown-menu *) {
+	width: calc(var(--fa-filters-search-height) - 4px);
+	height: calc(var(--fa-filters-search-height) - 4px);
 }
 
 // Pruh aktivních filtrů [data-part="active"]
@@ -588,7 +617,7 @@ form:has(> .fa-filters-bar) {
 	align-items: center;
 	min-width: 0;
 	max-width: 16rem;
-	height: 2rem;
+	height: calc(var(--fa-filters-search-height) - 8px);
 	padding-left: .625rem;
 	border: 1px solid var(--fa-filters-accent-line);
 	border-radius: var(--bs-border-radius-pill);
@@ -608,6 +637,12 @@ form:has(> .fa-filters-bar) {
 	background: none;
 	color: inherit;
 	font: inherit;
+}
+
+// Křížek štítku je o rámeček a mezeru nižší než štítek
+.fa-filters-token .fa-filters-icon-btn.is-small {
+	width: calc(var(--fa-filters-search-height) - 12px);
+	height: calc(var(--fa-filters-search-height) - 12px);
 }
 
 .fa-filters-token-text {
@@ -711,7 +746,7 @@ form:has(> .fa-filters-bar) {
 	display: inline-flex;
 	align-items: center;
 	gap: .5rem;
-	min-height: 2.5rem;
+	min-height: $control-height-sm;
 	margin: 0;
 	padding: 0 .5rem;
 	white-space: nowrap;

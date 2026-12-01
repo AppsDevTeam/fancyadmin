@@ -89,7 +89,8 @@ $ts-caret-size: 16px;
 
 	// Velikosti ze třídy původního selectu (Tom Select ji přenese na obal)
 	.ts-wrapper.form-select-sm,
-	.ts-wrapper.form-control-sm {
+	.ts-wrapper.form-control-sm,
+	:where(#{$toolbar-contexts}) .ts-wrapper:not(#{$toolbar-exclude}) {
 		--control-height: #{$control-height-sm};
 		--control-radius: #{$control-radius-sm};
 		--control-padding-x: #{$control-padding-x-sm};

@@ -200,7 +200,8 @@ input[type="color"]::-webkit-color-swatch {
 // Menší a větší varianta. Specificita musí dosáhnout na základní pravidlo výše,
 // jinak by proměnné z modifikátoru prohrály — proto dvojice tříd.
 .form-control.form-control-sm,
-.form-select.form-select-sm {
+.form-select.form-select-sm,
+:where(#{$toolbar-contexts}) :is(.form-control, .form-select):not(#{$toolbar-exclude}) {
 	--control-height: #{$control-height-sm};
 	--control-radius: #{$control-radius-sm};
 	--control-padding-x: #{$control-padding-x-sm};
@@ -1537,6 +1538,16 @@ body:not(:fullscreen) {
 
 .click-line-detail table tbody td:not(.col-action):not(:has(button, input, select)) {
 	cursor: pointer;
+}
+
+// Obal pokročilého filtru má vlastní rámeček, tlačítka uvnitř jsou o něj nižší, aby měl filtr výšku stupně
+.btn-group.dropdown-filter > .btn {
+	--control-height: #{$control-height - 2px};
+}
+
+.btn-group-sm.dropdown-filter > .btn,
+:where(#{$toolbar-contexts}) .btn-group.dropdown-filter > .btn {
+	--control-height: #{$control-height-sm - 2px};
 }
 
 .dropdown-filter {
