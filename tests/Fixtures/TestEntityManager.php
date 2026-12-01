@@ -9,6 +9,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityRepository;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Mapping\ClassMetadataFactory;
+use Doctrine\ORM\UnitOfWork;
 use Doctrine\Persistence\Mapping\RuntimeReflectionService;
 use Exception;
 use ReflectionClass;
@@ -72,6 +73,14 @@ final class TestEntityManager extends EntityManager
 	public function flush(): void
 	{
 		$this->flushCount++;
+	}
+
+	/** Naplánované změny pro posluchače onFlush (getScheduledEntityInsertions/Updates). */
+	public ?UnitOfWork $unitOfWork = null;
+
+	public function getUnitOfWork(): UnitOfWork
+	{
+		return $this->unitOfWork ?? throw new Exception('TestEntityManager: UnitOfWork nenastaven (TestUnitOfWork::create)');
 	}
 
 	public function getRepository(string $className): EntityRepository
@@ -183,5 +192,40 @@ final class TestClassMetadataFactory extends ClassMetadataFactory
 	public function isTransient(string $className): bool
 	{
 		return false;
+	}
+}
+
+
+/**
+ * UnitOfWork s naplánovanými změnami bez databáze - jen pro posluchače onFlush.
+ */
+final class TestUnitOfWork extends UnitOfWork
+{
+	/** @var list<object> */
+	public array $insertions = [];
+
+	/** @var list<object> */
+	public array $updates = [];
+
+	/**
+	 * @param list<object> $insertions
+	 * @param list<object> $updates
+	 */
+	public static function create(array $insertions = [], array $updates = []): self
+	{
+		$uow = new ReflectionClass(self::class)->newInstanceWithoutConstructor();
+		$uow->insertions = $insertions;
+		$uow->updates = $updates;
+		return $uow;
+	}
+
+	public function getScheduledEntityInsertions(): array
+	{
+		return $this->insertions;
+	}
+
+	public function getScheduledEntityUpdates(): array
+	{
+		return $this->updates;
 	}
 }

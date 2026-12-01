@@ -16,6 +16,7 @@ use ADT\FancyAdmin\Tests\Fixtures\TestProfile;
 use ADT\FancyAdmin\Tests\Fixtures\TestSecurityUser;
 use ADT\FancyAdmin\Tests\Fixtures\TestSelectAccountListener;
 use ADT\FancyAdmin\Tests\Fixtures\TestTimestampedEntity;
+use ADT\FancyAdmin\Tests\Fixtures\TestUnitOfWork;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Event\PrePersistEventArgs;
 use Doctrine\ORM\Event\PreUpdateEventArgs;
@@ -175,7 +176,25 @@ test('single-tenant ucet nevybira', function () {
 	Assert::same([], $singleTenant->entitiesToRecompute);
 
 	$multiTenant = new TestSelectAccountListener(new TestSecurityUser(identity: $identity), FancyAdminFactory::create());
-	Assert::exception(fn() => $multiTenant->onFlushCallback($args), Error::class);
+	Assert::exception(fn() => $multiTenant->onFlushCallback($args), Exception::class, 'TestEntityManager: UnitOfWork nenastaven%a%');
+});
+
+
+test('novy uzivatel s profilem dostane vybrany ucet (identita jeste bez id)', function () {
+	// Uživatel přidaný v portálu klienta: identita i profil jsou při flushi teprve naplánované
+	// k vložení, id ještě nemají (null jako klíč pole PHP 8.5 hlásí jako deprecated).
+	$admin = new TestIdentity();
+	$identity = new TestIdentity();
+	$account = new TestAccount('Klient');
+	$profile = new TestProfile($identity, $account);
+	$em = new TestEntityManager();
+	$em->unitOfWork = TestUnitOfWork::create(insertions: [$identity, $profile]);
+
+	$listener = new TestSelectAccountListener(new TestSecurityUser(identity: $admin), FancyAdminFactory::create());
+	$listener->onFlushCallback(new OnFlushEventArgs($em));
+
+	Assert::same($account, $identity->getSelectedAccount());
+	Assert::same([$identity], $listener->entitiesToRecompute);
 });
 
 
