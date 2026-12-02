@@ -29,6 +29,9 @@ import '@regru/jquery-menu-aim';
 // import {Chart} from "chart.js/auto";
 import Nette from 'nette-forms';
 import './dependentSelectBox'
+// Výběr období (daterangepicker) nad poli s data-adt-daterange - filtr období v gridech
+// (adt/datagrid-components) i vlastní formuláře aplikace
+import { initDateRange } from './dateRange';
 Nette.initOnLoad();
 window.Nette = Nette;
 // window.Chart = Chart;
@@ -64,6 +67,7 @@ if ($.nette.ext('history')) {
 
 $.nette.ext('live').after(function($el) {
 	$('[data-dependentselectbox]').dependentSelectBox();
+	initDateRange($el);
 });
 
 //
@@ -116,9 +120,6 @@ import './flashes';
 import './persistentNotice';
 // import './userDropdown';
 import './tableActionsShadow';
-// Výběr období (daterangepicker) nad poli s data-adt-daterange - filtr období v gridech
-// (adt/datagrid-components) i vlastní formuláře aplikace
-import './dateRange';
 // import './_datagrid';
 // import '../../../vendor/ublaboo/datagrid/assets/datagrid';
 // import './addToHomeScreen';

@@ -1,3 +1,4 @@
+import $ from './_jquery-global';
 import './_momentGlobal';
 import moment from 'moment';
 import 'daterangepicker';
@@ -18,7 +19,8 @@ function getCalendarLocale() {
 	};
 }
 
-$.nette.ext('live').after(function (el) {
+// Vola app.js pro kazdy nacteny obsah (stranka i prekresleny snippet).
+export function initDateRange(el) {
 	const $noSelect2Class = 'select-default';
 	const $input = $(el).find('input[data-adt-daterange]');
 	// Aplikace muze mit jeste vlastni inicializaci, pole uz s kalendarem nechame byt.
@@ -118,4 +120,4 @@ $.nette.ext('live').after(function (el) {
 			return null;
 		}
 	}
-});
+}
