@@ -46,6 +46,21 @@ final class TestEntityManager extends EntityManager
 		return $this->testConnection ??= new TestConnection();
 	}
 
+	public function beginTransaction(): void
+	{
+		$this->getConnection()->beginTransaction();
+	}
+
+	public function commit(): void
+	{
+		$this->getConnection()->commit();
+	}
+
+	public function rollback(): void
+	{
+		$this->getConnection()->rollBack();
+	}
+
 	public function getClassMetadata(string $className): ClassMetadata
 	{
 		if (!isset($this->metadata[$className])) {
