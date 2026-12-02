@@ -64,9 +64,8 @@ if ($.nette.ext('history')) {
 
 $.nette.ext('live').after(function($el) {
 	$('[data-dependentselectbox]').dependentSelectBox();
+	initDateRange($el);
 });
-
-// import 'daterangepicker';
 
 //
 // Modular vendor JS files
@@ -119,7 +118,8 @@ import './persistentNotice';
 // import './userDropdown';
 import './tableActionsShadow';
 // import './_datagrid';
-// import './dateRange';
+// Výběr období (daterangepicker) nad poli s data-adt-daterange, spouští se v háčku pro načtený obsah výš
+import { initDateRange } from './dateRange';
 // import '../../../vendor/ublaboo/datagrid/assets/datagrid';
 // import './addToHomeScreen';
 // import './fullscreen';
