@@ -29,9 +29,6 @@ import '@regru/jquery-menu-aim';
 // import {Chart} from "chart.js/auto";
 import Nette from 'nette-forms';
 import './dependentSelectBox'
-// Výběr období (daterangepicker) nad poli s data-adt-daterange - filtr období v gridech
-// (adt/datagrid-components) i vlastní formuláře aplikace
-import { initDateRange } from './dateRange';
 Nette.initOnLoad();
 window.Nette = Nette;
 // window.Chart = Chart;
@@ -121,6 +118,8 @@ import './persistentNotice';
 // import './userDropdown';
 import './tableActionsShadow';
 // import './_datagrid';
+// Výběr období (daterangepicker) nad poli s data-adt-daterange, spouští se v háčku pro načtený obsah výš
+import { initDateRange } from './dateRange';
 // import '../../../vendor/ublaboo/datagrid/assets/datagrid';
 // import './addToHomeScreen';
 // import './fullscreen';

@@ -3,9 +3,10 @@
 
 //@use 'select2/src/scss/core';
 //@use 'select2-bootstrap-5-theme/src/include-all';
+//@use 'daterangepicker';
+@use 'jquery-ui/datepicker';
 // Výchozí CSS výběru období před _theme, aby ho téma přebilo
 @use 'daterangepicker/daterangepicker';
-@use 'jquery-ui/datepicker';
 
 @use 'base';
 @use 'buttons';
