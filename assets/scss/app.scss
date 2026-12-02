@@ -3,6 +3,8 @@
 
 //@use 'daterangepicker';
 @use 'jquery-ui/datepicker';
+// Výchozí CSS výběru období před _theme, aby ho téma přebilo
+@use 'daterangepicker/daterangepicker';
 
 @use 'base';
 @use 'buttons';
