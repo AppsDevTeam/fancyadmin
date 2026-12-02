@@ -64,6 +64,7 @@
 
 import * as speech from './quickbarSpeech.js';
 import naja from 'naja';
+import { showAlert } from './dialog';
 import { onContentLoaded } from './naja';
 
 const SEARCH_DEBOUNCE_MS = 200;
@@ -2616,7 +2617,7 @@ function copyAiLink($button) {
 	}
 	// Schránka jen na HTTPS - jinde odkaz aspoň ukázat ke zkopírování
 	if (!navigator.clipboard) {
-		window.prompt($button.title, link);
+		showAlert({ title: $button.title, text: link });
 		return;
 	}
 	navigator.clipboard.writeText(link).then(() => {
@@ -2628,7 +2629,7 @@ function copyAiLink($button) {
 			$icon.className = 'fa-solid fa-link';
 			$button.title = title;
 		}, 1500);
-	}, () => window.prompt($button.title, link));
+	}, () => showAlert({ title: $button.title, text: link }));
 }
 
 /**

@@ -378,3 +378,31 @@ test('viditelne polozky podmenu: nadpisy vzdy (vychozi), s setHideEmptyHeadings 
 	$item->getSubmenu()->setHideEmptyHeadings(false);
 	Assert::same(['Dokumenty', 'Vozidla', 'Administrace', 'Uživatelé', 'Prázdný'], $labels(new TestSecurityUser(['users'])));
 });
+
+
+test('stitek polozky: tecka, cislo nebo nic; Closure dostane presenter az pri vykresleni', function () {
+	$item = new NavbarMenuItem();
+	Assert::null($item->getBadge());
+
+	foreach ([[true, true], [3, 3], ['nové', 'nové'], [false, null], [0, null], ['', null], [null, null]] as [$value, $expected]) {
+		Assert::same($expected, $item->setBadge($value)->getBadge(), var_export($value, true));
+	}
+
+	$component = new TestComponent();
+	$received = [];
+	$item->setBadge(function ($presenter) use (&$received) {
+		$received[] = $presenter;
+		return 2;
+	});
+	Assert::same([], $received, 'Closure se vyhodnotí až při čtení');
+	Assert::same(2, $item->getBadge($component));
+	Assert::same(null, $item->setBadge(fn() => 0)->getBadge());
+	Assert::same([$component], $received);
+});
+
+
+test('dalsi atributy odkazu polozky', function () {
+	$item = new NavbarMenuItem();
+	Assert::same([], $item->getLinkAttributes());
+	Assert::same(['data-legacy-panel' => true, 'target' => '_blank'], $item->setLinkAttributes(['data-legacy-panel' => true, 'target' => '_blank'])->getLinkAttributes());
+});

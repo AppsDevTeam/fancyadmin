@@ -6,11 +6,13 @@ namespace ADT\FancyAdmin\UI\Components\Grids\AiMcpToken;
 
 use ADT\Datagrid\Component\DataGrid;
 use ADT\Datagrid\Component\DeleteParams;
+use ADT\FancyAdmin\Model\Entities\AiMcpOAuthToken;
 use ADT\FancyAdmin\Model\Entities\AiMcpToken;
 use ADT\FancyAdmin\Model\Queries\AiMcpTokenQuery;
 use ADT\FancyAdmin\Model\Queries\Factories\AiMcpTokenQueryFactory;
 use ADT\FancyAdmin\UI\Components\Grids\Traits\Editable\Editable;
 use ADT\FancyAdmin\UI\Components\Grids\Traits\SearchFilter;
+use DateTimeImmutable;
 
 /**
  * MCP tokeny přihlášeného uživatele. Smazání token okamžitě zneplatní.
@@ -41,11 +43,18 @@ trait AiMcpTokenGridTrait
 			->setFormat('j. n. Y H:i')
 			->setSortable();
 
+		// připojení přes OAuth platí, dokud jde obnovit - access token sám žije hodinu
 		$grid->addColumnText('expiresAt', 'fcadmin.presenters.aiMcpTokens.grid.expiresAt')
-			->setRenderer(fn(AiMcpToken $token) => match (true) {
-				$token->getExpiresAt() === null => $this->getTranslator()->translate('fcadmin.presenters.aiMcpTokens.grid.neverExpires'),
-				$token->isExpired() => $this->getTranslator()->translate('fcadmin.presenters.aiMcpTokens.grid.expired'),
-				default => $token->getExpiresAt()->format('j. n. Y'),
+			->setRenderer(function (AiMcpToken $token) {
+				$expiresAt = $token instanceof AiMcpOAuthToken && $token->getOAuthClient() !== null
+					? $token->getRefreshExpiresAt()
+					: $token->getExpiresAt();
+
+				return match (true) {
+					$expiresAt === null => $this->getTranslator()->translate('fcadmin.presenters.aiMcpTokens.grid.neverExpires'),
+					$expiresAt <= new DateTimeImmutable() => $this->getTranslator()->translate('fcadmin.presenters.aiMcpTokens.grid.expired'),
+					default => $expiresAt->format('j. n. Y'),
+				};
 			});
 
 		$grid->addColumnDateTime('lastUsedAt', 'fcadmin.presenters.aiMcpTokens.grid.lastUsedAt')

@@ -6,9 +6,11 @@
 
         <div class="col">
             {if $menuItem->getLink()}
-                <a href="{$presenter->link($menuItem->getLink(), $menuItem->getLinkArgs())}" n:class="$menuItem->isCurrent($presenter) ? active">
+                {var $badge = $menuItem->getBadge($presenter)}
+                <a href="{$presenter->link($menuItem->getLink(), $menuItem->getLinkArgs())}" n:class="$menuItem->isCurrent($presenter) ? active" n:attr="$menuItem->getLinkAttributes()">
                     <i class="fa-solid fa-{$menuItem->getFaIcon()}"></i>
                     <span>{_$menuItem->getLabel()}</span>
+                    <span n:if="$badge !== null" n:class="menu-item-badge, $badge === true ? menu-item-badge--dot">{if $badge !== true}{$badge}{/if}</span>
                 </a>
             {else}
                 <a href="#submenu-{_$menuItem->getLabel()|webalize}-{$menuItemKey}" n:class="$menuItem->isCurrent($presenter) ? active">

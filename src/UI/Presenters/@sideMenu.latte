@@ -4,8 +4,10 @@
     {varType ADT\FancyAdmin\Model\Menu\NavbarMenuItem $menuItem}
     {if $menuItem->getLink()}
         {var $link = $presenter->link($menuItem->getLink(), $menuItem->getLinkArgs())}
-        <a n:if="$menuItem->isVisible($user, $presenter)" href="{$link}" n:class="item, $menuItem->isCurrent($presenter) ? active">
-            <div class="icon"><i class="fa-solid fa-{$menuItem->getFaIcon()}"></i></div>
+        {* štítek (setBadge) u ikony - vidět i ve sbaleném menu; další atributy odkazu (setLinkAttributes) *}
+        {var $badge = $menuItem->getBadge($presenter)}
+        <a n:if="$menuItem->isVisible($user, $presenter)" href="{$link}" n:class="item, $menuItem->isCurrent($presenter) ? active" n:attr="$menuItem->getLinkAttributes()">
+            <div class="icon"><i class="fa-solid fa-{$menuItem->getFaIcon()}"></i><span n:if="$badge !== null" n:class="menu-item-badge, $badge === true ? menu-item-badge--dot">{if $badge !== true}{$badge}{/if}</span></div>
             <div class="title">{_$menuItem->getLabel()}</div>
         </a>
     {else}

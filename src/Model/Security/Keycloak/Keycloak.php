@@ -536,6 +536,7 @@ class Keycloak
 
 			$identity = $this->identityQueryFactory->create()
 				->byEmail($email)
+				->byContext($this->fancyAdmin->getContext())
 				->fetchOneOrNull();
 		}
 
@@ -580,6 +581,7 @@ class Keycloak
 		/** @var Identity $identity */
 		$identity = new $identityClass();
 		$identity->setEmail($userInfo['email']);
+		$identity->setContext($this->fancyAdmin->getContext());
 		$identity->setFirstName($userInfo['given_name'] ?? null);
 		$identity->setLastName($userInfo['family_name'] ?? null);
 		$identity->setSsoSub($userInfo['sub'] ?? null);
@@ -1020,19 +1022,31 @@ class Keycloak
 	 */
 	public function sendPasswordResetEmail(Identity $identity, ?string $redirectUri = null): bool
 	{
-		$email = $identity->getEmail();
-		if (empty($email)) {
+		try {
+			$this->sendPasswordResetEmailOrFail($identity, $redirectUri);
+			return true;
+		} catch (PasswordResetEmailException) {
 			return false;
 		}
+	}
+
+	/**
+	 * Jako sendPasswordResetEmail(), ale důvod neúspěchu vrátí ve výjimce.
+	 *
+	 * @throws PasswordResetEmailException
+	 */
+	public function sendPasswordResetEmailOrFail(Identity $identity, ?string $redirectUri = null): void
+	{
+		$email = (string) $identity->getEmail();
 
 		$adminAccessToken = $this->getAdminAccessToken();
 		if ($adminAccessToken === null) {
-			return false;
+			throw new PasswordResetEmailException(PasswordResetEmailException::ADMIN_TOKEN, $this->instanceName);
 		}
 
-		$existingUser = $this->findUser($email);
+		$existingUser = $email !== '' ? $this->findUser($email) : null;
 		if ($existingUser === null) {
-			return false;
+			throw new PasswordResetEmailException(PasswordResetEmailException::USER_NOT_FOUND, $this->instanceName, $email);
 		}
 
 		$queryParams = [];
@@ -1050,10 +1064,19 @@ class Keycloak
 					'headers' => ['Authorization' => 'Bearer ' . $adminAccessToken->getToken()],
 				]
 			);
-
-			return true;
 		} catch (RequestException $e) {
-			return false;
+			// Keycloak vrací důvod v těle ({"errorMessage": ...}), např. nenastavený SMTP realmu
+			// nebo redirect_uri mimo povolené adresy klienta
+			$response = $e->getResponse();
+			$body = $response !== null ? (string) $response->getBody() : '';
+			try {
+				$message = Json::decode($body, true)['errorMessage'] ?? null;
+			} catch (JsonException) {
+				$message = null;
+			}
+			$detail = trim(($response !== null ? $response->getStatusCode() . ' ' : '') . ($message ?? $e->getMessage()));
+			Debugger::log("Keycloak execute-actions-email ($this->instanceName) selhal: $detail", ILogger::WARNING);
+			throw new PasswordResetEmailException(PasswordResetEmailException::REQUEST_FAILED, $this->instanceName, $detail);
 		}
 	}
 

@@ -51,7 +51,7 @@ final class TableWidget extends Widget
 		return $this->columns;
 	}
 
-	/** @return list<array{label: ?string, span: int, tone: string}> skupiny sloupců zleva; prázdné, když žádný sloupec skupinu nemá */
+	/** @return list<array{label: ?string, span: int, tone: string, hint: ?string}> skupiny sloupců zleva; prázdné, když žádný sloupec skupinu nemá */
 	public function getColumnGroups(): array
 	{
 		$groups = [];
@@ -59,8 +59,9 @@ final class TableWidget extends Widget
 			$last = array_key_last($groups);
 			if ($last !== null && $groups[$last]['label'] === $column->group) {
 				$groups[$last]['span']++;
+				$groups[$last]['hint'] ??= $column->groupHint;
 			} else {
-				$groups[] = ['label' => $column->group, 'span' => 1, 'tone' => ($column->groupTone ?? WidgetTone::Primary)->value];
+				$groups[] = ['label' => $column->group, 'span' => 1, 'tone' => ($column->groupTone ?? WidgetTone::Primary)->value, 'hint' => $column->groupHint];
 			}
 		}
 		return array_filter($groups, fn(array $group) => $group['label'] !== null) ? $groups : [];

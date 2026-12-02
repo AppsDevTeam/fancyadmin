@@ -1,0 +1,18 @@
+{define title}{_fcadmin.presenters.aiMcpAuthorize.title}{/define}
+
+{block content}
+<div class="card-body text-center">
+	{if $aiMcpError}
+		<h2 class="h4 mb-3">{_fcadmin.presenters.aiMcpAuthorize.errorTitle}</h2>
+		<p>{$aiMcpError}</p>
+	{else}
+		<h2 class="h4 mb-3">{_fcadmin.presenters.aiMcpAuthorize.heading, [client => $aiMcpClientName]}</h2>
+		<p>{_fcadmin.presenters.aiMcpAuthorize.intro, [project => $projectName, user => $aiMcpIdentity->getEmail()]}</p>
+		<p><strong>{_fcadmin.presenters.aiMcpAuthorize.redirect, [host => $aiMcpRedirectHost]}</strong></p>
+		<p class="small">{_fcadmin.presenters.aiMcpAuthorize.revoke}</p>
+		<form n:name="aiMcpAuthorizeForm">
+			<input n:name="approve" class="btn btn-primary w-100 mb-2">
+			<input n:name="deny" class="btn btn-outline-light w-100">
+		</form>
+	{/if}
+</div>

@@ -263,7 +263,7 @@ declare(strict_types=1);
 namespace App\Model\Entities;
 
 use ADT\FancyAdmin\Model\Entities\AclTrait;
-use ADT\FancyAdmin\Model\Entities\Traits\CreatedByInterface;
+use ADT\FancyAdmin\Model\Entities\Traits\CreatedByNullableInterface;
 use ADT\FancyAdmin\Model\Entities\Traits\UpdatedByInterface;
 use App\Model\Entities\Abstract\BaseEntity;
 use Doctrine\ORM\Mapping as ORM;
@@ -271,14 +271,15 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 class Acl extends BaseEntity
     implements \ADT\FancyAdmin\Model\Entities\Acl,
-               CreatedByInterface,
+               CreatedByNullableInterface,
                UpdatedByInterface
 {
 	use AclTrait;
 }
 ```
 
-**AclTrait poskytuje:** `role` (N:1 AclRole), `resource` (N:1 AclResource), `isActive`, timestamps
+**AclTrait poskytuje:** `role` (N:1 AclRole), `resource` (N:1 AclResource), `isActive`, timestamps.
+Autor je nepovinný (ACL vzniká i bez přihlášeného uživatele - seed, migrace, konzole), `acl.created_by_id` je nullable.
 
 ### 3.7 Configuration
 
@@ -406,6 +407,14 @@ public function actionExport(): void {}
 ---
 
 ## 5. Query třídy
+
+> **Výchozí query (bez kódu v projektu).** Pro každou query z tabulky `FancyAdminExtension::DEFAULT_QUERIES`
+> zaregistruje rozšíření výchozí třídu z `ADT\FancyAdmin\Model\Queries\Defaults` (i s továrnou), když projekt
+> vlastní továrnu nemá a v `%appDir%/Model/Entities` má právě jednu entitu s odpovídajícím rozhraním. Projekt tak
+> píše jen query, které opravdu mění (filtr podle uživatele nebo účtu, výchozí řazení, vlastní metody) - třída
+> a továrna podle příkladů níže, vlastní továrna (`search` i `services` v neonu) má vždy přednost. Výchozí query mají prázdný
+> filtr podle uživatele i účtu (kromě těch, kde ho definuje trait, např. `AclRoleQueryTrait`). Dvě entity se
+> stejným rozhraním jsou chyba při kompilaci kontejneru - pak je potřeba vlastní query.
 
 Fancyadmin vyžaduje QueryObject pattern z `adt/doctrine-components`. Každý query objekt:
 - dědí z BaseQuery (rozšiřuje `ADT\DoctrineComponents\QueryObject\QueryObject`)
@@ -547,6 +556,11 @@ Právo do portálu (customer nebo backoffice resource) posuzuje `FancyAdmin::can
 každá cesta do portálu sama — heslo, druhý faktor, passkey i jednorázový token (`?token=`).
 Na `validateIdentity()` portál nestojí: projekt, který stejným autentizátorem přihlašuje i jinam
 (např. API pokladny s obsluhou bez práva do portálu), si ji přepíše.
+
+Stejnou podmínku `AuthPresenterTrait::checkRequirements()` ověřuje u každého požadavku už přihlášené
+session. Uživatel, kterému právo do portálu odebrali až po přihlášení (role profilu změněná
+např. na prodavače), se odhlásí s hláškou `noPermission` — jinak by ho každý vstup do portálu vedl
+na úvodní stránku, kam už nesmí, a skončil by na chybové stránce 403.
 
 `Identity::getActiveAccounts()` / `getActiveSubaccounts()` vrací jen účty s aktivním profilem —
 z nich se nabízí přepínač účtů a vybírá účet po přihlášení. `getAccounts()` vrací účty všech
@@ -755,7 +769,46 @@ class RouterFactory
 
 ---
 
+> **Výchozí formuláře a gridy.** Stejně jako query: pro továrny z `FancyAdminExtension::DEFAULT_COMPONENTS`
+> zaregistruje rozšíření výchozí třídu z `…\UI\Components\Forms\Defaults`, resp. `…\Grids\Defaults`, když projekt
+> vlastní továrnu nemá a má entitu, na které formulář nebo grid stojí. Výchozí formuláře mají renderer
+> s `data-adt-submit-form`, výchozí gridy berou hledaný výraz z adresy jako filtr `search`. Vlastní třída
+> projektu (a její továrna v `search` nebo `services` neonu) má přednost - píší se jen ty, které projekt mění. Továrnu musí
+> zaregistrovat `services`/`search` nebo rozšíření v `loadConfiguration` - továrnu přidanou až v `beforeCompile`
+> jiného rozšíření výchozí třídy nevidí a kontejner skončí na dvou službách téhož typu.
+>
+> Formulář projektu může dědit z `Defaults\DefaultBaseForm`, resp. grid z `Defaults\DefaultBaseGrid` místo
+> vlastních základů. EntityManager je tam `$this->getEntityManager()` (property `$em` vlastního `BaseForm`
+> projektu v nich není).
+
 ## 14. Portal Presentery
+
+> **Výchozí presentery.** Rozšíření vymění továrnu presenterů za `FancyAdminPresenterFactory`: presenter
+> projektu podle mapování (`application: mapping`) má přednost, a když neexistuje, použije se výchozí presenter
+> z `ADT\FancyAdmin\UI\Presenters\Defaults` (`FancyAdminExtension::DEFAULT_PRESENTERS`): v `Portal` `Sign`,
+> v modulu z `defaultBackofficeRoute` `Home`, `Accounts`, `Acl`, `AclRoles`, `ChangeLogs`, `Identities`,
+> `Profile`, `Sso`, v modulu z `defaultCustomerRoute` `Home`, `Account`, `Profile`, `Profiles`. Ostatní presentery
+> (API klíče, AI, Keycloak, tablety, konfigurace, exporty, error presenter) píše projekt jako dosud. Vlastní
+> továrna presenterů projektu (jiná třída) výchozí presentery vypne.
+>
+> Vlastní presenter projektu může dědit z `Defaults\AuthPresenter`, resp. `Defaults\BasePresenter` místo
+> vlastních základů. **Menu** (`NavbarMenuFactory`, `UserMenuFactory`) se u výchozích presenterů hledá nejdřív
+> v namespace presenterů projektu podle mapování (`App\UI\Portal\Backoffice\Presenters\NavbarMenuFactory`),
+> pak se použije výchozí menu balíčku (`Defaults\Backoffice`, `Defaults\Customer`). Projekt s vlastním menu musí
+> mít vedle něj i `UserMenuFactory`.
+>
+> **Úprava celé vrstvy** bez vlastních základních tříd: výchozí formuláře a gridy vznikají v DI, takže na ně
+> platí `decorator:` podle jejich základu, např.
+>
+> ```neon
+> decorator:
+> 	ADT\FancyAdmin\UI\Components\Forms\Defaults\DefaultBaseForm:
+> 		setup:
+> 			- setSomething(...)
+> ```
+>
+> Kdo chce změnit všechny formuláře, gridy nebo presentery víc, napíše vlastní základ a vlastní třídy jako dosud.
+
 
 Fancyadmin poskytuje presenter traity pro portálovou část (admin):
 
@@ -972,6 +1025,21 @@ $userMenu->addSelect((new UserMenuSelect())
 	// Nic nevybráno = prázdná volba nahoře, jinak by select ukázal první, jako by byla vybraná
 	->setPrompt('- vyberte -')
 	->setLink('selectBranch!', 'selectedBranchId'));
+```
+
+Položka hlavního menu (`NavbarMenuItem`) může mít **štítek u ikony** - `setBadge(true)` = tečka (např.
+nepřečtené novinky), `setBadge(3)` = bublina s číslem, `null` / `false` / `0` nic; `Closure` dostane presenter
+a vyhodnotí se až při vykreslení. Je vidět v bočním menu (i sbaleném), v menu rychlé lišty i na mobilu.
+`setLinkAttributes([...])` přidá odkazu položky další atributy (`['data-legacy-panel' => true]` - projekt
+otevře stránku v bočním panelu, `['target' => '_blank']`). Bez nich se položka vykreslí jako dřív.
+
+```php
+$menu->addMenuItem((new NavbarMenuItem())
+	->setLabel('Novinky')
+	->setFaIcon('bullhorn')
+	->setLink('News:panel')
+	->setBadge(fn() => $this->news->hasUnread($this->user))
+	->setLinkAttributes(['data-legacy-panel' => true]));
 ```
 
 Krátký údaj u uživatele dole v menu (např. aktuální pobočka) nastaví `UserMenu::setButtonNote()` -
@@ -3193,7 +3261,7 @@ fancyadmin:
 | Security filtr dotazů (`DefaultFilters`) | uživatel bez `fullDataAclResource` vidí jen data svých účtů (join na `account`) | bez omezení podle účtu, zůstává jen pojistka „nepřihlášený nevidí nic" — entity vazbu na účet mít nemusí |
 | Účtový filtr (`BaseQuery::ACCOUNT_FILTER`) | filtruje podle vybraného účtu | nefiltruje, ani když identitě vybraný účet v databázi zůstal |
 | Výběr účtu | formulář v navigaci, `SelectAccountListener`, parametr `selectedAccount` v routě | formulář se nevykreslí (ručně odeslaný signál jen přesměruje na `defaultBackofficeRoute`), listener ani routa účet nenastaví, `AuthPresenter` identitě vybraný účet vynuluje |
-| Přihlášení (`FancyAdmin::canSignIn()`) | stačí customer nebo backoffice resource | jen backoffice resource; session, které právo do backoffice odebrali až po přihlášení, se odhlásí |
+| Přihlášení (`FancyAdmin::canSignIn()`) | stačí customer nebo backoffice resource; session, které obojí odebrali až po přihlášení, se odhlásí | jen backoffice resource; session, které právo do backoffice odebrali až po přihlášení, se odhlásí |
 | Formulář identity | role identity + profily (role v rámci účtu) | jen role identity (povinné), profily se nenabízí |
 | Gridy | sloupec účtů u identit, sloupec účtu u API klíčů | bez těchto sloupců |
 
@@ -3907,7 +3975,12 @@ class AiPresenter extends AuthPresenter
 }
 ```
 
-Připojení klienta (stránka správy tokenů ukazuje adresu i příkaz):
+Stránka správy tokenů ukazuje adresu MCP serveru a návody v záložkách Claude, ChatGPT a Gemini, vždy pro
+aplikaci (web, desktop - jen s `mcpOAuth`, token do nich zadat nejde) a pro příkazovou řádku (Claude Code,
+Codex CLI, Antigravity CLI a Gemini CLI; přihlášením s `mcpOAuth`, jinak tokenem). Úvodní text popisuje MCP
+AI asistenta - presenter s vlastním MCP serverem ho přepíše v `getAiMcpIntro()` (klíč překladu).
+
+Připojení klienta z Claude Code:
 
 ```bash
 claude mcp add --transport http <project> https://<host>/mcp --header "Authorization: Bearer <token>"
@@ -3915,6 +3988,63 @@ claude mcp add --transport http <project> https://<host>/mcp --header "Authoriza
 
 Každé volání nástroje se zaloguje (`ai.logger`, info) s `identityId` a `mcpTokenId`.
 Smazání tokenu v gridu ho okamžitě zneplatní.
+
+#### MCP přes OAuth (volitelné)
+
+Konektor claude.ai, Claude Desktop ani další klienti bez vlastní hlavičky token Bearer poslat
+neumí. S `mcpOAuth` jim stačí adresa MCP endpointu: endpoint vrátí 401 s odkazem na metadata,
+klient se sám zaregistruje, pošle uživatele na souhlasnou stránku administrace (nepřihlášeného
+přes přihlášení), uživatel ho povolí a klient dostane token, který si sám obnovuje. Protokol
+(OAuth 2.1 pro MCP: RFC 9728, RFC 8414, RFC 7591, PKCE S256, rotace refresh tokenů) je
+`OAuthServer` z adt/ai-chat; fancyadmin dodává entity, souhlas a routy. Nezávisí na
+`ai.enabled` - jde použít i s vlastním MCP serverem projektu.
+
+```neon
+fancyadmin:
+	mcpOAuth:
+		enabled: true
+		resource: Web:Mcp:default     # cíl odkazu na MCP endpoint (nebo absolutní URL)
+		# policy: App\Model\McpPolicy  # McpTokenPolicy; výchozí s ai.mcp pravidla AI asistenta, jinak každý přihlášený
+		# accessTokenTtl: 3600, refreshTokenTtl: 7776000 (90 dní)
+```
+
+Entity projektu (vygenerovat migraci):
+
+```php
+#[ORM\Entity]
+class AiMcpOAuthClient extends BaseEntity implements \ADT\FancyAdmin\Model\Entities\AiMcpOAuthClient
+{
+	use AiMcpOAuthClientTrait;
+}
+
+#[ORM\Entity]
+class AiMcpOAuthCode extends BaseEntity implements \ADT\FancyAdmin\Model\Entities\AiMcpOAuthCode
+{
+	use AiMcpOAuthCodeTrait;
+}
+
+// token: navíc AiMcpOAuthToken a AiMcpOAuthTokenTrait (klient a refresh token)
+#[ORM\Entity]
+class AiMcpToken extends BaseEntity implements \ADT\FancyAdmin\Model\Entities\AiMcpOAuthToken
+{
+	use AiMcpTokenTrait;
+	use AiMcpOAuthTokenTrait;
+}
+```
+
+Routy přidá router fancyadminu sám (`getRouteList()`): `/.well-known/oauth-protected-resource[/…]`
+a `/.well-known/oauth-authorization-server` na kořeni domény administrace (i když administrace běží
+pod cestou), `<administrace>/oauth/authorize` (souhlas, výchozí presenter `Portal:AiMcpAuthorize`
+s kartou přihlášení) a `<administrace>/oauth/token|register` (holý presenter `Portal:AiMcpOAuth`).
+MCP endpoint musí odpovídat 401 s odkazem na metadata - `AiMcpEndpoint` AI asistenta to dělá
+sám, vlastní endpoint projektu vrátí `AiMcpOAuth::unauthorized()`. Připojení je obyčejný řádek
+v gridu MCP tokenů (název = jméno klienta, platnost = do kdy jde obnovit); smazání klienta odpojí.
+Chyby klienta nebo neregistrovanou adresu pro návrat souhlasná stránka jen ukáže, nepřesměruje.
+CSP `form-action` musí přesměrování na klienta po odeslání souhlasu povolit (nebo chybět).
+
+Připojení v claude.ai: Nastavení → Konektory → *Add custom connector*, adresa `https://<host>/mcp`.
+V Claude Code: `claude mcp add --transport http <project> https://<host>/mcp` (bez hlavičky,
+přihlásí se přes `/mcp` v sezení).
 
 ### 30.8 Tajné hodnoty v konfiguraci
 

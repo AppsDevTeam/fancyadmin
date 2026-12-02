@@ -44,6 +44,7 @@ class FancyAdmin
 		protected ?string $appIconsDir = null,
 		protected bool $multiTenant = true,
 		protected bool $aiEnabled = false,
+		protected bool $mcpOAuthEnabled = false,
 		protected string $radius = 'default',
 	) {}
 
@@ -61,6 +62,12 @@ class FancyAdmin
 	public function isAiEnabled(): bool
 	{
 		return $this->aiEnabled;
+	}
+
+	/** Přihlášení MCP klientů přes OAuth (fancyadmin.mcpOAuth.enabled) - routy .well-known a oauth/* */
+	public function isMcpOAuthEnabled(): bool
+	{
+		return $this->mcpOAuthEnabled;
 	}
 
 	public function getSsoHostAllowlist(): SsoHostAllowlist

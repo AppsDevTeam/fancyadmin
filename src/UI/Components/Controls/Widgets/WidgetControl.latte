@@ -492,12 +492,12 @@
 								<th colspan="{$_group['span']}" class="fa-widgets-table-band fa-widgets-table-band-{$_edge} fa-widgets-tone-{$_tone}" aria-hidden="true"></th>
 							{else}
 								{php $_seen++}
-								<th colspan="{$_group['span']}" n:class="fa-widgets-table-group, $iterator->last ? fa-widgets-table-group-last, 'fa-widgets-tone-' . $_group['tone']" scope="colgroup">{$_group['label']}</th>
+								<th colspan="{$_group['span']}" n:class="fa-widgets-table-group, $iterator->last ? fa-widgets-table-group-last, 'fa-widgets-tone-' . $_group['tone']" scope="colgroup"{if $_group['hint']} tabindex="0" data-bs-toggle="tooltip" data-bs-title="{=htmlspecialchars($_group['hint'])}"{/if}>{$_group['label']}</th>
 							{/if}
 						{/foreach}
 					</tr>
 					<tr>
-						<th n:foreach="$widget->getColumns() as $column" n:class="$column->numeric ? 'text-end'" scope="col">{$column->label}</th>
+						<th n:foreach="$widget->getColumns() as $column" n:class="$column->numeric ? 'text-end'" scope="col"{if $column->hint} tabindex="0" data-bs-toggle="tooltip" data-bs-title="{=htmlspecialchars($column->hint)}"{/if}>{$column->label}</th>
 						<th n:if="$_linked" class="fa-widgets-table-arrow" aria-hidden="true"></th>
 					</tr>
 				</thead>

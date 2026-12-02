@@ -173,7 +173,8 @@ selectu odešle formulář a stránka se načte znovu (`widgets.js`) - mění se
 Podstránka dashboardu (detail, na který se z karty proklikne) má hlavičku `setPage($title, $subtitle,
 $breadcrumbs)` + `{control dashboard:page}` (`renderPage()`): drobečková navigace (`['Dashboard' => odkaz, …,
 'Aktuální' => null]`, poslední položka bez odkazu), ve stejném řádku vpravo výběr období, pod ní nadpis
-a šedý podtitul (text nebo `Closure` s obdobím). Za podtitulem mohou být štítky `setPageBadges([WidgetBadge…])`
+a šedý podtitul (text nebo `Closure` s obdobím); čtvrtý parametr `titleHint` je bublina na nadpisu (definice
+pojmu, bez ikonky). Za podtitulem mohou být štítky `setPageBadges([WidgetBadge…])`
 (pole nebo `Closure` s obdobím, např. „zatím není tržba“). Přepínač nebo záložky pod hlavičkou dejte do
 `<div class="fa-widgets-page-toolbar">` (stejná šířka jako mřížka). Samotný výběr období bez hlavičky:
 `{control dashboard:period}` (`renderPeriod()`) ho vykreslí samostatně jako tónované tlačítko a mřížka
@@ -185,6 +186,22 @@ pamatuje (výchozí úložiště je relace uživatele, `SessionWidgetPeriodStora
 bez období v adrese (příchod z menu, drobečků, odkazu bez období) použije uložené a dá ho i do odkazů. Mřížky se
 stejným klíčem na různých stránkách sdílí jedno období (přehled a jeho podstránky). Období v adrese má přednost;
 uložené, které stránka nenabízí, se nepoužije. Bez relace (testy) volba nic nedělá.
+
+**Vlastní období od–do** (volitelné): `setCustomPeriod()` přidá do výběru volbu „Vlastní…“
+(`WidgetPeriod::CUSTOM`). Její zvolení formulář neodešle, ukáže dvě pole pro datum a tlačítko Použít (jde
+stisknout až s platným rozsahem, „od“ po „do“ ukáže hlášku `fcadmin.widgets.period.customInvalid`). Rozsah je
+v adrese (`dashboard-period=custom&dashboard-periodFrom=2026-09-01&dashboard-periodTo=2026-10-15`) a pamatuje
+se se zapamatovaným obdobím (v úložišti jako `custom|od|do`); neplatný rozsah znamená výchozí období. Ve výběru
+je pak místo „Vlastní…“ rozsah („1. 9. 2026 – 15. 10. 2026“). Data widgetů dostanou `WidgetPeriod::CUSTOM`,
+jehož `getRange()` vrátí zvolený rozsah - enum datum nést nemůže, drží ho `WidgetCustomPeriod`, které mřížka
+nastaví při každém `getPeriod()`. Projekt, který s obdobím pracuje přes `match ($period)`, musí `CUSTOM` ošetřit
+(jinak `UnhandledMatchError`) - proto je volitelné a ve výchozí nabídce období (`WidgetPeriod::presets()`) není.
+Jen mřížka: `setPeriods()` mřížky i widgetu `CUSTOM` z nabídky vynechá (i z `WidgetPeriod::cases()`), výchozím
+být nemůže.
+
+**Bubliny s rozsahem**: výběr období mřížky má `title` „Období: 1. 11. 2026 – 18. 11. 2026“ (zvolené období,
+poslední den včetně) a stejnou bublinu každá volba - i v rozbalovacím seznamu Tom Select (`widgets.js` ji
+doplní z `<option>`). Text dává `getPeriodRangeText()`.
 
 Vzhled mřížky jde projektu nastavit CSS proměnnými (výchozí = vzhled administrace): `--fa-widgets-radius`
 (zaoblení karet a pásu) a `--fa-widgets-max-width` (nejširší obsah mřížky a hlavičky podstránky, uprostřed).
@@ -203,7 +220,7 @@ Vzhled mřížky jde projektu nastavit CSS proměnnými (výchozí = vzhled admi
 | `addScore($name, $title, fn() => WidgetScore)` | hodnocení („Hodnocení pobočky“) bez společné karty: karta s popisem `meta` a stavem `status` (`WidgetBadge`, štítek s tečkou) vlevo a skóre `value` z `max` (výchozí 100) v kruhu v barvě tónu vpravo, nadpis widgetu je popisek u kruhu (popis widgetu jeho bublina), pod ním `change` („−12 bodů za 90 dní“); pod tím karta se složkami `WidgetScoreComponent` (název, hodnota s pruhem v barvě tónu) a nadpisem `componentsTitle`. `value` null = „–“ a prázdný kruh / pruh (hodnocení zatím není) |
 | `addAlerts($name, $title, fn() => WidgetAlert[])` | upozornění k řešení: text, tón (`Warning` / `Danger` - ikona a podbarvení), poznámka, hodnota, odkaz s popiskem (výchozí `fcadmin.widgets.detail`); prázdné `fcadmin.widgets.alerts.empty`. `setCompact()` = kompaktní seznam ve sloupcích (tečka v barvě tónu místo ikony, bez podbarvení, odkazem je celý řádek se šipkou, popisek odkazu jen jako `title`), `setLimit(n)` = vidět prvních n, zbytek pod „Zobrazit všech N“ (`fcadmin.widgets.alerts.more` / `.less`); `setCompact(dots: false)` bez teček (přehled s počty), `setCompact(inlineNotes: true)` = poznámka šedě za textem na stejném řádku. `setTasks()` = seznam úkolů s akcemi („Potřebuje pozornost“): ikona v kroužku podle tónu (Danger ✗, Warning !, Success ✓, jinak šedá), text, poznámka šedě za ním, vpravo bílé tlačítko `linkLabel`; `setLimit()` platí. `setAgenda()` = agenda dne: položky v rámečcích, vlevo čas (`value`), text a poznámka, vpravo tlačítko (`linkLabel`); tón `Warning` / `Danger` zvýrazní položku (podbarvení, plné tlačítko). `setCards()` = každé upozornění samostatná podbarvená karta bez společné karty widgetu (ikona, text se štítky, poznámka, proklik jako tlačítko s popiskem `linkLabel`, vpravo šedý doplněk `aside`). `WidgetAlert::$badges` = štítky - v kartě za textem, jinde vpravo před hodnotou; `WidgetAlert::$actions` (popisek => adresa) = vedlejší akce v kartě za hlavním proklikem (bílá tlačítka, např. „Odložit 7 dní“, „Vyřešeno“) |
 | `addTiles($name, fn() => WidgetTile[], ?$title)` | řada dlaždic bez společné karty (KPI); `WidgetTile`: label, value, note, icon, link, tone |
-| `addTable($name, $title, $columns, fn() => iterable<array>)` | tabulka; sloupec je popisek nebo `WidgetTableColumn($label, numeric: true)` (formát a zarovnání doprava; `wrap: true` zalomí dlouhý text, jinak je řádek jako v gridu na jednom řádku), hodnota `Nette\Utils\Html` se neescapuje; prázdná tabulka ukáže `fcadmin.widgets.empty`. Volitelně `WidgetTableColumn(group: '…')` (nadpis skupiny nad sousedními sloupci), `setTotal(řádek|fn)` (řádek Celkem v patičce) a `setRowLink(fn(array $row): ?string)` (proklik řádku - odkazem je první buňka a celý řádek), `setStriped()` (střídavě podbarvené řádky) |
+| `addTable($name, $title, $columns, fn() => iterable<array>)` | tabulka; sloupec je popisek nebo `WidgetTableColumn($label, numeric: true)` (formát a zarovnání doprava; `wrap: true` zalomí dlouhý text, jinak je řádek jako v gridu na jednom řádku), hodnota `Nette\Utils\Html` se neescapuje; prázdná tabulka ukáže `fcadmin.widgets.empty`. Volitelně `WidgetTableColumn(group: '…')` (nadpis skupiny nad sousedními sloupci; `groupHint` bublina na nadpisu skupiny, `hint` na záhlaví sloupce - definice bez ikonky), `setTotal(řádek|fn)` (řádek Celkem v patičce) a `setRowLink(fn(array $row): ?string)` (proklik řádku - odkazem je první buňka a celý řádek), `setStriped()` (střídavě podbarvené řádky) |
 | `addChart($name, $title, fn() => WidgetChart)` | graf Chart.js přes builtin `Chart` z adt-js-components, viz *Grafy* |
 | `addTemplate($name, ?$title, $file, array\|Closure $parameters)` | vlastní šablona v kartě; dostane `$presenter`, `$widgetGrid`, `$widget`, `$period` a parametry. Komponentu presenteru vykreslí `{control $presenter['exportForm']}` | `setPlain()` = bez karty a hlavičky (např. přepínač mezi bloky stránky).
 
@@ -217,7 +234,7 @@ Poznámka statu a parametry šablony mohou být text / pole, nebo `Closure` (ne 
 ## Období
 
 `setPeriods(WidgetPeriod $default, ?array $options = null)` dá widgetu v hlavičce select období (výchozí
-nabídka všech osmi). Data widgetu (callable hodnoty, dlaždic, řádků, parametry šablony, poznámka) pak dostanou
+nabídka všech předvoleb `WidgetPeriod::presets()` - bez vlastního rozsahu `CUSTOM`). Data widgetu (callable hodnoty, dlaždic, řádků, parametry šablony, poznámka) pak dostanou
 zvolené `WidgetPeriod` jako parametr; widget bez období dostane `null`.
 
 - **Stav je v URL**: persistentní parametr podkomponenty `period` (`?<mřížka>-<widget>-period`, na přehledu
@@ -242,6 +259,7 @@ zvolené `WidgetPeriod` jako parametr; widget bez období dostane `null`.
 | `LAST_MONTH` | celý minulý měsíc | celý měsíc před ním |
 | `THIS_QUARTER`, `THIS_YEAR` | od začátku do dneška | stejně dlouhý úsek od začátku předchozího čtvrtletí / roku |
 | `LAST_12_MONTHS` | od 1. dne měsíce před 11 měsíci do dneška | stejný úsek o rok dřív |
+| `CUSTOM` | zvolený rozsah mřížky (`setCustomPeriod()`, poslední den včetně) | stejně dlouhý těsně před |
 
 ## Grafy
 

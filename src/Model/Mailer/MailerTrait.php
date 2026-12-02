@@ -134,19 +134,24 @@ trait MailerTrait
 	{
 		$this->em->beginTransaction();
 
-		$token = $this->onetimeTokenService->saveToken(OnetimeTokenTypeEnum::LOGIN, new DateTimeImmutable('+' . OnetimeToken::PASSWORD_CREATION_VALID_FOR . ' hours'), $identity, checkLimit: $checkLimit);
+		try {
+			$token = $this->onetimeTokenService->saveToken(OnetimeTokenTypeEnum::LOGIN, new DateTimeImmutable('+' . OnetimeToken::PASSWORD_CREATION_VALID_FOR . ' hours'), $identity, checkLimit: $checkLimit);
 
-		$message = $this->createTemplateMessage(
-			'accountCreation',
-			'Vytvoření účtu',
-			[
-				'link' => $this->link(':Portal:Sign:newPassword', ['email' => $identity->getEmail(), 'token' => $token])
-			]
-		);
-		$message->addTo($identity->getEmail());
-		$this->send($message);
+			$message = $this->createTemplateMessage(
+				'accountCreation',
+				'Vytvoření účtu',
+				[
+					'link' => $this->link(':Portal:Sign:newPassword', ['email' => $identity->getEmail(), 'token' => $token]),
+				]
+			);
+			$message->addTo($identity->getEmail());
+			$this->send($message);
 
-		$this->em->commit();
+			$this->em->commit();
+		} catch (Throwable $e) {
+			$this->em->rollback();
+			throw $e;
+		}
 	}
 
 	/**

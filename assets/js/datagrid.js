@@ -147,12 +147,6 @@ $(document).on('click', '.click-line-detail-no-link ' + treeRowSelector, (e) => 
 	openTreeRowDetail(e, ':has(a, button, input, select)');
 });
 
-$(document).on('click', 'a.link-confirmation', function (e) {
-	if (!confirm($(this).data('confirm-text'))){
-		event.preventDefault();
-	}
-});
-
 $(document).on('click', 'tbody tr:not(.row-item-detail) td:not(.col-action)', function (event) {
 	// Odkaz, tlačítko i prvek formuláře dělá své, detail řádku nepřepíná - ani klik na ikonu uvnitř nich
 	if ($(event.target).closest('a, button, input, select, textarea, label, .dropdown-menu, .menu-open-button', this).length) {

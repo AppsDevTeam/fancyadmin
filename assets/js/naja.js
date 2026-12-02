@@ -11,6 +11,8 @@
 // odeslaný přes POST a požadavek z kódu (naja.makeRequest) adresu nemění, kromě přesměrování.
 // Adresa bez signálu (signalCsrf.js ho z ní maže), která se rovná současné, nový záznam
 // historie nepřidává. Bez signálu se ukládá i do stavu historie, ze kterého čte tlačítko Zpět.
+// Zpět / Vpřed vrátí i pozici ve stránce: před přechodem se uloží do stavu historie (stránka
+// se posouvá v kontejneru aplikace, ne v okně - prohlížeč by ji sám neobnovil).
 
 import $ from 'jquery';
 import naja from 'naja';
@@ -92,6 +94,40 @@ naja.addEventListener('before', (e) => {
 			options.history = 'replace';
 		}
 	}
+});
+
+// Pozice ve stránce do stavu historie odcházející stránky (před přechodem, který zapíše historii)
+naja.addEventListener('before', (e) => {
+	const { options } = e.detail;
+	const state = window.history.state;
+	if (options.history === false || state?.source !== 'naja') {
+		return;
+	}
+	const container = getScrollContainer();
+	window.history.replaceState({ ...state, fancyadminScroll: { top: container.scrollTop, left: container.scrollLeft } }, document.title, window.location.href);
+});
+
+// Zpět / Vpřed: uložená pozice se obnoví po překreslení stránky ze stavu historie. Požadavek spouští
+// snippet cache Naja dřív, než se sem událost dostane (a volby si zkopíruje), proto proměnná modulu.
+let historyScroll = null;
+
+naja.historyHandler.addEventListener('restoreState', (e) => {
+	historyScroll = e.detail.state.fancyadminScroll ?? { top: 0, left: 0 };
+});
+
+naja.addEventListener('complete', (e) => {
+	const scroll = historyScroll;
+	if (!scroll || e.detail.options.history !== false) {
+		return;
+	}
+	historyScroll = null;
+	const restore = () => {
+		const container = getScrollContainer();
+		container.scrollTop = scroll.top;
+		container.scrollLeft = scroll.left;
+	};
+	restore();
+	window.requestAnimationFrame(restore);
 });
 
 // Zpět v prohlížeči zopakuje adresu ze stavu historie. Se signálem by po odkazu, který

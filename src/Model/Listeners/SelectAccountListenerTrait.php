@@ -39,11 +39,12 @@ trait SelectAccountListenerTrait
 		$identities = [];
 
 		foreach (array_merge($uow->getScheduledEntityUpdates(), $uow->getScheduledEntityInsertions()) as $entity) {
+			// nová identita ještě nemá id - klíčem je objekt
 			if ($entity instanceof Identity) {
-				$identities[$entity->getId()] = $entity;
+				$identities[spl_object_id($entity)] = $entity;
 			} elseif ($entity instanceof Profile) {
 				$identity = $entity->getIdentity();
-				$identities[$identity->getId()] = $identity;
+				$identities[spl_object_id($identity)] = $identity;
 			}
 		}
 

@@ -209,6 +209,12 @@ widgets:
     thisQuarter: Tento štvrťrok
     thisYear: Tento rok
     last12Months: Posledných 12 mesiacov
+    custom: Vlastné…
+    customFrom: Od
+    customTo: Do
+    customEdit: Zmeniť rozsah
+    customApply: Použiť
+    customInvalid: Dátum „od“ musí byť pred dátumom „do“.
 
 layout:
   sideMenu:
@@ -398,13 +404,42 @@ presenters:
       rating: Hodnotenie
       updated: Posledná správa
       created: Založené
+  aiMcpAuthorize:
+    title: Pripojenie AI aplikácie
+    heading: "%client% žiada prístup"
+    intro: "Aplikácia bude v %project% pracovať pod vaším účtom %user% - s rovnakými právami ako vy."
+    redirect: "Po povolení sa vrátite na %host%."
+    revoke: Pripojenie zrušíte kedykoľvek v MCP prístupe zmazaním jeho tokenu.
+    approve: Povoliť
+    deny: Zamietnuť
+    errorTitle: Pripojenie nie je možné dokončiť
+    notAllowed: Váš účet nemá oprávnenie na MCP prístup.
   aiMcpTokens:
     title: MCP prístup
     pageTitle: MCP prístup
     newToken: Nový token
     intro: 'Cez MCP (Model Context Protocol) sa k dátam AI asistenta pripoja aj iní AI agenti - Claude Code, Claude Desktop a ďalší MCP klienti. Pracujú s rovnakými anonymizovanými dátami a s vašimi oprávneniami. Token je osobný, nezdieľajte ho.'
     endpoint: 'Adresa MCP servera:'
-    claudeCode: 'Pripojenie z Claude Code:'
+    guide:
+      intro: 'Návod pre najbežnejšie AI. Aplikáciám na webe a v desktope stačí adresa MCP servera - prihlásite sa a pripojenie povolíte, pripojenie sa potom objaví medzi tokenmi nižšie. V príkazovom riadku sa prihlásite rovnako, alebo použijete token (Nový token).'
+      introTokenOnly: 'Návod pre najbežnejšie AI. Pripojenie je cez token (Nový token) - aplikácie na webe, do ktorých token zadať nejde, tento server nepripoja.'
+      app: Aplikácia
+      cli: Príkazový riadok
+      withToken: 'S tokenom namiesto prihlásenia:'
+      appNeedsOAuth: 'Aplikácia vie len prihlásenie (OAuth), ktoré tento server nemá zapnuté - použite príkazový riadok s tokenom.'
+      claude:
+        app: 'Settings → Connectors → Add custom connector, zadajte názov a adresu MCP servera, potom Connect - prihlásite sa a pripojenie povolíte. Vlastné konektory majú platené plány; v pláne Team a Enterprise ich pridáva vlastník organizácie pre všetkých.'
+        cliOAuth: 'Pridanie servera, potom v Claude Code príkaz /mcp a pri serveri prihlásenie:'
+      chatgpt:
+        app: 'Len na webe: Plugins (chatgpt.com/plugins) → + → Add custom MCP server, zadajte názov a Server URL, overenie OAuth, potvrďte „I understand and want to continue“ a Create as a plugin. Plugin nainštalujte, v konverzácii ho zavoláte cez @. V plánoch Business a Enterprise ho pridáva správca workspace.'
+        cliOAuth: 'Pridanie servera a prihlásenie (otvorí prehliadač):'
+        cliEnv: 'Premennú %var% nastavte natrvalo (napr. v ~/.zshrc), Codex token číta pri každom spustení.'
+      gemini:
+        app: 'Settings → Connected Apps → Add a custom app, zadajte adresu MCP servera, Next a prihláste sa. Google vlastné aplikácie zatiaľ sprístupňuje len osobným účtom v USA, v angličtine a so zapnutou aktivitou - pracovné účty Google Workspace ich pridať nemôžu.'
+        cliConfig: 'Nástupca Gemini CLI. Server pridajte do ~/.gemini/config/mcp_config.json (zdieľa ho aj aplikácia Antigravity) a CLI reštartujte:'
+        cliOAuth: 'Bez tokenu: vynechajte headers a v aplikácii Antigravity Customizations → Installed → MCP Servers → Authenticate, prihláste sa a zobrazený kód vložte späť.'
+        geminiCli: 'Pôvodné Gemini CLI (licencia Gemini Code Assist alebo platený API kľúč):'
+        geminiCliOAuth: 'Potom v Gemini CLI /mcp auth %name% (otvorí prehliadač).'
     messages:
       created: 'Token bol vytvorený, uložte si ho - už ho znova nezobrazíme:<br><code>%token%</code>'
     grid:
@@ -788,6 +823,10 @@ grids:
       mailSuccess: E-mail pre nastavenie hesla bol odoslaný
       mailError: E-mail pre nastavenie hesla sa nepodarilo odoslať
       mailErrorNoEmail: Používateľ nemá vyplnený e-mail, výzvu pre nastavenie hesla nie je možné odoslať.
+      mailErrorSso:
+        adminToken: 'E-mail pre nastavenie hesla sa nepodarilo odoslať: aplikácia sa neprihlásila do SSO %instance% (skontrolujte Client ID, secret a oprávnenia klienta v správe SSO).'
+        userNotFound: 'E-mail pre nastavenie hesla sa nepodarilo odoslať: používateľ %detail% v SSO %instance% neexistuje.'
+        requestFailed: 'E-mail pre nastavenie hesla sa nepodarilo odoslať: SSO %instance% požiadavku odmietlo (%detail%).'
   global:
     isActive:
       label: Aktívny
@@ -891,6 +930,11 @@ aiChat:
       idle: Hotovo
       terminated: Zastavené
 
+dialog:
+  confirm: Potvrdiť
+  cancel: Zrušiť
+  close: Zavrieť
+
 sidePanels:
   control:
     itemEdit: "Položka bola upravená."
@@ -898,6 +942,9 @@ sidePanels:
     formSaved: "Formulár bol úspešne uložený."
     closeConfirm: "Naozaj zavrieť bez uloženia?"
     close: "Zavrieť"
+    closeConfirmText: "Zmeny ešte nie sú uložené. Chcete ich zahodiť, alebo pokračovať v úpravách?"
+    closeConfirmDiscard: "Zahodiť zmeny"
+    closeConfirmContinue: "Pokračovať v úpravách"
 
 
 keycloak:
@@ -1103,3 +1150,10 @@ modules:
 biometricSignature:
   clear: "Vymazať podpis"
   invalid: "Podpis sa nepodarilo zachytiť. Vymažte ho, prosím, a podpíšte sa znova."
+
+# Výchozí presentery a menu balíčku (UI/Presenters/Defaults)
+defaults:
+  menu:
+    administration: Správa
+  home:
+    title: Prehľad

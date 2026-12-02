@@ -1,5 +1,9 @@
 {define title}{_fcadmin.presenters.aiMcpTokens.title}{/define}
 
+{define cli, string $command}
+	<pre class="mb-2"><code>{$command}</code></pre>
+{/define}
+
 {block content}
 
 <div class="header">
@@ -9,13 +13,67 @@
 	</div>
 </div>
 
+{var $oauth = $aiMcpOAuthEnabled ?? false}
+{var $url = $aiMcpEndpointUrl}
+{var $name = $aiMcpServerName}
+{var $bearer = '--header "Authorization: Bearer <token>"'}
+
 <div class="card mb-3">
 	<div class="card-body">
-		<p>{_fcadmin.presenters.aiMcpTokens.intro}</p>
+		<p>{_$aiMcpIntro}</p>
 		<p class="mb-1">{_fcadmin.presenters.aiMcpTokens.endpoint}</p>
-		<pre class="mb-3"><code>{$aiMcpEndpointUrl}</code></pre>
-		<p class="mb-1">{_fcadmin.presenters.aiMcpTokens.claudeCode}</p>
-		<pre class="mb-0"><code>claude mcp add --transport http {$aiMcpServerName} {$aiMcpEndpointUrl} --header "Authorization: Bearer &lt;token&gt;"</code></pre>
+		<pre class="mb-3"><code>{$url}</code></pre>
+		<p>{_($oauth ? 'fcadmin.presenters.aiMcpTokens.guide.intro' : 'fcadmin.presenters.aiMcpTokens.guide.introTokenOnly')}</p>
+
+		<ul class="nav nav-tabs mb-3" role="tablist">
+			<li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#ai-mcp-guide-claude" type="button" role="tab">Claude</button></li>
+			<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ai-mcp-guide-chatgpt" type="button" role="tab">ChatGPT</button></li>
+			<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ai-mcp-guide-gemini" type="button" role="tab">Gemini</button></li>
+		</ul>
+
+		<div class="tab-content">
+			<div class="tab-pane fade show active" id="ai-mcp-guide-claude" role="tabpanel">
+				<h6>{_fcadmin.presenters.aiMcpTokens.guide.app} - claude.ai, Claude Desktop</h6>
+				<p>{_($oauth ? 'fcadmin.presenters.aiMcpTokens.guide.claude.app' : 'fcadmin.presenters.aiMcpTokens.guide.appNeedsOAuth')}</p>
+				<h6>{_fcadmin.presenters.aiMcpTokens.guide.cli} - Claude Code</h6>
+				{if $oauth}
+					<p class="mb-1">{_fcadmin.presenters.aiMcpTokens.guide.claude.cliOAuth}</p>
+					{include cli, "claude mcp add --transport http $name $url"}
+					<p class="mb-1">{_fcadmin.presenters.aiMcpTokens.guide.withToken}</p>
+				{/if}
+				{include cli, "claude mcp add --transport http $name $url $bearer"}
+			</div>
+
+			<div class="tab-pane fade" id="ai-mcp-guide-chatgpt" role="tabpanel">
+				<h6>{_fcadmin.presenters.aiMcpTokens.guide.app} - chatgpt.com</h6>
+				<p>{_($oauth ? 'fcadmin.presenters.aiMcpTokens.guide.chatgpt.app' : 'fcadmin.presenters.aiMcpTokens.guide.appNeedsOAuth')}</p>
+				<h6>{_fcadmin.presenters.aiMcpTokens.guide.cli} - Codex CLI</h6>
+				{if $oauth}
+					<p class="mb-1">{_fcadmin.presenters.aiMcpTokens.guide.chatgpt.cliOAuth}</p>
+					{include cli, "codex mcp add $name --url $url\ncodex mcp login $name"}
+					<p class="mb-1">{_fcadmin.presenters.aiMcpTokens.guide.withToken}</p>
+				{/if}
+				{include cli, "export $aiMcpTokenEnvVar=<token>\ncodex mcp add $name --url $url --bearer-token-env-var $aiMcpTokenEnvVar"}
+				<p class="small text-muted">{_fcadmin.presenters.aiMcpTokens.guide.chatgpt.cliEnv, [var => $aiMcpTokenEnvVar]}</p>
+			</div>
+
+			<div class="tab-pane fade" id="ai-mcp-guide-gemini" role="tabpanel">
+				<h6>{_fcadmin.presenters.aiMcpTokens.guide.app} - gemini.google.com</h6>
+				<p>{_($oauth ? 'fcadmin.presenters.aiMcpTokens.guide.gemini.app' : 'fcadmin.presenters.aiMcpTokens.guide.appNeedsOAuth')}</p>
+				<h6>{_fcadmin.presenters.aiMcpTokens.guide.cli} - Antigravity CLI</h6>
+				<p class="mb-1">{_fcadmin.presenters.aiMcpTokens.guide.gemini.cliConfig}</p>
+				{include cli, $aiMcpAntigravityConfig}
+				<p n:if="$oauth">{_fcadmin.presenters.aiMcpTokens.guide.gemini.cliOAuth}</p>
+				<h6>{_fcadmin.presenters.aiMcpTokens.guide.cli} - Gemini CLI</h6>
+				<p class="mb-1">{_fcadmin.presenters.aiMcpTokens.guide.gemini.geminiCli}</p>
+				{if $oauth}
+					{include cli, "gemini mcp add -s user --transport http $name $url"}
+					<p class="mb-1">{_fcadmin.presenters.aiMcpTokens.guide.gemini.geminiCliOAuth, [name => $name]}</p>
+					<p class="mb-1">{_fcadmin.presenters.aiMcpTokens.guide.withToken}</p>
+				{/if}
+				{include cli, "gemini mcp add -s user --transport http $bearer $name $url"}
+			</div>
+		</div>
 	</div>
 </div>
 

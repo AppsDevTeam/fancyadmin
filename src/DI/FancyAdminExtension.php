@@ -43,6 +43,8 @@ use ADT\FancyAdmin\Model\AiChat\Page\AiPage;
 use ADT\FancyAdmin\Model\AiChat\Page\OpenPageTool;
 use ADT\FancyAdmin\Model\AiChat\AiChatTranslator;
 use ADT\FancyAdmin\Model\AiChat\AiMcpEndpoint;
+use ADT\FancyAdmin\Model\AiChat\AiMcpOAuth;
+use ADT\FancyAdmin\Model\AiChat\AiMcpOAuthStore;
 use ADT\FancyAdmin\Model\AiChat\AiMcpTokenPolicy;
 use ADT\FancyAdmin\Model\Grid\DoctrineGridColumnSettingsStorage;
 use ADT\FancyAdmin\Model\Grid\DoctrineGridPresetStorage;
@@ -64,7 +66,15 @@ use ADT\FancyAdmin\Model\Audit\ChangeLogAuditSubscriber;
 use ADT\FancyAdmin\Model\Entities\Enums\AclResourceNameEnum;
 use ADT\FancyAdmin\Model\Entities\Identity;
 use ADT\FancyAdmin\Model\Entities\Traits\HasPasskeys;
+use ADT\FancyAdmin\Model\Entities;
 use ADT\FancyAdmin\Model\FancyAdmin;
+use ADT\FancyAdmin\Model\Queries\Defaults;
+use ADT\FancyAdmin\Model\Queries\Defaults\DefaultBaseQuery;
+use ADT\FancyAdmin\Model\Queries\Factories;
+use ADT\FancyAdmin\UI\Components\Forms\Defaults as DefaultForms;
+use ADT\FancyAdmin\UI\Components\Grids\Defaults as DefaultGrids;
+use ADT\FancyAdmin\UI\Presenters\Defaults as DefaultPresenters;
+use ADT\FancyAdmin\Core\FancyAdminPresenterFactory;
 use ADT\FancyAdmin\Model\Queries\Factories\PasskeyQueryFactory;
 use ADT\FancyAdmin\Model\Quickbar\QuickbarSettings;
 use ADT\FancyAdmin\Model\Security\Authenticator;
@@ -90,7 +100,10 @@ use ADT\LogSanitizer\SensitiveDataSanitizer;
 use Contributte\Translation\DI\TranslationProviderInterface;
 use Doctrine\Migrations\DependencyFactory;
 use Nette\DI\CompilerExtension;
+use Nette\DI\ContainerBuilder;
+use Nette\DI\Extensions\InjectExtension;
 use Nette\DI\Config\Loader;
+use Nette\DI\Definitions\FactoryDefinition;
 use Nette\DI\Definitions\Statement;
 use Nette\Loaders\RobotLoader;
 use Nette\PhpGenerator\ClassType;
@@ -106,6 +119,9 @@ use Tracy\ILogger;
 
 class FancyAdminExtension extends CompilerExtension implements TranslationProviderInterface
 {
+	/** @var array<class-string, string> továrna => chyba, viz registerDefaults() */
+	private array $ambiguousDefaultQueries = [];
+
 	/** Viz getAiExcludedEntities(); neexistující třídy policy ignoruje. */
 	/** Výchozí české kotvy pseudonymizace (ai.pseudonymization.labels), projekt je může přepsat */
 	public const array AI_PSEUDONYMIZATION_LABELS = [
@@ -140,6 +156,100 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		'ADT\\DoctrineAuthenticator\\OTP\\OnetimeToken',
 		'ADT\\DoctrineAuthenticator\\AuthLog',
 		'ADT\\DoctrineAuthenticator\\LoginAttempt',
+	];
+
+	/**
+	 * Výchozí query balíčku: továrna => [výchozí třída, rozhraní entity]. Zaregistrují se jen tam,
+	 * kde projekt vlastní továrnu nemá, a jen když v projektu existuje právě jedna entita s tím
+	 * rozhraním (projekt bez entity danou funkci nepoužívá). null = entitu určuje trait query.
+	 */
+	public const array DEFAULT_QUERIES = [
+		Factories\AccountQueryFactory::class => [Defaults\AccountQuery::class, Entities\Account::class],
+		Factories\AclRoleQueryFactory::class => [Defaults\AclRoleQuery::class, Entities\AclRole::class],
+		Factories\AiConversationQueryFactory::class => [Defaults\AiConversationQuery::class, Entities\AiConversation::class],
+		Factories\AiMcpTokenQueryFactory::class => [Defaults\AiMcpTokenQuery::class, Entities\AiMcpToken::class],
+		Factories\ApiKeyQueryFactory::class => [Defaults\ApiKeyQuery::class, Entities\ApiKey::class],
+		Factories\AuthLogQueryFactory::class => [Defaults\AuthLogQuery::class, null],
+		Factories\ChangeLogQueryFactory::class => [Defaults\ChangeLogQuery::class, null],
+		Factories\ConfigurationQueryFactory::class => [Defaults\ConfigurationQuery::class, Entities\Configuration::class],
+		\ADT\Datagrid\Model\Queries\GridFilterQueryFactory::class => [Defaults\GridFilterQuery::class, \ADT\Datagrid\Model\Entities\GridFilter::class],
+		Factories\IdentityQueryFactory::class => [Defaults\IdentityQuery::class, Entities\Identity::class],
+		Factories\PasskeyQueryFactory::class => [Defaults\PasskeyQuery::class, Entities\Passkey::class],
+		Factories\ProfileQueryFactory::class => [Defaults\ProfileQuery::class, Entities\Profile::class],
+		Factories\SsoQueryFactory::class => [Defaults\SsoQuery::class, Entities\Sso::class],
+		Factories\TabletQueryFactory::class => [Defaults\TabletQuery::class, Entities\Tablet::class],
+	];
+
+	/**
+	 * Výchozí formuláře a gridy balíčku: továrna => [výchozí třída, rozhraní entity, bez které
+	 * je projekt nepoužívá]. Zaregistrují se jen tam, kde projekt vlastní továrnu nemá.
+	 */
+	public const array DEFAULT_COMPONENTS = [
+		\ADT\FancyAdmin\UI\Components\Forms\Account\AccountFormFactory::class => [DefaultForms\AccountForm::class, Entities\Account::class],
+		\ADT\FancyAdmin\UI\Components\Forms\AclRole\AclRoleFormFactory::class => [DefaultForms\AclRoleForm::class, Entities\AclRole::class],
+		\ADT\FancyAdmin\UI\Components\Forms\AiMcpToken\AiMcpTokenFormFactory::class => [DefaultForms\AiMcpTokenForm::class, Entities\AiMcpToken::class],
+		\ADT\FancyAdmin\UI\Components\Forms\ApiKey\ApiKeyFormFactory::class => [DefaultForms\ApiKeyForm::class, Entities\ApiKey::class],
+		\ADT\FancyAdmin\UI\Components\Forms\ChangePassword\ChangePasswordFormFactory::class => [DefaultForms\ChangePasswordForm::class, Entities\Identity::class],
+		\ADT\FancyAdmin\UI\Components\Forms\Configuration\ConfigurationFormFactory::class => [DefaultForms\ConfigurationForm::class, Entities\Configuration::class],
+		\ADT\FancyAdmin\UI\Components\Forms\Identity\IdentityFormFactory::class => [DefaultForms\IdentityForm::class, Entities\Identity::class],
+		\ADT\FancyAdmin\UI\Components\Forms\LostPassword\LostPasswordFormFactory::class => [DefaultForms\LostPasswordForm::class, Entities\Identity::class],
+		\ADT\FancyAdmin\UI\Components\Forms\NewPassword\NewPasswordFormFactory::class => [DefaultForms\NewPasswordForm::class, Entities\Identity::class],
+		\ADT\FancyAdmin\UI\Components\Forms\Passkey\PasskeyFormFactory::class => [DefaultForms\PasskeyForm::class, Entities\Passkey::class],
+		\ADT\FancyAdmin\UI\Components\Forms\PersonalData\PersonalDataFormFactory::class => [DefaultForms\PersonalDataForm::class, Entities\Profile::class],
+		\ADT\FancyAdmin\UI\Components\Forms\Profile\ProfileFormFactory::class => [DefaultForms\ProfileForm::class, Entities\Profile::class],
+		\ADT\FancyAdmin\UI\Components\Forms\SelectAccount\SelectAccountFormFactory::class => [DefaultForms\SelectAccountForm::class, Entities\Account::class],
+		\ADT\FancyAdmin\UI\Components\Forms\SignIn\SignInFormFactory::class => [DefaultForms\SignInForm::class, Entities\Identity::class],
+		\ADT\FancyAdmin\UI\Components\Forms\Sso\SsoFormFactory::class => [DefaultForms\SsoForm::class, Entities\Sso::class],
+		\ADT\FancyAdmin\UI\Components\Forms\Tablet\TabletFormFactory::class => [DefaultForms\TabletForm::class, Entities\Tablet::class],
+		\ADT\FancyAdmin\UI\Components\Forms\TwoFactor\TwoFactorFormFactory::class => [DefaultForms\TwoFactorForm::class, Entities\Identity::class],
+		\ADT\Datagrid\Component\GridFilter\GridFilterFormFactory::class => [DefaultForms\GridFilterForm::class, \ADT\Datagrid\Model\Entities\GridFilter::class],
+		\ADT\FancyAdmin\UI\Components\Grids\Account\AccountGridFactory::class => [DefaultGrids\AccountGrid::class, Entities\Account::class],
+		\ADT\FancyAdmin\UI\Components\Grids\AclRole\AclRoleGridFactory::class => [DefaultGrids\AclRoleGrid::class, Entities\AclRole::class],
+		\ADT\FancyAdmin\UI\Components\Grids\AiConversation\AiConversationGridFactory::class => [DefaultGrids\AiConversationGrid::class, Entities\AiConversation::class],
+		\ADT\FancyAdmin\UI\Components\Grids\AiMcpToken\AiMcpTokenGridFactory::class => [DefaultGrids\AiMcpTokenGrid::class, Entities\AiMcpToken::class],
+		\ADT\FancyAdmin\UI\Components\Grids\ApiKey\ApiKeyGridFactory::class => [DefaultGrids\ApiKeyGrid::class, Entities\ApiKey::class],
+		\ADT\FancyAdmin\UI\Components\Grids\AuthLog\AuthLogGridFactory::class => [DefaultGrids\AuthLogGrid::class, null],
+		\ADT\FancyAdmin\UI\Components\Grids\ChangeLog\ChangeLogGridFactory::class => [DefaultGrids\ChangeLogGrid::class, null],
+		\ADT\FancyAdmin\UI\Components\Grids\Configuration\ConfigurationGridFactory::class => [DefaultGrids\ConfigurationGrid::class, Entities\Configuration::class],
+		\ADT\FancyAdmin\UI\Components\Grids\Identity\IdentityGridFactory::class => [DefaultGrids\IdentityGrid::class, Entities\Identity::class],
+		\ADT\FancyAdmin\UI\Components\Grids\Passkey\PasskeyGridFactory::class => [DefaultGrids\PasskeyGrid::class, Entities\Passkey::class],
+		\ADT\FancyAdmin\UI\Components\Grids\Profile\ProfileGridFactory::class => [DefaultGrids\ProfileGrid::class, Entities\Profile::class],
+		\ADT\FancyAdmin\UI\Components\Grids\Session\SessionGridFactory::class => [DefaultGrids\SessionGrid::class, null],
+		\ADT\FancyAdmin\UI\Components\Grids\Sso\SsoGridFactory::class => [DefaultGrids\SsoGrid::class, Entities\Sso::class],
+		\ADT\FancyAdmin\UI\Components\Grids\Tablet\TabletGridFactory::class => [DefaultGrids\TabletGrid::class, Entities\Tablet::class],
+	];
+
+	/**
+	 * Výchozí presentery podle role modulu (portal = Portal, backoffice a customer = moduly
+	 * z defaultBackofficeRoute a defaultCustomerRoute). Použijí se, jen když projekt presenter
+	 * stejného jména nemá (FancyAdminPresenterFactory).
+	 */
+	public const array DEFAULT_PRESENTERS = [
+		'portal' => [
+			'Sign' => DefaultPresenters\Portal\SignPresenter::class,
+		],
+		'backoffice' => [
+			'Home' => DefaultPresenters\Backoffice\HomePresenter::class,
+			'Accounts' => DefaultPresenters\Backoffice\AccountsPresenter::class,
+			'Acl' => DefaultPresenters\Backoffice\AclPresenter::class,
+			'AclRoles' => DefaultPresenters\Backoffice\AclRolesPresenter::class,
+			'ChangeLogs' => DefaultPresenters\Backoffice\ChangeLogsPresenter::class,
+			'Identities' => DefaultPresenters\Backoffice\IdentitiesPresenter::class,
+			'Profile' => DefaultPresenters\Backoffice\ProfilePresenter::class,
+			'Sso' => DefaultPresenters\Backoffice\SsoPresenter::class,
+		],
+		'customer' => [
+			'Home' => DefaultPresenters\Customer\HomePresenter::class,
+			'Account' => DefaultPresenters\Customer\AccountPresenter::class,
+			'Profile' => DefaultPresenters\Customer\ProfilePresenter::class,
+			'Profiles' => DefaultPresenters\Customer\ProfilesPresenter::class,
+		],
+	];
+
+	/** Výchozí presentery OAuth MCP klientů (modul Portal) - jen s mcpOAuth.enabled. */
+	public const array MCP_OAUTH_PRESENTERS = [
+		'AiMcpOAuth' => DefaultPresenters\Portal\AiMcpOAuthPresenter::class,
+		'AiMcpAuthorize' => DefaultPresenters\Portal\AiMcpAuthorizePresenter::class,
 	];
 
 	/**
@@ -353,6 +463,20 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 					'module' => Expect::string()->nullable()->default(null),
 				]),
 			]),
+			// Přihlášení MCP klientů přes OAuth místo tokenu v hlavičce - konektor claude.ai potřebuje jen
+			// adresu MCP endpointu (README, AI asistent - MCP přes OAuth). Nezávislé na ai.enabled.
+			'mcpOAuth' => Expect::structure([
+				'enabled' => Expect::bool()->default(false),
+				// MCP endpoint: cíl odkazu ('Web:Mcp:default') nebo absolutní URL
+				'resource' => Expect::string()->nullable()->default(null),
+				// jméno v metadatech; null = projectName
+				'resourceName' => Expect::string()->nullable()->default(null),
+				// služba implementující ADT\AiChat\Mcp\McpTokenPolicy (souhlas a refresh tokenu);
+				// null = s ai.mcp pravidla AI asistenta, jinak smí každý přihlášený
+				'policy' => Expect::anyOf(Expect::string(), Expect::type(Statement::class))->nullable()->default(null),
+				'accessTokenTtl' => Expect::int()->default(3600),
+				'refreshTokenTtl' => Expect::int()->default(90 * 86400),
+			]),
 			// Režim zaoblení celého rozhraní, layout ho vypíše jako data-radius na <html> (_radius.scss)
 			'radius' => Expect::anyOf(...FancyAdmin::RADIUS_MODES)->default('default'),
 			'colors' => Expect::structure([
@@ -398,6 +522,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		$builder = $this->getContainerBuilder();
 		$this->config = (new Processor)->process($this->getConfigSchema(), $this->config);
 
+		$this->addDefaultPresenterDefinitions();
+
 		$builder->addFactoryDefinition($this->prefix('sidePanelControlFactory'))
 			->setImplement(SidePanelControlFactory::class)
 			->getResultDefinition()
@@ -434,6 +560,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 				'personalDataAclResource' => $this->config->personalDataAclResource,
 				'multiTenant' => $this->config->multiTenant,
 				'aiEnabled' => $this->config->ai->enabled,
+				'mcpOAuthEnabled' => $this->config->mcpOAuth->enabled,
 				'jsComponentsConfig' => $this->config->jsComponentsConfig,
 				'context' => $this->config->context,
 				'radius' => $this->config->radius,
@@ -582,6 +709,10 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			$this->loadAiConfiguration();
 		}
 
+		if ($this->config->mcpOAuth->enabled) {
+			$this->loadMcpOAuthConfiguration();
+		}
+
 		// command registration
 
 		$defs[] = $builder->addDefinition($this->prefix('createIdentity'))
@@ -603,6 +734,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		foreach ($defs as $_def) {
 			$_def->addSetup('setLocksDir', [$this->config->locksDir]);
 		}
+
+		$this->registerDefaults();
 	}
 
 	/**
@@ -744,6 +877,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 				->setFactory(McpEndpoint::class, [
 					'server' => $this->prefix('@ai.mcpServer'),
 					'authenticator' => $this->prefix('@ai.mcpTokenAuthenticator'),
+					'resourceMetadataUrl' => $this->config->mcpOAuth->enabled ? new Statement([$this->prefix('@mcpOAuth'), 'getResourceMetadataUrl']) : null,
 				])
 				->setAutowired(false);
 
@@ -755,6 +889,33 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			->setFactory(ProvisionAiAgentCommand::class)
 			->addSetup('setLocksDir', [$this->config->locksDir])
 			->setAutowired(false);
+	}
+
+	private function loadMcpOAuthConfiguration(): void
+	{
+		$builder = $this->getContainerBuilder();
+		$oauth = $this->config->mcpOAuth;
+		if (empty($oauth->resource)) {
+			throw new RuntimeException('fancyadmin: mcpOAuth.enabled je zapnuté, ale chybí mcpOAuth.resource (odkaz na MCP endpoint, např. Web:Mcp:default). Viz README (AI asistent - MCP přes OAuth).');
+		}
+
+		$builder->addDefinition($this->prefix('mcpOAuth.store'))
+			->setFactory(AiMcpOAuthStore::class);
+
+		$policy = $oauth->policy ?? ($this->config->ai->enabled && $this->config->ai->mcp->enabled ? $this->prefix('@ai.mcpTokenPolicy') : null);
+		$builder->addDefinition($this->prefix('mcpOAuth'))
+			->setFactory(AiMcpOAuth::class, [
+				'resource' => $oauth->resource,
+				'policy' => is_string($policy) && !str_starts_with($policy, '@') ? new Statement($policy) : $policy,
+				'accessTokenTtlSeconds' => $oauth->accessTokenTtl,
+				'refreshTokenTtlSeconds' => $oauth->refreshTokenTtl,
+				'resourceName' => $oauth->resourceName,
+			]);
+
+		foreach (self::MCP_OAUTH_PRESENTERS as $presenter => $class) {
+			$builder->addDefinition($this->prefix('defaultPresenter.portal.' . $presenter))
+				->setType($class);
+		}
 	}
 
 	/**
@@ -900,6 +1061,14 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 	{
 		$builder = $this->getContainerBuilder();
 
+		self::removeOverriddenDefaults($builder, [$this->prefix('defaultQuery.'), $this->prefix('defaultComponent.')]);
+		foreach ($this->ambiguousDefaultQueries as $factory => $message) {
+			if ($builder->findByType($factory) === []) {
+				throw new RuntimeException($message);
+			}
+		}
+
+		$this->registerDefaultPresenters();
 		$this->checkSignalCsrfRouter();
 
 		$builder->getDefinition($this->prefix('gridExports'))
@@ -992,6 +1161,234 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			)) !== null
 		) {
 			throw new RuntimeException('fancyadmin: passkeyEnabled je zapnuté, ale ' . $invalidIdentity . ' neimplementuje ' . HasPasskeys::class . '. Přidejte entitě `use IdentityPasskeysTrait` a `implements HasPasskeys` podle README (sekce 19), nebo passkeys vypněte.');
+		}
+	}
+
+	/**
+	 * Výchozí query (DEFAULT_QUERIES) tam, kde projekt vlastní továrnu nemá - projekt pak píše
+	 * jen query, které opravdu mění. Vlastní továrna projektu (services i search v neonu) má vždy přednost.
+	 *
+	 * Volá se z loadConfiguration, ne z beforeCompile: decorator a inject zpracují definice ve
+	 * svém beforeCompile, který běží před naším, a výchozí formuláře by zůstaly bez závislostí
+	 * i bez decoratoru projektu. Továrny ze search tu už jsou, ze services projektu ne - Nette
+	 * načítá sekci services až po loadConfiguration všech rozšíření. Výchozí třídu, kterou projekt
+	 * přebil v services, proto odebere až beforeCompile (removeOverriddenDefaults()) a chybu
+	 * výchozí query nad víc entitami hlásí až tam, když projekt vlastní továrnu opravdu nemá.
+	 */
+	private function registerDefaults(): void
+	{
+		$builder = $this->getContainerBuilder();
+		$appDir = $builder->parameters['appDir'] ?? null;
+		$findEntities = static fn(string $interface): array => self::findProjectEntityClasses(is_string($appDir) ? $appDir : null, $interface);
+		$hasFactory = static fn(string $factory): bool => $builder->findByType($factory) !== [];
+
+		foreach (self::DEFAULT_QUERIES as $factory => [$query, $entityInterface]) {
+			if ($entityInterface !== null && !$hasFactory($factory) && count($entityClasses = $findEntities($entityInterface)) > 1) {
+				$this->ambiguousDefaultQueries[$factory] = self::ambiguousDefaultMessage($query, $entityInterface, $entityClasses, $factory);
+			}
+		}
+		$ambiguous = $this->ambiguousDefaultQueries;
+		self::addDefaultQueryDefinitions($builder, $this->prefix('defaultQuery'), self::planDefaultQueries(
+			static fn(string $factory): bool => isset($ambiguous[$factory]) || $hasFactory($factory),
+			$findEntities,
+		));
+
+		self::addDefaultComponentDefinitions($builder, $this->prefix('defaultComponent'), self::planDefaultComponents($hasFactory, $findEntities));
+	}
+
+	/**
+	 * Odebere výchozí query, formuláře a gridy (definice s prefixem z $prefixes), jejichž továrnu
+	 * má v kontejneru i projekt - typicky ze services, které registerDefaults() ještě nevidělo.
+	 * Bez toho je továrna v kontejneru dvakrát a autowiring skončí na "Multiple services of type".
+	 *
+	 * @param string[] $prefixes
+	 */
+	public static function removeOverriddenDefaults(ContainerBuilder $builder, array $prefixes): void
+	{
+		$isDefault = static function (string $name) use ($prefixes): bool {
+			foreach ($prefixes as $prefix) {
+				if (str_starts_with($name, $prefix)) {
+					return true;
+				}
+			}
+			return false;
+		};
+
+		foreach ($builder->getDefinitions() as $name => $definition) {
+			if (!$isDefault($name) || !$definition instanceof FactoryDefinition || $definition->getImplement() === null) {
+				continue;
+			}
+			foreach (array_keys($builder->findByType($definition->getImplement())) as $other) {
+				if (!$isDefault($other)) {
+					$builder->removeDefinition($name);
+					break;
+				}
+			}
+		}
+	}
+
+	/**
+	 * @param class-string[] $entityClasses
+	 */
+	private static function ambiguousDefaultMessage(string $class, string $entityInterface, array $entityClasses, string $factory): string
+	{
+		return 'fancyadmin: výchozí ' . $class . ' neví, kterou entitu použít - ' . $entityInterface . ' implementují ' . implode(', ', $entityClasses) . '. Vytvořte vlastní třídu a ' . $factory . ' podle README.';
+	}
+
+	/**
+	 * Výchozí presentery přes FancyAdminPresenterFactory místo PresenterFactory z Nette. Projekt
+	 * s vlastní továrnou presenterů (jiná třída) je bez výchozích presenterů - stejně jako dřív.
+	 */
+	/**
+	 * Už v loadConfiguration: ApplicationExtension označí presentery (inject, autowired: false)
+	 * ve svém beforeCompile, který běží před naším. Hledání presenterů je najít nemusí -
+	 * projekty mívají scanComposer: false. Presenter projektu, který výchozí dědí, nevadí:
+	 * PresenterFactoryCallback při víc službách vybere tu s přesným typem.
+	 */
+	private function addDefaultPresenterDefinitions(): void
+	{
+		$builder = $this->getContainerBuilder();
+		foreach (self::DEFAULT_PRESENTERS as $role => $presenters) {
+			foreach ($presenters as $presenter => $class) {
+				$builder->addDefinition($this->prefix('defaultPresenter.' . $role . '.' . $presenter))
+					->setType($class);
+			}
+		}
+	}
+
+	private function registerDefaultPresenters(): void
+	{
+		$builder = $this->getContainerBuilder();
+		$name = $builder->getByType(\Nette\Application\IPresenterFactory::class);
+		if ($name === null) {
+			return;
+		}
+		$definition = $builder->getDefinition($name);
+		if (!$definition instanceof \Nette\DI\Definitions\ServiceDefinition
+			|| !in_array($definition->getCreator()->getEntity(), [\Nette\Application\PresenterFactory::class, FancyAdminPresenterFactory::class], true)
+		) {
+			return;
+		}
+
+		$definition->setCreator(FancyAdminPresenterFactory::class, $definition->getCreator()->arguments)
+			->setType(FancyAdminPresenterFactory::class)
+			->addSetup('setDefaultPresenters', [self::defaultPresenterMap($this->config->defaultBackofficeRoute, $this->config->defaultCustomerRoute) + ($this->config->mcpOAuth->enabled ? self::mcpOAuthPresenterMap() : [])]);
+	}
+
+	/**
+	 * @return array<string, class-string> 'PortalBackoffice:Accounts' => třída
+	 */
+	public static function defaultPresenterMap(string $backofficeRoute, string $customerRoute): array
+	{
+		$modules = [
+			'portal' => 'Portal',
+			'backoffice' => explode(':', ltrim($backofficeRoute, ':'))[0],
+			'customer' => explode(':', ltrim($customerRoute, ':'))[0],
+		];
+		$map = [];
+		foreach (self::DEFAULT_PRESENTERS as $role => $presenters) {
+			foreach ($presenters as $presenter => $class) {
+				$map[$modules[$role] . ':' . $presenter] = $class;
+			}
+		}
+		return $map;
+	}
+
+	/**
+	 * @return array<string, class-string> 'Portal:AiMcpOAuth' => třída
+	 */
+	public static function mcpOAuthPresenterMap(): array
+	{
+		$map = [];
+		foreach (self::MCP_OAUTH_PRESENTERS as $presenter => $class) {
+			$map['Portal:' . $presenter] = $class;
+		}
+		return $map;
+	}
+
+	/**
+	 * Které výchozí query zaregistrovat: jen bez továrny projektu a s právě jednou entitou projektu.
+	 *
+	 * @param callable(class-string): bool $hasFactory má projekt vlastní továrnu
+	 * @param callable(class-string): class-string[] $findEntities entity projektu s daným rozhraním
+	 * @return array<class-string, array{class-string, class-string|null}> továrna => [query, entita]
+	 */
+	public static function planDefaultQueries(callable $hasFactory, callable $findEntities): array
+	{
+		return self::planDefaults(self::DEFAULT_QUERIES, $hasFactory, $findEntities, true);
+	}
+
+	/**
+	 * Formuláře a gridy: bez továrny projektu a s aspoň jednou entitou projektu (třídu entity
+	 * si formulář zjistí sám přes EntityManager::findEntityClassByInterface()).
+	 *
+	 * @param callable(class-string): bool $hasFactory
+	 * @param callable(class-string): class-string[] $findEntities
+	 * @return array<class-string, array{class-string, class-string|null}>
+	 */
+	public static function planDefaultComponents(callable $hasFactory, callable $findEntities): array
+	{
+		return self::planDefaults(self::DEFAULT_COMPONENTS, $hasFactory, $findEntities, false);
+	}
+
+	/**
+	 * @param array<class-string, array{class-string, class-string|null}> $table
+	 * @return array<class-string, array{class-string, class-string|null}>
+	 */
+	private static function planDefaults(array $table, callable $hasFactory, callable $findEntities, bool $requireSingle): array
+	{
+		$plan = [];
+		foreach ($table as $factory => [$class, $entityInterface]) {
+			if ($hasFactory($factory)) {
+				continue;
+			}
+
+			$entityClass = null;
+			if ($entityInterface !== null) {
+				$entityClasses = $findEntities($entityInterface);
+				if ($requireSingle && count($entityClasses) > 1) {
+					throw new RuntimeException(self::ambiguousDefaultMessage($class, $entityInterface, $entityClasses, $factory));
+				}
+				if ($entityClasses === []) {
+					continue;
+				}
+				$entityClass = $entityClasses[0];
+			}
+
+			$plan[$factory] = [$class, $entityClass];
+		}
+
+		return $plan;
+	}
+
+	/**
+	 * @param array<class-string, array{class-string, class-string|null}> $plan viz planDefaultComponents()
+	 */
+	public static function addDefaultComponentDefinitions(ContainerBuilder $builder, string $prefix, array $plan): void
+	{
+		foreach ($plan as $factory => [$class]) {
+			$builder->addFactoryDefinition($prefix . '.' . lcfirst(substr(strrchr($class, '\\'), 1)))
+				->setImplement($factory)
+				->getResultDefinition()
+				->setFactory($class)
+				->addTag(InjectExtension::TagInject, true);
+		}
+	}
+
+	/**
+	 * @param array<class-string, array{class-string, class-string|null}> $plan viz planDefaultQueries()
+	 */
+	public static function addDefaultQueryDefinitions(ContainerBuilder $builder, string $prefix, array $plan): void
+	{
+		foreach ($plan as $factory => [$query, $entityClass]) {
+			$result = $builder->addFactoryDefinition($prefix . '.' . lcfirst(substr(strrchr($query, '\\'), 1)))
+				->setImplement($factory)
+				->getResultDefinition()
+				->setFactory($query, $entityClass !== null ? ['entityClass' => $entityClass] : []);
+
+			if (is_a($query, DefaultBaseQuery::class, true)) {
+				$result->addSetup('setSecurityUser');
+			}
 		}
 	}
 
