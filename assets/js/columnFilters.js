@@ -3,7 +3,7 @@
 // filtrů se vždy vykreslí ze serveru a v prohlížeči žije jen otevřeno/zavřeno. Domovem všech polí je panel všech
 // filtrů, panel sloupce si pole po dobu otevření půjčí - ve formuláři je každé pole jen jednou.
 
-import { Dropdown, Modal } from 'bootstrap';
+import { Dropdown, Modal, Tooltip } from 'bootstrap';
 import flatpickr from 'flatpickr';
 import naja from 'naja';
 
@@ -81,6 +81,46 @@ function clear(panel) {
 		}
 	});
 }
+
+// Zrušit u pole panelu všech filtrů jen u vyplněného pole (Vrátit výchozí u výchozího filtru je vždy)
+function isFilled(item) {
+	return Array.from(fields(item)).some((el) => {
+		if (el.type === 'radio') {
+			const defaultValue = el.closest('[data-fa-filters-default-value]')?.dataset.faFiltersDefaultValue;
+			return el.checked && el.value !== (defaultValue ?? '');
+		}
+		if (el.type === 'checkbox') {
+			return el.checked;
+		}
+		if (el.multiple) {
+			return Array.from(el.selectedOptions).some((option) => option.value !== '');
+		}
+		return el.value.trim() !== '';
+	});
+}
+
+function updateFieldClears(root) {
+	root.querySelectorAll('[data-fa-filters-item]').forEach((item) => {
+		const button = item.querySelector(':scope > .fa-filters-item-head [data-fa-filters-field-clear]:not([data-fa-filters-keep])');
+		if (button) {
+			button.hidden = !isFilled(item);
+		}
+	});
+}
+
+document.addEventListener('input', (e) => {
+	const panel = e.target.closest?.(PANEL);
+	if (panel) {
+		updateFieldClears(panel);
+	}
+});
+
+document.addEventListener('change', (e) => {
+	const panel = e.target.closest?.(PANEL);
+	if (panel) {
+		updateFieldClears(panel);
+	}
+});
 
 // Pole filtru z panelu všech filtrů do panelu sloupce a zpět
 function borrowField(panel) {
@@ -210,12 +250,21 @@ document.addEventListener('click', (e) => {
 	const fieldClear = e.target.closest('[data-fa-filters-field-clear]');
 	if (fieldClear) {
 		clear(fieldClear.closest('[data-fa-filters-item]'));
+		updateFieldClears(fieldClear.closest(PANEL));
 		return;
 	}
 
 	const draftClear = e.target.closest('[data-fa-filters-clear-draft]');
 	if (draftClear) {
 		clear(draftClear.closest(PANEL));
+		updateFieldClears(draftClear.closest(PANEL));
+		return;
+	}
+
+	const columnsChip = e.target.closest('[data-fa-filters-columns-open]');
+	if (columnsChip) {
+		Tooltip.getInstance(columnsChip)?.hide();
+		Modal.getOrCreateInstance(document.querySelector(columnsChip.dataset.bsTarget)).show(columnsChip);
 		return;
 	}
 
@@ -261,14 +310,33 @@ document.addEventListener('click', (e) => {
 		return;
 	}
 
+	// Úprava sestavy vymění obsah téhož dropdownu: seznam → formulář → potvrzení smazání
 	const presetEdit = e.target.closest('[data-fa-filters-preset-edit]');
 	if (presetEdit) {
-		const form = presetEdit.parentElement.querySelector('[data-fa-filters-preset-form]');
-		form.hidden = !form.hidden;
-		presetEdit.setAttribute('aria-expanded', form.hidden ? 'false' : 'true');
-		if (!form.hidden) {
-			form.querySelector('[data-fa-filters-preset-name]').focus();
-		}
+		Tooltip.getInstance(presetEdit)?.hide();
+		const menu = presetEdit.closest('[data-part="sets"]');
+		const form = document.getElementById(presetEdit.dataset.faFiltersPresetEdit);
+		menu.querySelector('[data-fa-filters-sets-list]').hidden = true;
+		form.hidden = false;
+		form.querySelector('[data-fa-filters-preset-name]').focus();
+		return;
+	}
+
+	const presetBack = e.target.closest('[data-fa-filters-preset-back]');
+	if (presetBack) {
+		resetPresetList(presetBack.closest('[data-part="sets"]'));
+		return;
+	}
+
+	const deleteAsk = e.target.closest('[data-fa-filters-preset-delete-ask], [data-fa-filters-preset-delete-back]');
+	if (deleteAsk) {
+		const form = deleteAsk.closest('[data-fa-filters-preset-form]');
+		const asking = deleteAsk.matches('[data-fa-filters-preset-delete-ask]');
+		form.querySelectorAll('[data-fa-filters-preset-fields]').forEach((el) => {
+			el.hidden = asking;
+		});
+		form.querySelector('[data-fa-filters-preset-confirm]').hidden = !asking;
+		form.querySelector(asking ? '[data-part="set-delete"]' : '[data-fa-filters-preset-delete-ask]').focus();
 		return;
 	}
 
@@ -311,18 +379,20 @@ document.addEventListener('click', (e) => {
 		return;
 	}
 
-	const move = e.target.closest('[data-fa-filters-column-move]');
-	if (move) {
-		moveColumn(move);
-		return;
-	}
-
 	const showAll = e.target.closest('[data-fa-filters-columns-all]');
 	if (showAll) {
-		showAll.closest('.modal').querySelectorAll('[data-fa-filters-column-visible]').forEach((checkbox) => {
+		const dialog = showAll.closest('.modal');
+		dialog.querySelectorAll('[data-fa-filters-column-visible]').forEach((checkbox) => {
 			checkbox.checked = true;
 			checkbox.closest('[data-fa-filters-column-key]').classList.remove('is-hidden');
 		});
+		updateColumnsCount(dialog);
+		return;
+	}
+
+	const reset = e.target.closest('[data-fa-filters-columns-reset]');
+	if (reset) {
+		resetColumns(reset.closest('.modal'));
 		return;
 	}
 
@@ -446,7 +516,7 @@ document.addEventListener('click', (e) => {
 
 // Výběr více hodnot se skupinami: klik na nadpis skupiny vybere celou skupinu, u vybrané ji odznačí
 document.addEventListener('mousedown', (e) => {
-	const header = e.target.closest('.fa-filters-panel .optgroup-header');
+	const header = e.target.closest('.fa-filters-ts-dropdown .optgroup-header');
 	const tomSelect = header?.closest('.ts-dropdown')?._faTomSelect;
 	if (!tomSelect || !tomSelect.settings.mode || tomSelect.settings.mode !== 'multi') {
 		return;
@@ -462,15 +532,6 @@ document.addEventListener('mousedown', (e) => {
 	}
 	tomSelect.refreshOptions(false);
 });
-
-// Smazání sestavy se potvrzuje dřív, než odkaz převezme Naja
-document.addEventListener('click', (e) => {
-	const link = e.target.closest('[data-fa-filters-confirm]');
-	if (link && !window.confirm(link.dataset.faFiltersConfirm)) {
-		e.preventDefault();
-		e.stopImmediatePropagation();
-	}
-}, true);
 
 // Hledání ve viditelných sloupcích: 400 ms po posledním znaku a aspoň 2 znaky, smazání a Enter hned
 const FULLTEXT_DELAY = 400;
@@ -514,31 +575,114 @@ document.addEventListener('submit', (e) => {
 
 const PHONE = window.matchMedia('(max-width: 575.98px)');
 
-// Na telefonu je panel spodní list přes celou obrazovku. V hlavičce tabulky by ho přerostly vrstvy lepivého
-// řádku hlavičky, proto se po dobu otevření přesune na konec formuláře gridu - pole zůstávají ve formuláři.
-// Dialog Sloupce: pořadí šipkami, viditelnost a šířka; uloží se až tlačítkem Použít
-function moveColumn(button) {
-	const item = button.closest('[data-fa-filters-column-key]');
-	const sibling = button.dataset.faFiltersColumnMove === '-1' ? item.previousElementSibling : item.nextElementSibling;
-	if (!sibling) {
+// Dialog Sloupce: první sloupec (.is-locked) zůstává nahoře, uloží se až tlačítkem Použít
+function movableColumns(list) {
+	return Array.from(list.children).filter((item) => !item.classList.contains('is-locked'));
+}
+
+function moveColumn(item, step) {
+	const sibling = step < 0 ? item.previousElementSibling : item.nextElementSibling;
+	if (!sibling || sibling.classList.contains('is-locked')) {
 		return;
 	}
-	if (button.dataset.faFiltersColumnMove === '-1') {
+	if (step < 0) {
 		sibling.before(item);
 	} else {
 		sibling.after(item);
 	}
-	markColumnEdges(item.parentElement);
-	button.focus();
 }
 
-function markColumnEdges(list) {
-	const items = Array.from(list.children);
-	items.forEach((item, index) => {
-		item.querySelector('[data-fa-filters-column-move="-1"]').disabled = index === 0;
-		item.querySelector('[data-fa-filters-column-move="1"]').disabled = index === items.length - 1;
-	});
+function updateColumnsCount(dialog) {
+	const count = dialog.querySelector('[data-fa-filters-columns-count]');
+	const shown = dialog.querySelectorAll('[data-fa-filters-column-visible]:checked').length;
+	count.textContent = count.dataset.template.replace('%shown%', String(shown));
 }
+
+function resetColumns(dialog) {
+	const list = dialog.querySelector('.fa-filters-columns');
+	Array.from(list.children)
+		.sort((a, b) => a.dataset.faFiltersColumnDefault - b.dataset.faFiltersColumnDefault)
+		.forEach((item) => {
+			const visible = item.dataset.faFiltersColumnDefaultVisible === '1';
+			item.querySelector('[data-fa-filters-column-visible]').checked = visible;
+			item.classList.toggle('is-hidden', !visible);
+			item.querySelector('[data-fa-filters-column-width][value="auto"]').checked = true;
+			list.append(item);
+		});
+	updateColumnsCount(dialog);
+}
+
+document.addEventListener('keydown', (e) => {
+	const grip = e.target.closest?.('[data-grip]');
+	if (!grip || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) {
+		return;
+	}
+	e.preventDefault();
+	moveColumn(grip.closest('[data-fa-filters-column-key]'), e.key === 'ArrowUp' ? -1 : 1);
+	grip.focus();
+});
+
+// DOM se přeskládá až po puštění a bez přechodu (.is-sorting pryč), jinak by řádky odjely z místa
+document.addEventListener('pointerdown', (e) => {
+	const grip = e.target.closest('[data-grip]');
+	if (!grip || e.button !== 0) {
+		return;
+	}
+	e.preventDefault();
+	const item = grip.closest('[data-fa-filters-column-key]');
+	const list = item.parentElement;
+	const items = movableColumns(list);
+	const from = items.indexOf(item);
+	const step = items.length > 1
+		? items[1].getBoundingClientRect().top - items[0].getBoundingClientRect().top
+		: item.getBoundingClientRect().height;
+	const min = -from * step - 10;
+	const max = (items.length - 1 - from) * step + 10;
+	const startY = e.clientY;
+	let to = from;
+
+	list.classList.add('is-sorting');
+	item.classList.add('is-dragging');
+
+	const move = (ev) => {
+		const dy = Math.max(min, Math.min(max, ev.clientY - startY));
+		to = Math.max(0, Math.min(items.length - 1, from + Math.round(dy / step)));
+		item.style.transform = `translateY(${dy}px)`;
+		items.forEach((other, index) => {
+			if (other === item) {
+				return;
+			}
+			const shift = from < index && index <= to ? -step : (to <= index && index < from ? step : 0);
+			other.style.transform = shift ? `translateY(${shift}px)` : '';
+		});
+	};
+
+	const end = () => {
+		window.removeEventListener('pointermove', move);
+		window.removeEventListener('pointerup', end);
+		window.removeEventListener('pointercancel', end);
+		list.classList.remove('is-sorting');
+		item.classList.remove('is-dragging');
+		items.forEach((other) => {
+			other.style.transform = '';
+		});
+		if (to !== from) {
+			const target = items[to];
+			if (to < from) {
+				target.before(item);
+			} else {
+				target.after(item);
+			}
+			item.classList.add('is-moved');
+			setTimeout(() => item.classList.remove('is-moved'), 350);
+		}
+		grip.focus({ preventScroll: true });
+	};
+
+	window.addEventListener('pointermove', move);
+	window.addEventListener('pointerup', end);
+	window.addEventListener('pointercancel', end);
+});
 
 function saveColumns(dialog) {
 	const columns = Array.from(dialog.querySelectorAll('[data-fa-filters-column-key]'), (item) => ({
@@ -562,7 +706,7 @@ document.addEventListener('show.bs.modal', (e) => {
 	dialog._faFiltersList = dialog.querySelector('.fa-filters-columns').cloneNode(true);
 	dialog._faFiltersApplied = false;
 	document.body.append(dialog);
-	markColumnEdges(dialog.querySelector('.fa-filters-columns'));
+	updateColumnsCount(dialog);
 });
 
 document.addEventListener('hidden.bs.modal', (e) => {
@@ -586,9 +730,12 @@ document.addEventListener('change', (e) => {
 	const checkbox = e.target.closest('[data-fa-filters-column-visible]');
 	if (checkbox) {
 		checkbox.closest('[data-fa-filters-column-key]').classList.toggle('is-hidden', !checkbox.checked);
+		updateColumnsCount(checkbox.closest('.modal'));
 	}
 });
 
+// Na telefonu je panel spodní list přes celou obrazovku. V hlavičce tabulky by ho přerostly vrstvy lepivého
+// řádku hlavičky, proto se po dobu otevření přesune na konec formuláře gridu - pole zůstávají ve formuláři.
 function liftToForm(menu) {
 	const form = menu.closest('form');
 	if (!PHONE.matches || !form || menu.parentElement === form) {
@@ -629,9 +776,24 @@ document.addEventListener('show.bs.dropdown', (e) => {
 	}
 });
 
+function resetPresetList(menu) {
+	menu.querySelector('[data-fa-filters-sets-list]').hidden = false;
+	menu.querySelectorAll('[data-fa-filters-preset-form]').forEach((form) => {
+		form.hidden = true;
+		form.querySelectorAll('[data-fa-filters-preset-fields]').forEach((el) => {
+			el.hidden = false;
+		});
+		form.querySelector('[data-fa-filters-preset-confirm]').hidden = true;
+	});
+}
+
 document.addEventListener('hidden.bs.dropdown', (e) => {
 	const menu = menuOf(e.target);
+	if (menu?.matches('[data-part="sets"]')) {
+		resetPresetList(menu);
+	}
 	if (menu?.matches('.fa-filters-panel')) {
+		menu.querySelectorAll('select.tomselected').forEach((select) => select.tomselect.close());
 		returnField(menu);
 		returnHome(menu);
 		const saveMenu = menu.querySelector('[data-fa-filters-save-menu]');
@@ -683,6 +845,7 @@ document.addEventListener('shown.bs.dropdown', (e) => {
 	if (!panel) {
 		return;
 	}
+	updateFieldClears(panel);
 	panel.querySelectorAll('[data-fa-filters-range]').forEach(initRange);
 	const focusKey = panel._faFiltersFocus;
 	panel._faFiltersFocus = null;
@@ -692,14 +855,7 @@ document.addEventListener('shown.bs.dropdown', (e) => {
 		setTimeout(() => item.classList.remove('is-focused'), 1400);
 		item.scrollIntoView({ block: 'nearest' });
 	}
-	// Nabídka Tom Selectu pod polem v toku panelu, ne uvnitř orámovaného pole (dropdownParent nejde předat atributem)
-	panel.querySelectorAll('select.tomselected').forEach((select) => {
-		const { wrapper, dropdown } = select.tomselect;
-		if (dropdown.parentElement === wrapper) {
-			wrapper.after(dropdown);
-		}
-		dropdown._faTomSelect = select.tomselect;
-	});
+	panel.querySelectorAll('select.tomselected').forEach((select) => floatTomSelect(select.tomselect));
 	// V panelu všech filtrů fokus na panel nebo pole z čipu: první pole by rozbalilo Tom Select přes ostatní filtry
 	if (panel.matches('[data-part="more-filters"]')) {
 		(item ?? panel).focus();
@@ -709,7 +865,44 @@ document.addEventListener('shown.bs.dropdown', (e) => {
 	(first?.tomselect?.control_input ?? first)?.focus();
 });
 
+// Seznam Tom Selectu v panelu plave nad oknem (panel má overflow: hidden a seznam by ořízl); v body je jen po dobu
+// otevření, po zavření se vrátí do pole - překreslený panel by jinak v body nechal osiřelé seznamy
+function floatTomSelect(tomSelect) {
+	if (tomSelect._faFloating) {
+		return;
+	}
+	tomSelect._faFloating = true;
+	tomSelect.dropdown._faTomSelect = tomSelect;
+	tomSelect.dropdown.classList.add('fa-filters-ts-dropdown');
+	tomSelect.on('dropdown_open', () => {
+		tomSelect.settings.dropdownParent = 'body';
+		document.body.append(tomSelect.dropdown);
+		tomSelect.positionDropdown();
+		// Při otevření panelu se seznam rozbalí dřív, než Popper panel umístí
+		requestAnimationFrame(() => tomSelect.isOpen && tomSelect.positionDropdown());
+	});
+	tomSelect.on('dropdown_close', () => {
+		tomSelect.settings.dropdownParent = null;
+		tomSelect.wrapper.append(tomSelect.dropdown);
+	});
+}
+
+// Tom Select přepočítá pozici jen při posunu okna, ne při posunu obsahu panelu
+document.addEventListener('scroll', (e) => {
+	if (!(e.target instanceof Element) || !e.target.closest(PANEL)) {
+		return;
+	}
+	document.querySelectorAll('body > .fa-filters-ts-dropdown').forEach((dropdown) => {
+		dropdown._faTomSelect?.positionDropdown();
+	});
+}, { capture: true, passive: true });
+
 document.addEventListener('hide.bs.dropdown', (e) => {
+	// Klik do seznamu Tom Selectu (je v body) není klik mimo panel
+	if (e.clickEvent?.composedPath().some((el) => el instanceof Element && el.matches('.fa-filters-ts-dropdown'))) {
+		e.preventDefault();
+		return;
+	}
 	const panel = e.target.matches(TOGGLE) ? panelOf(e.target) : null;
 	if (panel && panel.id !== submittedFrom && panel._faFiltersValues) {
 		restore(panel, panel._faFiltersValues);

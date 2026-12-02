@@ -16,48 +16,60 @@
 {define toolbar-settings}
 	{if $control->canHideColumns()}
 		{var $_dialogId = $control->getFullName() . '-columns'}
-		<button type="button" class="btn btn-outline-secondary d-none d-sm-inline-flex align-items-center gap-1" data-part="columns"
+		<button type="button" class="btn btn-outline-primary d-none d-sm-inline-flex align-items-center gap-1" data-part="cols-toggle"
 			data-bs-toggle="modal" data-bs-target="#{$_dialogId}"
 		><i class="fa-solid fa-table-columns" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.columns}</button>
+		{var $_locked = $control->getLockedColumn()}
+		{var $_columns = $control->getOrderedColumns()}
 		<div class="modal fade" id="{$_dialogId}" tabindex="-1" aria-labelledby="{$_dialogId}-title" aria-hidden="true" data-part="columns-dialog"
 			data-fa-filters-columns-save="{link saveColumns!}"
 		>
-			<div class="modal-dialog modal-dialog-scrollable modal-lg modal-fullscreen-sm-down">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down fa-filters-columns-dialog">
 				<div class="modal-content">
 					<div class="modal-header">
-						<h2 class="modal-title h5" id="{$_dialogId}-title">{_fcadmin.datagrid.columnFilters.columns}</h2>
-						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{_fcadmin.datagrid.columnFilters.close}"></button>
+						<div class="fa-filters-columns-head">
+							<h2 class="modal-title h5" id="{$_dialogId}-title">{_fcadmin.datagrid.columnFilters.columns}</h2>
+							<p class="fa-filters-columns-hint">{_fcadmin.datagrid.columnFilters.columnsHint}</p>
+						</div>
+						<button type="button" class="btn btn-icon btn-sm btn-outline-secondary" data-bs-dismiss="modal" aria-label="{_fcadmin.datagrid.columnFilters.close}"
+						><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
 					</div>
 					<div class="modal-body">
+						<p class="fa-filters-columns-count" data-fa-filters-columns-count data-template="{_fcadmin.datagrid.columnFilters.columnsShown, [shown => '%shown%', total => count($_columns)]}"></p>
 						<ol class="fa-filters-columns">
-							{foreach $control->getOrderedColumns() as $_key => $_column}
+							{foreach $_columns as $_key => $_column}
 								{var $_title = $control->getColumnTitle($_key)}
-								{var $_visible = !$control->isColumnHiddenBySettings($_key)}
+								{var $_isLocked = $_key === $_locked}
+								{var $_visible = $_isLocked || !$control->isColumnHiddenBySettings($_key)}
 								{var $_width = $control->getColumnWidth($_key)}
 								{var $_id = $_dialogId . '-' . $iterator->counter}
-								<li n:class="fa-filters-column, !$_visible ? is-hidden" data-fa-filters-column-key="{$_key}">
-									<div class="form-check">
-										<input class="form-check-input" type="checkbox" id="{$_id}" n:attr="checked => $_visible" data-fa-filters-column-visible>
-										<label class="form-check-label" for="{$_id}">{$_title}</label>
-									</div>
-									<div class="btn-group btn-group-sm d-none d-sm-inline-flex" role="radiogroup" aria-label="{_fcadmin.datagrid.columnFilters.columnWidth, [column => $_title]}">
+								<li n:class="fa-filters-column, $_isLocked ? is-locked, !$_visible ? is-hidden" data-fa-filters-column-key="{$_key}"
+									data-fa-filters-column-default="{$control->getDefaultColumnPosition($_key)}" data-fa-filters-column-default-visible="{$_isLocked || !$_column->getDefaultHide() ? 1 : 0}"
+								>
+									{if $_isLocked}
+										<span class="fa-filters-column-lock" tabindex="0" data-bs-toggle="tooltip" data-bs-title="{_fcadmin.datagrid.columnFilters.columnLocked}"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
+									{else}
+										<button type="button" class="fa-filters-column-grip" data-grip="{$_key}" title="{_fcadmin.datagrid.columnFilters.gripTitle}"
+											aria-label="{_fcadmin.datagrid.columnFilters.gripLabel, [column => $_title]}"
+										><i class="fa-solid fa-grip-vertical" aria-hidden="true"></i></button>
+									{/if}
+									<input class="form-check-input" type="checkbox" id="{$_id}" n:attr="checked => $_visible, disabled => $_isLocked, aria-label => $_isLocked ? $control->getTranslator()->translate('fcadmin.datagrid.columnFilters.columnAlwaysShown', [column => $_title])" data-fa-filters-column-visible>
+									<label class="fa-filters-column-label" for="{$_id}">{$_title}</label>
+									<div class="btn-group btn-group-sm view-switch d-none d-sm-inline-flex" role="radiogroup" aria-label="{_fcadmin.datagrid.columnFilters.columnWidth, [column => $_title]}">
 										{foreach ['narrow', 'auto', 'wide'] as $_option}
 											<input type="radio" class="btn-check" name="{$_id}-width" id="{$_id}-{$_option}" value="{$_option}" autocomplete="off" n:attr="checked => $_width === $_option" data-fa-filters-column-width>
 											<label class="btn btn-outline-secondary" for="{$_id}-{$_option}">{_'fcadmin.datagrid.columnFilters.width.' . $_option}</label>
 										{/foreach}
-									</div>
-									<div class="d-flex gap-1">
-										<button type="button" class="fa-filters-icon-btn" data-fa-filters-column-move="-1" aria-label="{_fcadmin.datagrid.columnFilters.moveUp, [column => $_title]}"><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button>
-										<button type="button" class="fa-filters-icon-btn" data-fa-filters-column-move="1" aria-label="{_fcadmin.datagrid.columnFilters.moveDown, [column => $_title]}"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
 									</div>
 								</li>
 							{/foreach}
 						</ol>
 					</div>
 					<div class="modal-footer">
-						<button type="button" class="fa-filters-link me-auto" data-fa-filters-columns-all>{_fcadmin.datagrid.columnFilters.showAll}</button>
-						<button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">{_fcadmin.datagrid.columnFilters.cancel}</button>
-						<button type="button" class="btn btn-primary px-4" data-fa-filters-columns-apply>{_fcadmin.datagrid.columnFilters.apply}</button>
+						<button type="button" class="btn btn-sm btn-ghost" data-fa-filters-columns-all>{_fcadmin.datagrid.columnFilters.showAll}</button>
+						<button type="button" class="btn btn-sm btn-ghost me-auto" data-fa-filters-columns-reset>{_fcadmin.datagrid.columnFilters.resetColumns}</button>
+						<button type="button" class="btn btn-sm btn-outline-primary" data-bs-dismiss="modal">{_fcadmin.datagrid.columnFilters.cancel}</button>
+						<button type="button" class="btn btn-sm btn-primary" data-part="apply" data-fa-filters-columns-apply>{_fcadmin.datagrid.columnFilters.apply}</button>
 					</div>
 				</div>
 			</div>
@@ -113,17 +125,29 @@
 	{var $_panelFilters = $control->getPanelFilters($switcherValues, $periodFilters)}
 	{var $_chips = $control->getFilterChips($_panelFilters)}
 	{var $_preset = $control->hasPresets() ? $control->getActivePreset() : null}
-	<div n:if="$_chips || $_preset" class="fa-filters-active" data-part="active">
-		<span n:if="$_preset" class="fa-filters-active-set" data-part="set-token">
-			<i class="fa-solid fa-bookmark" aria-hidden="true"></i>
-			<span class="fa-filters-active-set-name">{$_preset->name}</span>
-			<span n:if="$control->isActivePresetModified()" class="fa-filters-active-set-state">{_fcadmin.datagrid.columnFilters.presets.modified}</span>
-			<a n:href="clearPreset!" class="ajax fa-filters-inline-btn" data-part="set-clear" aria-label="{_fcadmin.datagrid.columnFilters.presets.clear}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>
+	{var $_columnsChip = array_values(array_filter($_chips, fn($chip) => $chip->key === $control::COLUMNS_CHIP))[0] ?? null}
+	{var $_chips = array_values(array_filter($_chips, fn($chip) => $chip->key !== $control::COLUMNS_CHIP))}
+	<div n:if="$_chips || $_columnsChip || $_preset" class="fa-filters-active" data-part="active">
+		{* První oddíl: záložka, název sestavy · počet; bez sestavy jen počet *}
+		<span n:tag-if="$_preset" class="fa-filters-active-set" data-part="set-token">
+			{if $_preset}
+				<i class="fa-solid fa-bookmark" aria-hidden="true"></i>
+				<span class="fa-filters-active-set-name">{$_preset->name}</span>
+				<span class="fa-filters-active-set-sep" aria-hidden="true">·</span>
+			{/if}
+			<span class="fa-filters-count" role="status" aria-live="polite" data-part="count">
+				{include filter-count, count => $control->getFilteredCount(count($rows)), total => $control->getUnfilteredCount(), filtered => $control->isFilterActive()}
+			</span>
 		</span>
-		<span n:if="$_preset" class="fa-filters-divider" aria-hidden="true"></span>
-		<span class="fa-filters-count" role="status" aria-live="polite" data-part="count">
-			{include filter-count, count => $control->getFilteredCount(count($rows)), total => $control->getUnfilteredCount(), filtered => $control->isFilterActive()}
-		</span>
+		<span n:if="$_preset && ($_columnsChip || $_chips)" class="fa-filters-divider" aria-hidden="true"></span>
+		{if $_columnsChip}
+			<ul class="fa-filters-chips list-unstyled d-flex flex-wrap m-0" aria-label="{_fcadmin.datagrid.columnFilters.columnsChip.label}">
+				<li n:class="fa-filters-chip, $_columnsChip->state === 'unsaved' ? is-unsaved, $_columnsChip->state === 'removed' ? is-removed"
+					data-part="chip" data-filter-key="{$_columnsChip->key}" data-state="{$_columnsChip->state}"
+				>{include columns-chip, chip => $_columnsChip, preset => $_preset}</li>
+			</ul>
+			<span n:if="$_chips" class="fa-filters-divider" aria-hidden="true"></span>
+		{/if}
 		<ul n:if="$_chips" class="fa-filters-chips list-unstyled d-flex flex-wrap m-0" aria-label="{_fcadmin.datagrid.columnFilters.activeFilters}">
 			<li n:foreach="$_chips as $_chip" n:class="fa-filters-chip, $_chip->state === 'unsaved' ? is-unsaved, $_chip->state === 'removed' ? is-removed"
 				data-part="chip" data-filter-key="{$_chip->key}" data-state="{$_chip->state}"
@@ -139,7 +163,7 @@
 					><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></a>
 				{else}
 					{var $_hiddenNote = $_chip->isOnHiddenColumn() ? ('fcadmin.datagrid.columnFilters.hiddenColumn'|translate: [column => $control->getColumnTitle($_chip->column)]) : null}
-					{var $_stateNote = $_chip->state === 'unsaved' ? ('fcadmin.datagrid.columnFilters.presets.chipUnsaved'|translate: [name => $_preset->name]) : null}
+					{var $_stateNote = $_chip->state === 'unsaved' ? ($_preset ? ('fcadmin.datagrid.columnFilters.presets.chipUnsaved'|translate: [name => $_preset->name]) : ('fcadmin.datagrid.columnFilters.presets.chipUnsavedNone'|translate)) : null}
 					{* Tooltip bere HTML, hodnota z dat se proto escapuje zvlášť *}
 					{var $_tip = implode('<br>', array_map('htmlspecialchars', array_filter([$_chip->value, $_hiddenNote, $_stateNote])))}
 					<button type="button" class="fa-filters-chip-edit" aria-haspopup="dialog"
@@ -157,12 +181,45 @@
 				{/if}
 			</li>
 		</ul>
-		<a n:if="$_chips" n:href="resetFilter!" class="ajax btn btn-xs btn-ghost fa-filters-clear-all" data-part="clear-all">{_fcadmin.datagrid.columnFilters.clearAll}</a>
-		<div n:if="$control->hasPresets()" class="fa-filters-active-end">{include preset-save}</div>
+		<a n:if="array_filter($_chips, fn($chip) => $chip->state !== 'removed')" n:href="clearFilters!" class="ajax btn btn-xs btn-ghost fa-filters-clear-all" data-part="clear-all">{_fcadmin.datagrid.columnFilters.clearAll}</a>
+		<div n:if="$control->hasPresets()" class="fa-filters-active-end">
+			{include preset-save}
+			<a n:if="$_preset" n:href="clearPreset!" class="ajax fa-filters-set-close" data-part="set-clear" aria-label="{_fcadmin.datagrid.columnFilters.presets.clear}"
+				data-bs-toggle="tooltip" data-bs-title="{_fcadmin.datagrid.columnFilters.presets.clearHint}"
+			><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>
+		</div>
 	</div>
 	</div>
 
 	{if $hasGroupActions}{include bulk-bar}{/if}
+{/define}
+
+{* Čip Sloupce: otevře dialog Sloupce, křížek vrátí sloupce sestavy (neuložená změna) nebo výchozí, ↺ vrátí sloupce sestavy *}
+{define columns-chip}
+	{var $_dialog = '#' . $control->getFullName() . '-columns'}
+	{if $chip->state === 'removed'}
+		{var $_tip = htmlspecialchars(('fcadmin.datagrid.columnFilters.columnsChip.removed'|translate))}
+		<span class="fa-filters-chip-edit" tabindex="0" data-bs-toggle="tooltip" data-bs-title="{$_tip}">
+			<span class="fa-filters-chip-label">{$chip->label}:</span>
+			<span class="fa-filters-chip-value">{$chip->value}</span>
+		</span>
+		<a n:href="resetColumns!" class="ajax fa-filters-inline-btn" data-part="chip-restore"
+			aria-label="{_fcadmin.datagrid.columnFilters.columnsChip.restore}"
+		><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></a>
+	{else}
+		{var $_stateNote = $chip->state === 'unsaved' ? ($preset ? ('fcadmin.datagrid.columnFilters.presets.chipUnsaved'|translate: [name => $preset->name]) : ('fcadmin.datagrid.columnFilters.presets.chipUnsavedNone'|translate)) : null}
+		{var $_tip = implode('<br>', array_map('htmlspecialchars', array_filter([$chip->value, $_stateNote])))}
+		<button type="button" class="fa-filters-chip-edit" aria-haspopup="dialog" data-bs-target="{$_dialog}" data-fa-filters-columns-open
+			aria-label="{_fcadmin.datagrid.columnFilters.columnsChip.edit, [value => $chip->value]}"
+			data-bs-toggle="tooltip" data-bs-title="{$_tip}"
+		>
+			<span class="fa-filters-chip-label">{$chip->label}:</span>
+			<span class="fa-filters-chip-value">{$chip->value}</span>
+		</button>
+		<a n:href="resetColumns!" class="ajax fa-filters-inline-btn" data-part="chip-remove"
+			aria-label="{_($chip->state === 'unsaved' && $preset ? 'fcadmin.datagrid.columnFilters.columnsChip.resetPreset' : 'fcadmin.datagrid.columnFilters.columnsChip.resetDefault')}"
+		><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>
+	{/if}
 {/define}
 
 {* Ikona všech filtrů v hledání (bez hledání tlačítko Filtry v liště) a panel všech filtrů. Panel je domovem všech
@@ -177,7 +234,7 @@
 		<button type="button" n:class="$_inSearch ? fa-filters-search-btn : 'btn btn-outline-primary', fa-filters-all-toggle, $_active ? is-active"
 			data-part="toggle" data-fa-filters-column="{$control::MORE_FILTERS}"
 			data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-haspopup="dialog" aria-controls="{$_panelId}"
-			aria-label="{_fcadmin.datagrid.columnFilters.allFilters}"
+			aria-label="{_fcadmin.datagrid.columnFilters.allFilters}" title="{_fcadmin.datagrid.columnFilters.allFilters}"
 		>
 			<i class="fa-solid fa-sliders" aria-hidden="true"></i>
 			<span n:if="!$_inSearch">{_fcadmin.datagrid.columnFilters.filters}</span>
@@ -199,6 +256,7 @@
 									<a n:if="$_section === 'hidden'" n:href="showColumn!, column => $control->getFilterColumn($_filter)" class="ajax btn btn-xs btn-ghost" data-part="show-column"
 									><i class="fa-solid fa-eye" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.showColumn}</a>
 									<button type="button" class="btn btn-xs btn-ghost" data-part="field-clear" data-fa-filters-field-clear
+										n:attr="data-fa-filters-keep => $control->isDefaultFilterToggle($_key) ?: null"
 									>{_($control->isDefaultFilterToggle($_key) ? 'fcadmin.datagrid.columnFilters.restoreDefault' : 'fcadmin.datagrid.columnFilters.clearField')}</button>
 								</div>
 								{include filter-field, filter => $_filter, input => $_form['filter'][$_key], showLabel => false}
@@ -323,54 +381,92 @@
 			data-fa-filters-fulltext => $control::FULLTEXT_MIN_LENGTH,
 			data-autosubmit => null, data-autosubmit-change => null}
 		<button type="button" class="fa-filters-search-btn" data-fa-filters-search-clear n:attr="hidden => (string) $input->getValue() === ''"
-			aria-label="{_fcadmin.datagrid.columnFilters.searchClear}"
+			aria-label="{_fcadmin.datagrid.columnFilters.searchClear}" data-bs-toggle="tooltip" data-bs-title="{_fcadmin.datagrid.columnFilters.searchClear}"
 		><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
 		{if $allFilters}{include all-filters-snippet}{/if}
 	</div>
 {/define}
 
+{* Seznam sestav: Bez sestavy, moje a sdílené sestavy; tužka vymění obsah téhož dropdownu za úpravu sestavy *}
 {define preset-list}
 	{var $_own = array_filter($control->getPresets(), fn($preset) => $preset->own)}
 	{var $_shared = array_filter($control->getPresets(), fn($preset) => !$preset->own)}
-	<div class="dropdown-menu fa-filters-panel" id="{$setsId}" role="dialog" aria-labelledby="{$setsId}-title" data-part="sets" data-fa-filters-panel>
-		<div class="fa-filters-panel-head"><p class="fa-filters-panel-title" id="{$setsId}-title">{_fcadmin.datagrid.columnFilters.presets.title}</p></div>
-		<div class="fa-filters-panel-body" role="radiogroup" aria-labelledby="{$setsId}-title">
-			<p n:if="!$_own && !$_shared" class="fa-filters-panel-note m-0">{_fcadmin.datagrid.columnFilters.presets.empty}</p>
+	<div class="dropdown-menu dropdown-menu-actions fa-filters-sets" id="{$setsId}" role="dialog" aria-label="{_fcadmin.datagrid.columnFilters.presets.title}" data-part="sets" data-fa-filters-panel>
+		<div class="fa-filters-sets-list" data-fa-filters-sets-list>
+			{if $active}
+				<a n:href="clearPreset!" class="ajax dropdown-item fa-filters-set-pick" data-part="set-none">
+					<span class="fa-filters-set-check"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
+					<span class="dropdown-item-label">{_fcadmin.datagrid.columnFilters.presets.none}</span>
+				</a>
+			{else}
+				<button type="button" class="dropdown-item fa-filters-set-pick is-selected" data-part="set-none" data-fa-filters-preset-cancel>
+					<span class="fa-filters-set-check"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
+					<span class="dropdown-item-label">{_fcadmin.datagrid.columnFilters.presets.none}</span>
+				</button>
+			{/if}
+			<p n:if="!$_own && !$_shared" class="fa-filters-sets-empty">{_fcadmin.datagrid.columnFilters.presets.empty}</p>
 			{foreach ['mine' => $_own, 'shared' => $_shared] as $_section => $_items}
 				{continueIf !$_items}
-				<p class="fa-filters-section">{_'fcadmin.datagrid.columnFilters.presets.' . $_section}</p>
-				<ul class="list-unstyled m-0">
-					<li n:foreach="$_items as $_preset" class="fa-filters-set" data-part="set" data-fa-filters-preset-id="{$_preset->id}">
-						{var $_checked = $active && $active->id === $_preset->id}
-						<a n:href="applyPreset!, id => $_preset->id" class="ajax fa-filters-set-pick" role="radio" aria-checked="{$_checked ? 'true' : 'false'}">
-							<span class="fa-filters-set-check"><i n:if="$_checked" class="fa-solid fa-check" aria-hidden="true"></i></span>
-							<span class="min-w-0">
-								<span class="fa-filters-set-name">{$_preset->name}</span>
-								<span class="fa-filters-set-meta">
-									{if !$_preset->shared}{_fcadmin.datagrid.columnFilters.presets.private}{elseif $_preset->own}{_fcadmin.datagrid.columnFilters.presets.sharedOwn}{else}{_fcadmin.datagrid.columnFilters.presets.sharedBy, [author => $_preset->author]}{/if}
-								</span>
+				<div class="dropdown-header">{_'fcadmin.datagrid.columnFilters.presets.' . $_section}</div>
+				<div n:foreach="$_items as $_preset" class="fa-filters-set" data-part="set" data-fa-filters-preset-id="{$_preset->id}">
+					{var $_checked = $active && $active->id === $_preset->id}
+					{var $_search = is_string($_preset->filters['search'] ?? null) ? trim($_preset->filters['search']) : ''}
+					<a n:href="applyPreset!, id => $_preset->id" n:class="ajax, dropdown-item, fa-filters-set-pick, $_checked ? is-selected" aria-current="{$_checked ? 'true' : null}">
+						<span class="fa-filters-set-check"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
+						<span class="dropdown-item-label">
+							<span class="fa-filters-set-name">{$_preset->name}</span>
+							<span class="fa-filters-set-meta">
+								{if $_search !== ''}{_fcadmin.datagrid.columnFilters.presets.searching, [search => $_search]} · {/if}
+								{if !$_preset->shared}{_fcadmin.datagrid.columnFilters.presets.privateState}{elseif $_preset->own}{_fcadmin.datagrid.columnFilters.presets.sharedOwn}{else}{_fcadmin.datagrid.columnFilters.presets.sharedBy, [author => $_preset->author]}{/if}
 							</span>
-						</a>
-						<button n:if="$_preset->editable" type="button" class="fa-filters-icon-btn" data-fa-filters-preset-edit
-							aria-expanded="false" aria-label="{_fcadmin.datagrid.columnFilters.presets.edit, [name => $_preset->name]}"
-						><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
-						<div n:if="$_preset->editable" class="fa-filters-set-edit" hidden data-fa-filters-preset-form data-url="{link updatePreset!}" data-id="{$_preset->id}">
-							<label class="fa-filters-field-label" for="{$setsId}-{$_preset->id}-name">{_fcadmin.datagrid.columnFilters.presets.name}</label>
-							<input class="form-control" id="{$setsId}-{$_preset->id}-name" type="text" maxlength="100" value="{$_preset->name}" data-fa-filters-preset-name>
-							<div class="invalid-feedback" data-fa-filters-preset-error></div>
-							<div class="form-check form-switch">
-								<input class="form-check-input" type="checkbox" role="switch" id="{$setsId}-{$_preset->id}-shared" n:attr="checked => $_preset->shared" data-fa-filters-preset-shared>
-								<label class="form-check-label" for="{$setsId}-{$_preset->id}-shared">{_fcadmin.datagrid.columnFilters.presets.teamShared}</label>
-							</div>
-							<div class="d-flex align-items-center gap-2">
-								<a n:href="deletePreset!, id => $_preset->id" class="ajax fa-filters-link me-auto" data-fa-filters-confirm="{_fcadmin.datagrid.columnFilters.presets.deleteConfirm, [name => $_preset->name]}">{_fcadmin.datagrid.columnFilters.presets.delete}</a>
-								<button type="button" class="btn btn-primary btn-sm px-3" data-fa-filters-preset-save>{_fcadmin.datagrid.columnFilters.presets.save}</button>
-							</div>
-						</div>
-					</li>
-				</ul>
+						</span>
+					</a>
+					<button n:if="$_preset->editable" type="button" class="btn btn-icon btn-xs btn-outline-secondary fa-filters-set-edit-btn" data-fa-filters-preset-edit="{$setsId}-edit-{$_preset->id}"
+						aria-label="{_fcadmin.datagrid.columnFilters.presets.edit, [name => $_preset->name]}"
+						data-bs-toggle="tooltip" data-bs-title="{_fcadmin.datagrid.columnFilters.presets.edit, [name => $_preset->name]}"
+					><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
+				</div>
 			{/foreach}
 		</div>
+		{foreach $_own as $_preset}
+			{continueIf !$_preset->editable}
+			{var $_editId = $setsId . '-edit-' . $_preset->id}
+			<div class="fa-filters-set-edit" id="{$_editId}" hidden data-fa-filters-preset-form data-url="{link updatePreset!}" data-id="{$_preset->id}">
+				<div class="fa-filters-set-edit-head">
+					<button type="button" class="btn btn-icon btn-xs btn-outline-secondary" data-fa-filters-preset-back aria-label="{_fcadmin.datagrid.columnFilters.presets.back}"
+					><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
+					<h6 class="mb-0">{_fcadmin.datagrid.columnFilters.presets.editTitle}</h6>
+				</div>
+				<div data-fa-filters-preset-fields>
+					<label class="fa-filters-field-label" for="{$_editId}-name">{_fcadmin.datagrid.columnFilters.presets.name}</label>
+					<input class="form-control form-control-sm" id="{$_editId}-name" type="text" maxlength="100" value="{$_preset->name}" data-fa-filters-preset-name>
+					<div class="invalid-feedback" data-fa-filters-preset-error></div>
+				</div>
+				<fieldset data-fa-filters-preset-fields>
+					<legend class="fa-filters-field-label">{_fcadmin.datagrid.columnFilters.presets.visibility}</legend>
+					<div class="form-check">
+						<input class="form-check-input" type="radio" name="{$_editId}-visibility" id="{$_editId}-private" value="0" n:attr="checked => !$_preset->shared">
+						<label class="form-check-label" for="{$_editId}-private">{_fcadmin.datagrid.columnFilters.presets.private}</label>
+					</div>
+					<div class="form-check">
+						<input class="form-check-input" type="radio" name="{$_editId}-visibility" id="{$_editId}-shared" value="1" n:attr="checked => $_preset->shared" data-fa-filters-preset-shared>
+						<label class="form-check-label" for="{$_editId}-shared">{_fcadmin.datagrid.columnFilters.presets.teamShared}</label>
+					</div>
+				</fieldset>
+				<div class="fa-filters-set-edit-actions" data-fa-filters-preset-fields>
+					<button type="button" class="btn btn-sm btn-outline-danger" data-fa-filters-preset-delete-ask
+					><i class="fa-solid fa-trash-can" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.presets.deleteShort}</button>
+					<button type="button" class="btn btn-sm btn-primary" data-fa-filters-preset-save>{_fcadmin.datagrid.columnFilters.presets.save}</button>
+				</div>
+				<div class="fa-filters-set-confirm" hidden data-fa-filters-preset-confirm>
+					<p class="m-0">{_fcadmin.datagrid.columnFilters.presets.deleteConfirm, [name => $_preset->name]}</p>
+					<div class="fa-filters-set-edit-actions">
+						<button type="button" class="btn btn-sm btn-ghost" data-fa-filters-preset-delete-back>{_fcadmin.datagrid.columnFilters.presets.back}</button>
+						<a n:href="deletePreset!, id => $_preset->id" class="ajax btn btn-sm btn-danger" data-part="set-delete">{_fcadmin.datagrid.columnFilters.presets.delete}</a>
+					</div>
+				</div>
+			</div>
+		{/foreach}
 	</div>
 {/define}
 
@@ -381,7 +477,7 @@
 	<div class="dropdown">
 		<button type="button" class="btn btn-outline-secondary d-none d-sm-inline-flex align-items-center gap-1" id="{$_exportId}-toggle" data-part="export"
 			data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-offset="0,8" aria-expanded="false" aria-haspopup="dialog" aria-controls="{$_exportId}"
-		><i class="fa-solid fa-download" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.export.button}</button>
+		><i class="fa-solid fa-file-export" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.export.button}</button>
 		<div class="dropdown-menu dropdown-menu-end fa-filters-panel" id="{$_exportId}" role="dialog" aria-labelledby="{$_exportId}-title" data-part="export-panel" data-fa-filters-panel
 			data-fa-filters-export="{link exportGrid!}" data-param-format="{$control->getParameterId('format')}" data-param-visible="{$control->getParameterId('visible')}"
 		>
@@ -441,17 +537,18 @@
 					<button type="button" class="btn btn-outline-primary" data-part="set-overwrite" data-fa-filters-preset-overwrite="{$_active->id}" data-url="{link savePreset!}"
 						data-bs-toggle="tooltip" data-bs-title="{_fcadmin.datagrid.columnFilters.presets.saveChanges, [name => $_active->name]}"
 					><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.presets.saveChangesShort}</button>
-					<button type="button" class="btn btn-outline-primary dropdown-toggle dropdown-toggle-split" id="{$_saveId}-toggle" data-part="set-save-toggle"
+					<button type="button" class="btn btn-outline-primary dropdown-toggle fa-filters-split" id="{$_saveId}-toggle" data-part="set-save-toggle"
 						data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-offset="0,6" aria-expanded="false" aria-haspopup="menu" aria-controls="{$_saveId}"
 						aria-label="{_fcadmin.datagrid.columnFilters.presets.moreSave}"
-					></button>
+					><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
 					{include preset-save-menu, active => $_active, saveId => $_saveId, search => $_search}
 				</div>
 			{else}
-				<a n:href="applyPreset!, id => $_active->id" class="ajax btn btn-ghost" data-part="set-discard">{_fcadmin.datagrid.columnFilters.presets.discard}</a>
+				<a n:href="applyPreset!, id => $_active->id, discard => true" class="ajax btn btn-ghost" data-part="set-discard">{_fcadmin.datagrid.columnFilters.presets.discard}</a>
 				<button type="button" class="btn btn-outline-primary" id="{$_saveId}-toggle" data-part="set-save-toggle"
 					data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-offset="0,6" aria-expanded="false" aria-haspopup="dialog" aria-controls="{$_saveId}"
-				>{_fcadmin.datagrid.columnFilters.presets.saveAsNewShort}</button>
+					title="{_fcadmin.datagrid.columnFilters.presets.sharedReadonly}"
+				><i class="fa-solid fa-plus" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.presets.saveAsNewShort}</button>
 				{include preset-save-menu, active => $_active, saveId => $_saveId, search => $_search}
 			{/if}
 		</div>
@@ -461,10 +558,10 @@
 {* Panel uložení sestavy: u mé upravené sestavy nejdřív nabídka, formulář nové sestavy až po Uložit jako novou *}
 {define preset-save-menu}
 	{var $_withMenu = $active && $active->editable}
-	<div class="dropdown-menu dropdown-menu-end fa-filters-panel fa-filters-save" id="{$saveId}" role="dialog" aria-labelledby="{$saveId}-title" data-part="set-save" data-fa-filters-panel>
+	<div n:class="dropdown-menu, dropdown-menu-end, fa-filters-panel, fa-filters-save, $_withMenu ? dropdown-menu-actions" id="{$saveId}" role="dialog" aria-labelledby="{$saveId}-title" data-part="set-save" data-fa-filters-panel>
 		<ul n:if="$_withMenu" class="list-unstyled m-0" data-fa-filters-save-menu>
-			<li><button type="button" class="dropdown-item fa-filters-more-item" data-fa-filters-save-as><i class="fa-solid fa-plus fa-fw" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.presets.saveAsNewMenu}</button></li>
-			<li><a n:href="applyPreset!, id => $active->id" class="ajax dropdown-item fa-filters-more-item" data-part="set-discard"><i class="fa-solid fa-rotate-left fa-fw" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.presets.discard}</a></li>
+			<li><button type="button" class="dropdown-item" data-fa-filters-save-as><i class="fa-solid fa-plus" aria-hidden="true"></i><span class="dropdown-item-label">{_fcadmin.datagrid.columnFilters.presets.saveAsNewMenu}</span></button></li>
+			<li><a n:href="applyPreset!, id => $active->id, discard => true" class="ajax dropdown-item" data-part="set-discard"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span class="dropdown-item-label">{_fcadmin.datagrid.columnFilters.presets.discard}</span></a></li>
 		</ul>
 		<div class="fa-filters-save-form" data-fa-filters-preset-save-form data-url="{link savePreset!}" n:attr="hidden => $_withMenu">
 			<div class="fa-filters-panel-head">
@@ -516,7 +613,7 @@
 					</li>
 					<li n:if="$control->hasExportPanel()">
 						<button type="button" class="dropdown-item fa-filters-more-item" data-fa-filters-show="{$control->getFullName()}-export-toggle">
-							<i class="fa-solid fa-download fa-fw" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.export.title}
+							<i class="fa-solid fa-file-export fa-fw" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.export.title}
 						</button>
 					</li>
 					{if !$control->hasExportPanel()}
@@ -619,7 +716,8 @@
 			</div>
 		{elseif $_type === 'checkbox'}
 			<div class="form-check" data-part="field-control">
-				{input $input, class => 'form-check-input', data-autosubmit => null, data-autosubmit-change => null}
+				{* {input} u zaškrtávátka vrací celý <label><input>text</label>, popisek je hned pod ním *}
+				{$input->getControlPart()->addAttributes(['class' => 'form-check-input', 'data-autosubmit' => null, 'data-autosubmit-change' => null])}
 				<label class="form-check-label" for="{$input->getHtmlId()}">{$_label}</label>
 			</div>
 		{else}
@@ -664,7 +762,7 @@
 						title => $control->getColumnTitle($key),
 						filter => $_filter,
 						column => $key,
-						canHide => $control->canHideColumns() && !$iterator->first
+						canHide => $control->canHideColumns() && $key !== $control->getLockedColumn()
 					}
 				{else}
 					{ifset #$col_header}
@@ -689,7 +787,7 @@
 				<div class="fa-filters-empty" data-part="empty-state">
 					<i class="fa-solid fa-filter fa-filters-empty-icon" aria-hidden="true"></i>
 					<p class="fa-filters-empty-title">{_fcadmin.datagrid.columnFilters.emptyTitle}</p>
-					<a n:href="resetFilter!" class="ajax btn btn-outline-primary" data-part="reset">{_fcadmin.datagrid.columnFilters.clearAllFilters}</a>
+					<a n:href="resetFilter!" class="ajax btn btn-sm btn-outline-primary" data-part="reset">{_fcadmin.datagrid.columnFilters.clearAllFilters}</a>
 				</div>
 			{else}
 				{ifset $customNoItemFoundMessage}

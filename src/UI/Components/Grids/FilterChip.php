@@ -13,7 +13,7 @@ final class FilterChip
 	/** Hodnota je stejná jako ve vybrané sestavě */
 	public const string STATE_SAVED = 'saved';
 
-	/** Filtr ve vybrané sestavě není nebo má jinou hodnotu */
+	/** Filtr ve vybrané sestavě není nebo má jinou hodnotu, bez vybrané sestavy každý */
 	public const string STATE_UNSAVED = 'unsaved';
 
 	/** Filtr je ve vybrané sestavě, uživatel ho odebral (hodnota je ze sestavy) */

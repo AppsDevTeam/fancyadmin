@@ -158,18 +158,24 @@ form:has(> .fa-filters-bar) {
 		display: none;
 	}
 
-	// Od tabulky nebo pruhu filtrů 16 px jako lišta klasického gridu (11 + gap 5), pruh od tabulky stejně
+	// Lišta od pruhu filtrů nebo tabulky 8 px (3 + gap 5), pruh od tabulky stejně
 	> .fa-filters-bar,
 	> [id$='-columnFiltersActive'] {
-		margin-bottom: 11px;
+		margin-bottom: 3px;
 	}
 }
 
-// Přilepená lišta (načítání při scrollu) má nad sebou 16 px jako hlavička stránky; podklad 10 px dole z _datagrid.scss
+// Přilepená lišta (načítání při scrollu) má nad sebou 16 px jako hlavička stránky, pod sebou 8 px (podklad 2 + 1 + gap 5)
 .datagrid-infinite-scroll form:has(> .fa-filters-bar) > .fa-filters-bar {
 	margin-top: -16px;
 	margin-bottom: 1px;
 	padding-top: 16px;
+	padding-bottom: 2px;
+}
+
+// Víc gridů na stránce: přilepená lišta dalšího gridu by překryla otevřený panel předchozího
+.datagrid-infinite-scroll .fa-filters-bar:has(.dropdown-menu.show) {
+	z-index: 21;
 }
 
 .fa-filters-count {
@@ -187,11 +193,10 @@ form:has(> .fa-filters-bar) {
 .fa-filters-search {
 	position: relative;
 	display: flex;
-	flex: 1 1 26rem;
+	flex: 0 1 26.25rem;
 	align-items: center;
 	gap: .25rem;
-	min-width: 16rem;
-	max-width: 48rem;
+	min-width: 16.25rem;
 	min-height: var(--fa-filters-search-height);
 	padding: 0 .3125rem 0 1rem;
 	// Barvy jako ostatní pole (.form-control), rámeček a pozadí kreslí obal, pole uvnitř je průhledné
@@ -298,7 +303,7 @@ form:has(> .fa-filters-bar) {
 
 // Výběr sestavy v liště
 .fa-filters-picker {
-	max-width: 16rem;
+	max-width: 18.75rem;
 }
 
 .fa-filters-picker-text {
@@ -360,7 +365,8 @@ form:has(> .fa-filters-bar) {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: .375rem .5rem;
+	// Mezery mezi oddíly, oddělovači a čipy dává jen gap, prvky nemají vlastní okraje
+	gap: .5rem;
 	min-height: 2.875rem;
 	padding: .375rem .5rem .375rem .75rem;
 	border: 1px solid var(--fa-border);
@@ -391,15 +397,15 @@ form:has(> .fa-filters-bar) {
 	white-space: nowrap;
 }
 
-.fa-filters-active-set-state {
+.fa-filters-active-set-sep {
 	color: var(--fa-text-muted);
-	white-space: nowrap;
 }
 
 .fa-filters-divider {
+	flex: 0 0 auto;
 	width: 1px;
 	height: 1.25rem;
-	background: var(--fa-line);
+	background: var(--fa-border);
 }
 
 .fa-filters-chips {
@@ -451,9 +457,35 @@ form:has(> .fa-filters-bar) {
 	white-space: nowrap;
 }
 
-// Uložení sestavy vpravo v pruhu
+// Uložení sestavy vpravo v pruhu, za ním Zavřít sestavu
 .fa-filters-active-end {
+	display: flex;
+	align-items: center;
+	gap: .5rem;
 	margin-left: auto;
+}
+
+// Ikonová akce v pruhu: bez podkladu, rámečku a zaoblení, při najetí jen barva
+.fa-filters-set-close {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 2rem;
+	height: 2rem;
+	color: var(--fa-text-muted);
+	font-size: .875rem;
+	text-decoration: none;
+
+	&:hover {
+		color: var(--primaryColor);
+		text-decoration: none;
+	}
+
+	&:focus-visible {
+		outline: 0;
+		box-shadow: 0 0 0 .1875rem var(--bs-focus-ring-color);
+	}
 }
 
 .fa-filters-saved {
@@ -469,6 +501,23 @@ form:has(> .fa-filters-bar) {
 // Obal formuláře uložení se dá schovat, jeho části jsou ale přímo části panelu
 .fa-filters-save-form {
 	display: contents;
+}
+
+// Panel uložení je jeden sloupec bez čar (nadpis, pole, tlačítko)
+.fa-filters-save-form > .fa-filters-panel-head {
+	min-height: 0;
+	padding: .75rem .875rem 0;
+	border-bottom: 0;
+}
+
+.fa-filters-save-form > .fa-filters-panel-body {
+	gap: .625rem;
+	padding: .625rem .875rem 0;
+}
+
+.fa-filters-save-form > .fa-filters-panel-foot {
+	padding: .625rem .875rem .75rem;
+	border-top: 0;
 }
 
 // Čip proti vybrané sestavě: neuložený filtr čárkovaný, odebraný přeškrtnutý s vrácením
@@ -655,6 +704,14 @@ form:has(> .fa-filters-bar) {
 	}
 }
 
+.fa-filters-section {
+	color: var(--fa-text-muted);
+	font-size: .75rem;
+	font-weight: 600;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+}
+
 .fa-filters-group > .fa-filters-section {
 	margin: 0;
 	padding: .875rem 1rem .125rem;
@@ -719,31 +776,17 @@ form:has(> .fa-filters-bar) {
 	font-weight: 600;
 }
 
-// Tom Select uvnitř panelu: nabídka je v toku panelu (rozšíří panel, nepřekrývá patičku)
-.fa-filters-panel .ts-dropdown {
-	position: static;
-	margin-top: .375rem;
-	border-color: var(--fa-border);
-	border-radius: var(--bs-border-radius-sm);
-	background: var(--fa-surface);
-	box-shadow: none;
-	color: var(--fa-text);
-}
-
-.fa-filters-panel .ts-dropdown .ts-dropdown-content {
+// Seznam Tom Selectu z panelu filtrů (po dobu otevření v body, columnFilters.js)
+.fa-filters-ts-dropdown .ts-dropdown-content {
 	max-height: 16rem;
 }
 
-.fa-filters-panel .ts-dropdown .active {
+.fa-filters-ts-dropdown .active {
 	background: var(--fa-surface-hover);
 	color: var(--fa-text);
 }
 
-.fa-filters-panel .ts-wrapper.multi + .ts-dropdown .optgroup-header {
-	cursor: pointer;
-}
-
-.fa-filters-panel .ts-dropdown .optgroup-header {
+.fa-filters-ts-dropdown .optgroup-header {
 	background: var(--fa-surface);
 	color: var(--fa-text-muted);
 	font-size: .75rem;
@@ -852,73 +895,114 @@ form:has(> .fa-filters-bar) {
 	font-weight: 600;
 }
 
-// Seznam uložených sestav [data-part="sets"]
-.fa-filters-set {
-	display: flex;
-	align-items: center;
-	gap: .25rem;
-	border-radius: var(--bs-border-radius-sm);
+// Seznam uložených sestav [data-part="sets"] (menu akcí), úprava sestavy ve stejném dropdownu
+.fa-filters-sets {
+	--bs-dropdown-min-width: 0;
+	width: 18.75rem;
+	max-width: calc(100vw - 2rem);
 }
 
-.fa-filters-set:hover {
-	background: var(--fa-surface-hover);
+.fa-filters-sets-empty {
+	margin: 0;
+	padding: .75rem 1rem;
+	color: var(--fa-text-muted);
+	font-size: .8125rem;
+}
+
+.fa-filters-set {
+	position: relative;
 }
 
 .fa-filters-set-pick {
-	display: flex;
-	flex: 1 1 auto;
-	align-items: center;
-	gap: .625rem;
-	min-width: 0;
-	min-height: 2.75rem;
-	padding: .375rem .625rem;
-	border: 0;
-	background: none;
-	color: var(--fa-text);
 	text-align: left;
 }
 
-.fa-filters-set-check {
-	width: 1rem;
-	color: var(--fa-filters-accent-text);
+.fa-filters-set:has(.fa-filters-set-edit-btn) .fa-filters-set-pick {
+	padding-right: 3.25rem !important;
+}
+
+.dropdown-menu-actions .fa-filters-set-pick > .fa-filters-set-check {
+	flex: none;
+	width: .875rem;
+	visibility: hidden;
+	color: var(--primaryColor);
+	font-size: .8125rem;
+}
+
+.fa-filters-set-pick.is-selected > .fa-filters-set-check {
+	visibility: visible;
+}
+
+.fa-filters-set-pick.is-selected .fa-filters-set-name,
+.fa-filters-set-pick.is-selected > .dropdown-item-label:only-of-type {
+	font-weight: 600;
 }
 
 .fa-filters-set-name {
 	display: block;
-	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .fa-filters-set-meta {
 	display: block;
 	color: var(--fa-text-muted);
-	font-size: .8125rem;
-}
-
-.fa-filters-section {
-	margin: .25rem 0 0;
-	color: var(--fa-text-muted);
 	font-size: .75rem;
-	font-weight: 700;
-	letter-spacing: .05em;
-	text-transform: uppercase;
 }
 
-.fa-filters-set-pick,
-.fa-filters-set-pick:hover {
-	color: var(--fa-text);
-	text-decoration: none;
+.fa-filters-set-edit-btn {
+	position: absolute;
+	top: 50%;
+	right: .75rem;
+	transform: translateY(-50%);
+}
+
+.fa-filters-set-edit,
+.fa-filters-set-confirm {
+	display: flex;
+	flex-direction: column;
+	gap: .75rem;
 }
 
 .fa-filters-set-edit {
-	display: flex;
-	flex: 1 0 100%;
-	flex-direction: column;
-	gap: .5rem;
-	padding: .25rem .625rem .75rem;
+	padding: .75rem 1rem;
 }
 
-.fa-filters-set {
-	flex-wrap: wrap;
+.fa-filters-set-edit[hidden],
+.fa-filters-set-confirm[hidden],
+.fa-filters-set-edit [hidden] {
+	display: none;
+}
+
+.fa-filters-set-edit-head {
+	display: flex;
+	align-items: center;
+	gap: .5rem;
+}
+
+.fa-filters-set-edit .form-check-label,
+.fa-filters-set-confirm > p {
+	font-size: .875rem;
+}
+
+.fa-filters-set-edit-actions {
+	display: flex;
+	justify-content: space-between;
+	gap: .5rem;
+}
+
+.fa-filters-set-confirm .fa-filters-set-edit-actions {
+	justify-content: flex-end;
+}
+
+// Šipka u Uložit změny: fa-chevron-down místo caretu; třída dropdown-toggle zůstává kvůli zaoblení ve skupině
+.btn-group > .fa-filters-split {
+	padding-inline: 9px;
+
+	&::after {
+		display: none;
+	}
 }
 
 // Snippet uvnitř lišty, jeho obsah jsou přímo položky lišty
@@ -968,17 +1052,10 @@ form:has(> .fa-filters-bar) {
 	align-items: center;
 	gap: .625rem;
 	color: var(--fa-text);
-	font-size: .9375rem;
-	line-height: 1.4;
 
 	@media (max-width: 575.98px) {
 		min-height: 3rem;
 	}
-}
-
-// !important a specificita přebíjí obecných 15 px položek menu z _theme.scss
-.dropdown-menu .dropdown-item.fa-filters-more-item {
-	padding: 10px 16px !important;
 }
 
 .fa-filters-more-item .fa-fw,
@@ -993,11 +1070,51 @@ form:has(> .fa-filters-bar) {
 }
 
 // Ozubené kolo knihovny pod tabulkou nahrazuje tlačítko Sloupce v liště
-.datagrid form:has([data-part='columns']) > .datagrid-settings {
+.datagrid form:has([data-part='cols-toggle']) > .datagrid-settings {
 	display: none !important;
 }
 
 // Dialog Sloupce [data-part="columns-dialog"]
+.fa-filters-columns-dialog {
+	--bs-modal-width: 35rem;
+	--bs-modal-border-radius: var(--bs-border-radius-lg);
+	--bs-modal-inner-border-radius: var(--bs-border-radius-lg);
+	--bs-modal-header-padding: 1rem 1.25rem .75rem;
+	--bs-modal-padding: .875rem 1.25rem 1.125rem;
+	--bs-modal-footer-gap: .5rem;
+}
+
+.fa-filters-columns-dialog .modal-footer {
+	padding: .75rem 1.25rem;
+}
+
+.fa-filters-columns-dialog .modal-header {
+	align-items: flex-start;
+}
+
+.fa-filters-columns-head {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: .125rem;
+	min-width: 0;
+}
+
+.fa-filters-columns-hint {
+	margin: 0;
+	font-size: .8125rem;
+	color: var(--fa-text-muted);
+}
+
+.fa-filters-columns-count {
+	margin: 0 0 .5rem;
+	font-size: .75rem;
+	font-weight: 600;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+	color: var(--fa-text-muted);
+}
+
 .fa-filters-columns {
 	display: flex;
 	flex-direction: column;
@@ -1008,34 +1125,93 @@ form:has(> .fa-filters-bar) {
 }
 
 .fa-filters-column {
+	position: relative;
 	display: flex;
 	align-items: center;
-	gap: .625rem;
-	min-height: 3.125rem;
-	padding: .25rem .5rem .25rem .875rem;
+	gap: .5rem;
+	min-height: 2.5rem;
+	padding: .1875rem .5rem .1875rem .125rem;
 	border: 1px solid var(--fa-border);
-	border-radius: var(--bs-border-radius);
+	border-radius: var(--bs-border-radius-xs);
 	background: var(--fa-surface);
+	user-select: none;
 }
 
-.fa-filters-column.is-hidden {
+.fa-filters-column.is-locked {
 	background: var(--fa-surface-hover);
+}
+
+.fa-filters-columns.is-sorting > .fa-filters-column:not(.is-dragging) {
+	transition: transform 160ms ease;
+}
+
+.fa-filters-column.is-dragging {
+	z-index: 5;
+	border-color: var(--primaryColor);
+	box-shadow: var(--fa-filters-shadow);
+}
+
+.fa-filters-column.is-moved {
+	border-color: var(--primaryColor);
+}
+
+// Ikonová akce uvnitř řádku: bez podkladu a zaoblení, při najetí jen barva
+.fa-filters-column-grip,
+.fa-filters-column-lock {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 1.5rem;
+	height: 2rem;
+	padding: 0;
+	border: 0;
+	background: none;
 	color: var(--fa-text-muted);
 }
 
-.fa-filters-column .form-check {
-	flex: 1 1 auto;
-	min-width: 0;
+.fa-filters-column-grip {
+	cursor: grab;
+	touch-action: none;
+}
+
+.fa-filters-column-grip:hover,
+.fa-filters-column-grip:focus-visible {
+	color: var(--primaryColor);
+}
+
+.fa-filters-column.is-dragging .fa-filters-column-grip {
+	cursor: grabbing;
+}
+
+.fa-filters-column-lock {
+	font-size: .8125rem;
+	color: var(--fa-text-faint);
+}
+
+.fa-filters-column .form-check-input {
+	flex: 0 0 auto;
 	margin: 0;
 }
 
-.fa-filters-column .form-check-label {
-	font-weight: 600;
+.fa-filters-column-label {
+	overflow: hidden;
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+	font-size: .875rem;
+	font-weight: 500;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
 }
 
-.fa-filters-column .fa-filters-icon-btn:disabled {
-	opacity: .35;
-	pointer-events: none;
+.fa-filters-column.is-locked .fa-filters-column-label {
+	cursor: default;
+}
+
+.fa-filters-column.is-hidden .fa-filters-column-label {
+	color: var(--fa-text-muted);
 }
 
 // Šířka sloupce z dialogu Sloupce, na hlavičce i buňkách
@@ -1053,8 +1229,9 @@ form:has(> .fa-filters-bar) {
 
 // Telefon: tabulka se posouvá do strany, panely vyjíždějí zespodu, akce lišty jsou v nabídce ⋯
 @media (max-width: 575.98px) {
+	// Na řádku s hledáním je výběr sestavy a ⋯, výchozí filtr a hromadné akce až pod ním
 	.fa-filters-search {
-		flex: 1 1 calc(100% - 3.5rem);
+		flex: 1 1 calc(100% - 7.5rem);
 		min-width: 0;
 		max-width: none;
 	}
@@ -1086,6 +1263,11 @@ form:has(> .fa-filters-bar) {
 
 	.fa-filters-active .fa-filters-chip {
 		flex: 0 0 auto;
+	}
+
+	// Čipy jsou na telefonu každý oddíl na vlastním řádku, oddělovač by visel sám
+	.fa-filters-divider {
+		display: none;
 	}
 
 	// Popper nastavuje pozici inline, spodní panel ji přebíjí

@@ -52,8 +52,10 @@ fancyadmin:
 		columnSettingEntity: App\Model\Entities\GridColumnSetting # implements GridColumnSetting, use GridColumnSettingTrait
 ```
 
-- **Zrušení sestavy** (křížek na štítku) vrátí sloupce a filtry, které uživatel měl před první vybranou sestavou -
-  záloha je v nastavení sloupců pod klíčem `beforePreset`, přepnutí na další sestavu ji nemění.
+- **Zavřít sestavu** (křížek vpravo v pruhu, Bez sestavy) vrátí sloupce a filtry, které uživatel měl před první
+  vybranou sestavou - záloha je v nastavení sloupců pod klíčem `beforePreset`, vzniká při výběru sestavy ze seznamu,
+  přepnutí na další sestavu ji nemění. Sestava vzniklá uložením zálohu nemá (změny jsou v ní), Zavřít sestavu pak
+  vrátí výchozí filtry i sloupce.
 - **Sestavy** leží v tabulce uložených filtrů (`grid_filter`) vedle pokročilých filtrů datagrid-components, odliší je
   sloupec `type` (`GridFilterType::Preset` / `Advanced`). `GridFilterQueryTrait` bez `byType()` vrací jen pokročilé,
   jinak by je pokročilé hledání vypsalo mezi své. Autor je `createdBy`, sdílenou (`shared`) vidí celý tým, měnit
@@ -99,9 +101,9 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
 - **Panel všech filtrů** (`[data-part="more-filters"]`, otevře ho ikona `fa-sliders` v poli hledání s počtem
   aktivních filtrů, grid bez hledání má místo ní tlačítko Filtry v liště; v testech `[data-fa-filters-column="_more"]`).
   Má sekce **Sloupce v tabulce**, **Skryté sloupce** (s tlačítkem Zobrazit sloupec) a **Další filtry**
-  (`getFilterSections()`; filtr bez sloupce = ani stejný klíč, ani `getColumn()`). U každého pole je Zrušit
-  (u výchozího filtru Vrátit výchozí), v patičce Zrušit vše a Použít. Zrušit i Zrušit vše jen vyprázdní pole,
-  odešle až Použít. Panel začíná na levé hraně hledání a má jeho šířku (nejméně 360 px). Projekt, který filtr
+  (`getFilterSections()`; filtr bez sloupce = ani stejný klíč, ani `getColumn()`). U vyplněného pole je Zrušit
+  (u výchozího filtru vždy Vrátit výchozí), v patičce Zrušit vše a Použít. Zrušit i Zrušit vše jen vyprázdní pole,
+  odešle až Použít. Hledání je široké nejvýš 420 px (nejméně 260 px). Panel začíná na levé hraně hledání a má jeho šířku (nejméně 360 px). Projekt, který filtr
   bez sloupce mít nechce, si to hlídá sám (testem nad gridy).
 - **Kde je pole filtru.** Každé pole je v DOM jen jednou, formulář tak nemá duplicitní `name`: domovem je
   panel všech filtrů. Panel sloupce (hlavička viditelného sloupce se stejným klíčem nebo sloupce, nad kterým
@@ -119,8 +121,9 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
 - **Načítání při scrollu** (`datagrid-infinite-scroll`): lišta `.fa-filters-bar` zůstává přilepená nahoře
   stejně jako dřív `.main-search-filter` a hlavička tabulky se přilepí pod ni.
 - **Zrušit filtr** v panelu vyprázdní jeho pole a odešle formulář, křížek u čipu volá `resetColumnFilter!`,
-  „Zrušit filtry“ v pruhu `resetFilter!` (vrátí i výchozí filtr).
-- **Pruh** je vidět jen s aktivním filtrem nebo vybranou sestavou. **Počet** „X z Y“ (X tučně), bez filtrů a
+  „Zrušit filtry“ v pruhu `clearFilters!` (filtry na výchozí hodnoty, hledaný text zůstává), „Zrušit všechny
+  filtry“ v prázdném výsledku `resetFilter!` (i hledání).
+- **Pruh** je vidět jen s aktivním filtrem, vybranou sestavou nebo sloupci jinými než výchozí. **Počet** „X z Y“ (X tučně), bez filtrů a
   hledání jen „Y záznamů“.
   Při načítání při scrollu (`setInfiniteScroll()`) dává X zdroj dat - stránkovač počet nezná a vykreslené jsou
   jen načtené řádky.
@@ -146,19 +149,30 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
 - **Vlastní hledání gridu** (filtr `search`, grid bez hledání ve viditelných sloupcích): stejné pole
   s placeholderem „Hledat“ a odesílá se stejně (od 2 znaků, smazání a Enter hned). Samostatné pole
   `filter-search` knihovny se kreslí jen u gridu, který má obojí.
+- **Čip Sloupce** (`COLUMNS_CHIP`, `getColumnsChip()`): když se sloupce liší od výchozích (pořadí z definice,
+  skryté podle `setDefaultHide()`, šířky Auto - `getColumnState()`), je v pruhu čip „Sloupce: 6 z 8 zobrazeno,
+  pořadí, šířky“ (jen části, které se od výchozích liší, např. jen „Sloupce: šířky“). Klik otevře dialog Sloupce, křížek (`resetColumns!`) vrátí při neuložené změně sloupce
+  sestavy, jinak výchozí. Stav proti sestavě má jako čipy filtrů, sestava s jinými sloupci po návratu na výchozí
+  ukáže odebraný čip s ↺ (týž signál). Uložit jako sestavu jde i jen se změněnými sloupci. Čip stojí vždy první, od filtrů ho dělí oddělovač.
 - **Uložené sestavy:** výběr sestavy je tlačítko za hledáním (záložka, název vybrané sestavy nebo „Sestavy“,
-  persistentní parametr gridu `preset`), vybraná sestava je na začátku pruhu s „· upraveno“ a křížkem. Uložení
+  persistentní parametr gridu `preset`), první oddíl pruhu je záložka, název sestavy · počet (bez sestavy jen počet), křížek
+  Zavřít sestavu (zůstane uložená) je úplně vpravo za uložením. Text „upraveno“ se nikde neukazuje, změnu proti
+  sestavě ukazují čárkované čipy a Uložit změny. Mezery v pruhu dává jen `gap` (8 px), oddělovače mají barvu rámečku. Seznam sestav je menu akcí: Bez sestavy (zavře sestavu), Moje a Sdílené sestavy s
+  fajfkou u vybrané, pod názvem „Hledá „…““ a viditelnost („Soukromá“, „Sdílená s týmem“, „Sdílená · autor“); u mých tužka, která
+  ve stejném dropdownu ukáže úpravu (název, viditelnost, Smazat s potvrzením ve stejném místě, Uložit). Uložit
+  jako novou je jen v pruhu. Uložení
   je vpravo v pruhu podle stavu: bez sestavy „Uložit jako sestavu“, sestava beze změn „Uloženo“, moje upravená
   sestava „Uložit změny“ (POST `overwrite`) se šipkou (Uložit jako novou sestavu, Zahodit změny = znovu
-  `applyPreset!`), cizí upravená sestava Zahodit změny a Uložit jako novou. Panel nové sestavy předvyplní
+  `applyPreset!` s `discard`), cizí upravená sestava Zahodit změny a Uložit jako novou. Panel nové sestavy předvyplní
   „název - kopie“ a řekne, co se uloží (filtry, hledaný text, sloupce). Sestava ukládá filtry (i vlastní hledání `search`, vynechává jen
   `fulltext`) a nastavení sloupců; výběr (`applyPreset!`) nastaví obojí, křížek (`clearPreset!`) vrátí výchozí
-  filtry. Když se filtry nebo sloupce od sestavy liší, pruh ukáže „· upraveno“ a čipy se srovnají se
-  sestavou (`FilterChip::$state`): nejdřív filtry uložené v sestavě, pak neuložené (nové i změněné, čárkovaný
+  filtry. Plný čip = uloženo ve vybrané sestavě, čárkovaný = neuloženo, bez vybrané sestavy jsou čárkované všechny
+  (`FilterChip::$state`). Pořadí čipů filtrů: nejdřív filtry uložené v sestavě, pak neuložené (nové i změněné, čárkovaný
   obrys `.is-unsaved`) a na konci odebrané filtry sestavy (přeškrtnuté `.is-removed`, vrátí je signál
   `restorePresetFilter!`). Nová sestava `savePreset!` (POST `name`, `shared`), přejmenování a viditelnost
   `updatePreset!` (POST `id`, `name`, `shared`), smazání `deletePreset!`. Pole sestav nemají `name`, do formuláře
-  filtrů se neposílají. Kdo smí sestavu měnit, rozhoduje úložiště (`GridPreset::$editable`, jinak
+  filtrů se neposílají. Hlášky jsou flash zprávy (uložená sestava, uložené změny, zahozené změny, smazaná
+  sestava, upravené sloupce). Kdo smí sestavu měnit, rozhoduje úložiště (`GridPreset::$editable`, jinak
   `GridPresetException` 403); neplatný název vrátí JS v `payload.faFiltersPresetError`.
 - **Export** (`setExportPanel($handler, $email)`): tlačítko a panel místo tlačítek exportů knihovny - formát
   XLSX / CSV, „Jen sloupce zobrazené v tabulce“ (výchozí) a „Poslat na e-mail“ s předvyplněnou adresou. Stažení
@@ -167,8 +181,13 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
   připraví `$handler` vlastníka gridu podle aktuálních filtrů a hledání. Hotové napojení na adt/exporter je
   `addExportPanel()` z `BaseGridTrait`, viz [datagrid-export.md](datagrid-export.md).
 - **Sloupce:** tlačítko Sloupce (jen grid s `setColumnsHideable()`) nahrazuje ozubené kolo knihovny a otevře dialog
-  se zaškrtávátkem viditelnosti, šířkou Úzký / Auto / Široký (`fa-filters-col-narrow` / `-wide` na buňkách) a
-  šipkami pořadí. Uloží se až Použít (signál `saveColumns!`, POST `columns` = JSON). Skryté sloupce knihovny
+  s jedním seznamem všech sloupců v aktuálním pořadí: úchyt (přetažení myší, na úchytu šipky nahoru a dolů),
+  zaškrtávátko viditelnosti (skrytý sloupec zůstává na svém místě), šířka Úzký / Auto / Široký jako `view-switch`
+  (`fa-filters-col-narrow` / `-wide` na buňkách), nad seznamem „Zobrazeno X z Y“. První sloupec gridu
+  (`getLockedColumn()`, přišpendlený vlevo) je zamčený nahoře a vždy zobrazený, server ho tak drží i v
+  `saveColumns!` a `hideColumn!`. Grid, kde první sloupec záznam neidentifikuje, zámek vypne
+  `setFirstColumnLocked(false)`: všechny sloupce jdou přesouvat i skrýt a přišpendlí se ten, který je první. Patička: Zobrazit vše, Obnovit výchozí (pořadí z definice gridu, viditelnost podle
+  `setDefaultHide()`, šířky Auto), Zrušit a Použít. Uloží se až Použít (signál `saveColumns!`, POST `columns` = JSON). Skryté sloupce knihovny
   (`_grid_hidden_columns`) trait čte a ukládá v tomtéž nastavení, takže `showColumn!` / `hideColumn!` fungují dál.
   Sloupce, které nastavení nezná (přibyly později), jsou na konci. Dialog se po dobu otevření přesune do `body`
   (obsah stránky je pevně umístěný, modal by skončil pod zatmavením) a zavření bez Použít ho vrátí.
@@ -193,7 +212,7 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
   a výběr jde zrušit křížkem (`addFilterSelect()` traitu, atribut `data-adt-select`).
 - **Malý grid v panelu** (`CompactDataGridTrait`, [datagrid-compact.md](datagrid-compact.md)) má vlastní šablonu,
   `ColumnFiltersTrait` se s ním nekombinuje - grid v panelu dědí ze třídy projektu bez traitu.
-- **Pole podle typu filtru:** text (Obsahuje), výběr a výběr více hodnot (Tom Select, nabídka je v toku panelu),
+- **Pole podle typu filtru:** text (Obsahuje), výběr a výběr více hodnot (Tom Select, rozbalený seznam plave nad oknem - po dobu otevření je v `body`, klik do něj panel nezavře a při posunu obsahu panelu se přepočítá jeho pozice),
   výběr s volbami jen 1 a 0 jako přepínač Vše / Ano / Ne, datum, období (rychlé volby + pole od - do
   s kalendářem flatpickr `range`, který se rozbalí pod polem v toku panelu, hodnoty do skrytých polí od/do
   filtru knihovny), rozsah čísel a zaškrtávátko.

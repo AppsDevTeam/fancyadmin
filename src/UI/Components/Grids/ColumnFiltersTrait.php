@@ -44,6 +44,9 @@ trait ColumnFiltersTrait
 	/** Panel Další filtry v liště: filtry bez sloupce, které nemají kam jinam. Klíč místo sloupce v `data-fa-filters-column`. */
 	public const string MORE_FILTERS = '_more';
 
+	/** Klíč čipu Sloupce v pruhu (sloupce se liší od výchozích) */
+	public const string COLUMNS_CHIP = '_columns';
+
 	/** Kratší dotaz by vrátil skoro všechno. */
 	public const int FULLTEXT_MIN_LENGTH = 2;
 
@@ -106,6 +109,8 @@ trait ColumnFiltersTrait
 
 	/** @var array<string, mixed>|null */
 	private ?array $columnSettings = null;
+
+	private bool $firstColumnLocked = true;
 
 	public function getOriginalTemplateFile(): string
 	{
@@ -406,9 +411,40 @@ trait ColumnFiltersTrait
 	 */
 	public function getOrderedColumns(): array
 	{
-		$order = array_values(array_filter((array) ($this->getColumnSettings()['order'] ?? []), fn($key): bool => is_string($key) && isset($this->columns[$key])));
+		$locked = $this->getLockedColumn();
+		$order = array_values(array_filter((array) ($this->getColumnSettings()['order'] ?? []), fn($key): bool => is_string($key) && isset($this->columns[$key]) && $key !== $locked));
+		if ($locked !== null) {
+			array_unshift($order, $locked);
+		}
 
 		return array_replace(array_fill_keys($order, null), $this->columns);
+	}
+
+	/**
+	 * První sloupec gridu (přišpendlený vlevo, obvykle název záznamu) zůstává vždy první a zobrazený. Grid, kde první
+	 * sloupec záznam neidentifikuje, zámek vypne a přišpendlí se sloupec, který uživatel dá na první místo.
+	 */
+	public function setFirstColumnLocked(bool $locked = true): static
+	{
+		$this->firstColumnLocked = $locked;
+
+		return $this;
+	}
+
+	public function getLockedColumn(): ?string
+	{
+		if (!$this->firstColumnLocked) {
+			return null;
+		}
+		$key = array_key_first($this->columns);
+
+		return is_string($key) ? $key : null;
+	}
+
+	/** Pořadí sloupce v definici gridu, pro Obnovit výchozí v dialogu Sloupce. */
+	public function getDefaultColumnPosition(string $key): int
+	{
+		return (int) array_search($key, array_keys($this->columns), true);
 	}
 
 	/** Název sloupce jako holý text (dialog Sloupce, popisky pro čtečku). */
@@ -447,17 +483,20 @@ trait ColumnFiltersTrait
 			$this->getPresenter()->error(httpCode: 400);
 		}
 
-		$order = [];
+		$locked = $this->getLockedColumn();
+		$order = $locked !== null ? [$locked] : [];
 		$hidden = [];
 		$widths = [];
 		foreach ($posted as $item) {
 			$key = is_array($item) ? ($item['key'] ?? null) : null;
-			if (!is_string($key) || !isset($this->columns[$key]) || in_array($key, $order, true)) {
+			if (!is_string($key) || !isset($this->columns[$key]) || ($key !== $locked && in_array($key, $order, true))) {
 				continue;
 			}
 
-			$order[] = $key;
-			if (empty($item['visible'])) {
+			if ($key !== $locked) {
+				$order[] = $key;
+			}
+			if (empty($item['visible']) && $key !== $locked) {
 				$hidden[] = $key;
 			}
 			if (in_array($item['width'] ?? null, [self::COLUMN_WIDTH_NARROW, self::COLUMN_WIDTH_WIDE], true)) {
@@ -472,6 +511,7 @@ trait ColumnFiltersTrait
 			'_grid_hidden_columns_manipulated' => true,
 		] + $this->getColumnSettings());
 
+		$this->getPresenter()->flashMessageSuccess('fcadmin.datagrid.columnFilters.columnsSaved');
 		$this->reloadTheWholeGrid();
 	}
 
@@ -487,6 +527,9 @@ trait ColumnFiltersTrait
 
 	public function handleHideColumn(string $column): void
 	{
+		if ($column === $this->getLockedColumn()) {
+			$this->getPresenter()->error(httpCode: 400);
+		}
 		parent::getColumns();
 		parent::handleHideColumn($column);
 	}
@@ -651,7 +694,95 @@ trait ColumnFiltersTrait
 		}
 
 		return self::normalizeFilters($preset->filters) != $this->getPresetFilters()
-			|| ($preset->columns !== [] && self::normalizeColumns($preset->columns) != self::normalizeColumns($this->getPresetColumns()));
+			|| ($preset->columns !== [] && $this->getColumnState($preset->columns) != $this->getColumnState($this->getPresetColumns()));
+	}
+
+	/**
+	 * Stav sloupců k porovnání (výchozí, sestava, současný): celé pořadí, skryté v pořadí definice, jiné než výchozí šířky.
+	 *
+	 * @param array<string, mixed>|null $settings null = výchozí sloupce gridu
+	 * @return array{order: list<string>, hidden: list<string>, widths: array<string, string>}
+	 */
+	public function getColumnState(?array $settings = null): array
+	{
+		$settings ??= [];
+		$keys = array_map('strval', array_keys($this->columns));
+		$locked = $this->getLockedColumn();
+		$order = array_values(array_filter((array) ($settings['order'] ?? []), fn($key): bool => is_string($key) && isset($this->columns[$key]) && $key !== $locked));
+		$order = array_values(array_unique(array_merge($locked !== null ? [$locked] : [], $order, $keys)));
+		$hidden = !empty($settings['_grid_hidden_columns_manipulated'])
+			? (array) ($settings['_grid_hidden_columns'] ?? [])
+			: array_keys(array_filter($this->columns, static fn(Column $column): bool => $column->getDefaultHide()));
+		$hidden = array_values(array_diff(array_intersect($keys, $hidden), [$locked]));
+		$widths = array_filter(
+			array_intersect_key((array) ($settings['widths'] ?? []), $this->columns),
+			static fn($width): bool => in_array($width, [self::COLUMN_WIDTH_NARROW, self::COLUMN_WIDTH_WIDE], true),
+		);
+		ksort($widths);
+
+		return ['order' => $order, 'hidden' => $hidden, 'widths' => $widths];
+	}
+
+	/** Hodnota čipu Sloupce, jen co se od výchozích liší: „6 z 8 zobrazeno, pořadí, šířky“ */
+	private function formatColumnState(array $state): string
+	{
+		$default = $this->getColumnState();
+		$translator = $this->getTranslator();
+		$parts = [];
+		if ($state['hidden'] !== $default['hidden']) {
+			$parts[] = $translator->translate('fcadmin.datagrid.columnFilters.columnsChip.shown', ['shown' => count($state['order']) - count($state['hidden']), 'total' => count($state['order'])]);
+		}
+		if ($state['order'] !== $default['order']) {
+			$parts[] = $translator->translate('fcadmin.datagrid.columnFilters.columnsChip.order');
+		}
+		if ($state['widths'] !== []) {
+			$parts[] = $translator->translate('fcadmin.datagrid.columnFilters.columnsChip.widths');
+		}
+
+		return implode(', ', $parts);
+	}
+
+	/** Čip Sloupce proti výchozím sloupcům a vybrané sestavě; null = sloupce jsou výchozí a sestava jiné nemá. */
+	private function getColumnsChip(?GridPreset $preset): ?FilterChip
+	{
+		if (!$this->canHideColumns()) {
+			return null;
+		}
+
+		$label = $this->getTranslator()->translate('fcadmin.datagrid.columnFilters.columnsChip.label');
+		$default = $this->getColumnState();
+		$current = $this->getColumnState($this->getPresetColumns());
+		$saved = $preset && $preset->columns !== [] ? $this->getColumnState($preset->columns) : null;
+
+		if ($current == $default) {
+			return $saved !== null && $saved != $default
+				? new FilterChip(self::COLUMNS_CHIP, $label, $this->formatColumnState($saved), null, true, FilterChip::STATE_REMOVED)
+				: null;
+		}
+
+		$state = $saved !== null && $saved == $current ? FilterChip::STATE_SAVED : FilterChip::STATE_UNSAVED;
+
+		return new FilterChip(self::COLUMNS_CHIP, $label, $this->formatColumnState($current), null, true, $state);
+	}
+
+	/**
+	 * Křížek čipu Sloupce: neuložená změna proti sestavě vrátí sloupce sestavy, jinak výchozí sloupce.
+	 * Vrácení odebraného čipu (↺) je totéž co vrácení sloupců sestavy.
+	 */
+	public function handleResetColumns(): void
+	{
+		if (!$this->canHideColumns()) {
+			$this->getPresenter()->error();
+		}
+
+		$preset = $this->getActivePreset();
+		$settings = array_diff_key($this->getColumnSettings(), array_flip(self::PRESET_COLUMN_KEYS));
+		if ($preset && $preset->columns !== [] && $this->getColumnState($preset->columns) != $this->getColumnState($this->getPresetColumns())) {
+			$settings = array_intersect_key($preset->columns, array_flip(self::PRESET_COLUMN_KEYS)) + $settings;
+		}
+		$this->saveColumnSettings($settings);
+
+		$this->reloadTheWholeGrid();
 	}
 
 	/**
@@ -689,7 +820,7 @@ trait ColumnFiltersTrait
 	 * Vybraná sestava přepíše sloupce i filtry uživatele. Co měl před první sestavou, si nastavení sloupců
 	 * pamatuje, přepnutí na další sestavu zálohu nemění.
 	 */
-	public function handleApplyPreset(int $id): void
+	public function handleApplyPreset(int $id, bool $discard = false): void
 	{
 		$preset = $this->presetStorage?->find($this->presetKey, $id) ?? $this->getPresenter()->error();
 
@@ -706,10 +837,26 @@ trait ColumnFiltersTrait
 		$this->preset = $preset->id;
 		$this->page = 1;
 
+		if ($discard) {
+			$this->getPresenter()->flashMessageSuccess('fcadmin.datagrid.columnFilters.presets.discarded');
+		}
 		$this->reloadTheWholeGrid();
 	}
 
-	/** Křížek na štítku sestavy: sloupce a filtry jako před první sestavou, bez zálohy výchozí filtry. */
+	/** Záloha stavu před první sestavou platí jen do zavření sestavy, stará by se vrátila při příštím zavření. */
+	private function dropPresetBackup(): void
+	{
+		$settings = $this->getColumnSettings();
+		if (isset($settings[self::PRESET_BACKUP_KEY])) {
+			unset($settings[self::PRESET_BACKUP_KEY]);
+			$this->saveColumnSettings($settings);
+		}
+	}
+
+	/**
+	 * Zavřít sestavu: sloupce a filtry jako před první vybranou sestavou. Bez zálohy (sestava vznikla uložením, její
+	 * změny jsou v ní) výchozí filtry i sloupce.
+	 */
 	public function handleClearPreset(): void
 	{
 		$this->preset = null;
@@ -717,6 +864,7 @@ trait ColumnFiltersTrait
 		$settings = $this->getColumnSettings();
 		$backup = $settings[self::PRESET_BACKUP_KEY] ?? null;
 		if (!is_array($backup)) {
+			$this->saveColumnSettings(array_diff_key($settings, array_flip(self::PRESET_COLUMN_KEYS)));
 			$this->handleResetFilter();
 			return;
 		}
@@ -755,8 +903,14 @@ trait ColumnFiltersTrait
 			return $this->presetStorage->create($this->presetKey, trim((string) $request->getPost('name')), (bool) $request->getPost('shared'), $this->getPresetFilters(), $this->getPresetColumns());
 		});
 
+		if ($this->preset === null) {
+			$this->dropPresetBackup();
+		}
 		$this->preset = $preset->id;
-		$this->getPresenter()->flashMessageSuccess('fcadmin.datagrid.columnFilters.presets.saved');
+		$this->getPresenter()->flashMessageSuccess(
+			$overwrite ? 'fcadmin.datagrid.columnFilters.presets.savedChanges' : 'fcadmin.datagrid.columnFilters.presets.savedNamed',
+			parameters: ['name' => $preset->name],
+		);
 		$this->reloadTheWholeGrid();
 	}
 
@@ -772,6 +926,7 @@ trait ColumnFiltersTrait
 			(bool) $request->getPost('shared'),
 		));
 
+		$this->getPresenter()->flashMessageSuccess('fcadmin.datagrid.columnFilters.presets.saved');
 		$this->reloadTheWholeGrid();
 	}
 
@@ -783,6 +938,7 @@ trait ColumnFiltersTrait
 
 		if ($this->preset === $id) {
 			$this->preset = null;
+			$this->dropPresetBackup();
 		}
 		$this->getPresenter()->flashMessageSuccess('fcadmin.datagrid.columnFilters.presets.deleted');
 		$this->reloadTheWholeGrid();
@@ -834,17 +990,6 @@ trait ColumnFiltersTrait
 		ksort($normalized);
 
 		return $normalized;
-	}
-
-	/** @return array<string, mixed> */
-	private static function normalizeColumns(array $columns): array
-	{
-		$hidden = array_values((array) ($columns['_grid_hidden_columns'] ?? []));
-		sort($hidden);
-		$widths = (array) ($columns['widths'] ?? []);
-		ksort($widths);
-
-		return ['order' => array_values((array) ($columns['order'] ?? [])), 'hidden' => $hidden, 'widths' => $widths];
 	}
 
 	/** Třída šířky na buňkách hlavičky i těla; prototyp sloupce se mění, proto se stará třída nejdřív odebere. */
@@ -989,12 +1134,15 @@ trait ColumnFiltersTrait
 				continue;
 			}
 
-			$state = FilterChip::STATE_NONE;
-			if ($preset) {
-				$current = self::normalizeFilters([$key => $this->filter[$key]])[$key] ?? null;
-				$state = isset($presetFilters[$key]) && $presetFilters[$key] == $current ? FilterChip::STATE_SAVED : FilterChip::STATE_UNSAVED;
-			}
+			// Plný čip = uloženo ve vybrané sestavě, bez sestavy není uložené nic
+			$current = self::normalizeFilters([$key => $this->filter[$key]])[$key] ?? null;
+			$state = $preset && isset($presetFilters[$key]) && $presetFilters[$key] == $current ? FilterChip::STATE_SAVED : FilterChip::STATE_UNSAVED;
 			$chips[] = new FilterChip($key, $this->getFilterLabel($filter), $value, $column, $columnVisible, $state);
+		}
+
+		$columnsChip = $this->getColumnsChip($preset);
+		if ($columnsChip) {
+			$chips[] = $columnsChip;
 		}
 
 		$stateOrder = [FilterChip::STATE_NONE => 0, FilterChip::STATE_SAVED => 0, FilterChip::STATE_UNSAVED => 1, FilterChip::STATE_REMOVED => 2];
@@ -1002,6 +1150,19 @@ trait ColumnFiltersTrait
 		usort($chips, static fn(FilterChip $a, FilterChip $b): int => [$stateOrder[$a->state], $position($a)] <=> [$stateOrder[$b->state], $position($b)]);
 
 		return $chips;
+	}
+
+	/** Zrušit filtry v pruhu: filtry na výchozí hodnoty, hledaný text zůstává (prázdný výsledek ruší i hledání, `resetFilter!`). */
+	public function handleClearFilters(): void
+	{
+		$filter = array_intersect_key($this->filter, array_flip([self::FULLTEXT_FILTER, 'search'])) + $this->defaultFilter;
+		$this->filter = $filter;
+		$this->saveStorageData('_grid_filters', $filter);
+		$this->saveStorageData('_grid_has_filtered', 1);
+		$this->deleteStorageData('_grid_page');
+		$this->page = 1;
+
+		$this->reloadTheWholeGrid();
 	}
 
 	/** Vrácení filtru, který je uložený ve vybrané sestavě a uživatel ho odebral. */

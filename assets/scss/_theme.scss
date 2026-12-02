@@ -375,6 +375,27 @@ input[type="color"]::-webkit-color-swatch {
 			margin-top: 2px;
 		}
 	}
+
+	// Radio je kolečko s bílou tečkou, ne zaškrtávátko s fajfkou
+	input[type='radio'] + label,
+	label:has(input[type='radio']) {
+		&:before {
+			border-radius: 50%;
+		}
+	}
+
+	input[type='radio']:checked + label,
+	label:has(input[type='radio']:checked) {
+		&:after {
+			content: '';
+			left: 6px;
+			width: 8px;
+			height: 8px;
+			margin-top: 8px;
+			border-radius: 50%;
+			background-color: white;
+		}
+	}
 }
 
 .form-group-filter {
@@ -904,18 +925,30 @@ $bottomSubMenuHeight: 45px;
 	--bs-dropdown-spacer: 20px;
 	overflow: hidden;
 
+	// Výška řádku podle tlačítka, ze kterého se nabídka otevřela, jako volby Tom Selectu podle pole
 	.dropdown-item {
-		padding: 15px !important;
+		padding: calc((var(--dropdown-item-height, #{$control-height}) - 20px) / 2) var(--dropdown-item-padding-x, #{$control-padding-x}) !important;
+		font-size: 14px;
+		line-height: 20px;
 		cursor: pointer;
-
-		@include media-breakpoint-down(sm) {
-			font-size: 14px;
-		}
 	}
 
 	.dropdown-divider {
 		display: none;
 	}
+}
+
+// Nabídka je vedle svého tlačítka ve stejném obalu: malé tlačítko (btn-sm a btn-xs, hlavička a lišta gridu) = malé položky
+:has(> .btn[data-bs-toggle='dropdown']:is(.btn-sm, .btn-xs)) > .dropdown-menu,
+.btn-group-sm > .dropdown-menu,
+:where(#{$toolbar-contexts}) :has(> .btn[data-bs-toggle='dropdown']:not(#{$toolbar-exclude})) > .dropdown-menu {
+	--dropdown-item-height: #{$control-height-sm};
+	--dropdown-item-padding-x: #{$control-padding-x-sm};
+}
+
+:has(> .btn[data-bs-toggle='dropdown']:is(.btn-xl, .btn-lg)) > .dropdown-menu {
+	--dropdown-item-height: #{$control-height-xl};
+	--dropdown-item-padding-x: #{$control-padding-x-xl};
 }
 
 .date-range-input {
