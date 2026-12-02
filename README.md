@@ -557,6 +557,11 @@ každá cesta do portálu sama — heslo, druhý faktor, passkey i jednorázový
 Na `validateIdentity()` portál nestojí: projekt, který stejným autentizátorem přihlašuje i jinam
 (např. API pokladny s obsluhou bez práva do portálu), si ji přepíše.
 
+Stejnou podmínku `AuthPresenterTrait::checkRequirements()` ověřuje u každého požadavku už přihlášené
+session. Uživatel, kterému právo do portálu odebrali až po přihlášení (role profilu změněná
+např. na prodavače), se odhlásí s hláškou `noPermission` — jinak by ho každý vstup do portálu vedl
+na úvodní stránku, kam už nesmí, a skončil by na chybové stránce 403.
+
 `Identity::getActiveAccounts()` / `getActiveSubaccounts()` vrací jen účty s aktivním profilem —
 z nich se nabízí přepínač účtů a vybírá účet po přihlášení. `getAccounts()` vrací účty všech
 profilů (používá je account filtr, aby už otevřené session po deaktivaci profilu doběhly).
@@ -3256,7 +3261,7 @@ fancyadmin:
 | Security filtr dotazů (`DefaultFilters`) | uživatel bez `fullDataAclResource` vidí jen data svých účtů (join na `account`) | bez omezení podle účtu, zůstává jen pojistka „nepřihlášený nevidí nic" — entity vazbu na účet mít nemusí |
 | Účtový filtr (`BaseQuery::ACCOUNT_FILTER`) | filtruje podle vybraného účtu | nefiltruje, ani když identitě vybraný účet v databázi zůstal |
 | Výběr účtu | formulář v navigaci, `SelectAccountListener`, parametr `selectedAccount` v routě | formulář se nevykreslí (ručně odeslaný signál jen přesměruje na `defaultBackofficeRoute`), listener ani routa účet nenastaví, `AuthPresenter` identitě vybraný účet vynuluje |
-| Přihlášení (`FancyAdmin::canSignIn()`) | stačí customer nebo backoffice resource | jen backoffice resource; session, které právo do backoffice odebrali až po přihlášení, se odhlásí |
+| Přihlášení (`FancyAdmin::canSignIn()`) | stačí customer nebo backoffice resource; session, které obojí odebrali až po přihlášení, se odhlásí | jen backoffice resource; session, které právo do backoffice odebrali až po přihlášení, se odhlásí |
 | Formulář identity | role identity + profily (role v rámci účtu) | jen role identity (povinné), profily se nenabízí |
 | Gridy | sloupec účtů u identit, sloupec účtu u API klíčů | bez těchto sloupců |
 

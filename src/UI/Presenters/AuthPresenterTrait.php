@@ -238,16 +238,12 @@ trait AuthPresenterTrait
 				$this->clearSelectedAccount();
 			}
 
-			// Single-tenant nemá zákaznický portál (stojí na vybraném účtu v URL), takže se
-			// sem smí jen s přístupem do backoffice. Přihlášení bez něj odmítne už
-			// FancyAdmin::canSignIn(); tohle je session, které právo odebrali až po přihlášení.
-			// Odhlásit, ne 403 - z chybové stránky by se uživatel neměl jak dostat ven.
+			// Přihlášení bez práva do portálu odmítne FancyAdmin::canSignIn(); tohle je
+			// session, které právo odebrali až po přihlášení (role profilu změněná na
+			// takovou, co do portálu nesmí). Odhlásit, ne 403 - každý vstup do portálu
+			// vede na úvodní stránku, kam už nesmí, a z chybové stránky se nedostane ven.
 			// Tady, ne ve startup(): checkRequirements() běží dřív.
-			if (
-				!$this->_fancyAdmin->isMultiTenant()
-				&&
-				!$this->getPortalUser()->isAllowed($this->_fancyAdmin->getBackofficeAclResource())
-			) {
+			if (!$this->_fancyAdmin->canSignIn($this->getPortalUser()->getIdentity())) {
 				$this->flashMessageError('fcadmin.appGeneral.exceptions.noPermission');
 				$this->getPortalUser()->logout(true);
 				$this->redirect(':Portal:Sign:in');
