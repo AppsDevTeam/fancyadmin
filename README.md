@@ -1195,6 +1195,15 @@ komponenta bez závislostí: kdekoli v administraci, pod libovolným jménem a v
 v `configureDashboard()`). Data se načtou až při vykreslení. Widget může mít výběr období (`WidgetPeriod`,
 URL + překreslení jen toho widgetu). Návod v `docs/widgets.md`.
 
+### Odkaz na nastavení hesla v e-mailech (`MailerTrait`)
+
+E-mail o založení účtu (`sendAccountCreationEmail`) i obnova hesla (`sendPasswordRecoveryMail`) berou
+token z `saveNewPasswordToken()` a odkaz z `getNewPasswordLink()`. Výchozí odkaz vede na
+`:Portal:Sign:newPassword` a token nemá `identifier`, protože portálová stránka ověřuje jen token.
+Projekt s vlastní stránkou nastavení hesla obě metody přepíše ve svém maileru - typicky odkaz na
+vlastní presenter a token svázaný s e-mailem (`identifier: $identity->getEmail()`), když jeho stránka
+ověřuje e-mail spolu s tokenem. Celé `send*` metody kopírovat nemusí.
+
 ### CSRF ochrana signálů
 
 Stavové akce administrace se spouštějí signály (`?do=...`). SameSite cookie ani hlavička

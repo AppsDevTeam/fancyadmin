@@ -134,19 +134,24 @@ trait MailerTrait
 	{
 		$this->em->beginTransaction();
 
-		$token = $this->onetimeTokenService->saveToken(OnetimeTokenTypeEnum::LOGIN, new DateTimeImmutable('+' . OnetimeToken::PASSWORD_CREATION_VALID_FOR . ' hours'), $identity, checkLimit: $checkLimit);
+		try {
+			$token = $this->saveNewPasswordToken($identity, new DateTimeImmutable('+' . OnetimeToken::PASSWORD_CREATION_VALID_FOR . ' hours'), $checkLimit);
 
-		$message = $this->createTemplateMessage(
-			'accountCreation',
-			'Vytvoření účtu',
-			[
-				'link' => $this->link(':Portal:Sign:newPassword', ['email' => $identity->getEmail(), 'token' => $token])
-			]
-		);
-		$message->addTo($identity->getEmail());
-		$this->send($message);
+			$message = $this->createTemplateMessage(
+				'accountCreation',
+				'Vytvoření účtu',
+				[
+					'link' => $this->getNewPasswordLink($identity, $token),
+				]
+			);
+			$message->addTo($identity->getEmail());
+			$this->send($message);
 
-		$this->em->commit();
+			$this->em->commit();
+		} catch (Throwable $e) {
+			$this->em->rollback();
+			throw $e;
+		}
 	}
 
 	/**
@@ -159,13 +164,13 @@ trait MailerTrait
 		$this->em->beginTransaction();
 
 		try {
-			$token = $this->onetimeTokenService->saveToken(OnetimeTokenTypeEnum::LOGIN, new DateTimeImmutable('+ ' . $tokenLifetime . ' hour'), $identity, checkLimit: $checkLimit);
+			$token = $this->saveNewPasswordToken($identity, new DateTimeImmutable('+ ' . $tokenLifetime . ' hour'), $checkLimit);
 
 			$message = $this->createTemplateMessage(
 				'passwordRecovery',
 				'Nové heslo',
 				[
-					'link' => $this->link(':Portal:Sign:newPassword', ['email' => $identity->getEmail(), 'token' => $token]),
+					'link' => $this->getNewPasswordLink($identity, $token),
 				]
 			);
 			$message->addTo($identity->getEmail());
@@ -218,6 +223,28 @@ trait MailerTrait
 			$this->em->rollback();
 			throw $e;
 		}
+	}
+
+	/**
+	 * Token odkazu na nastavení hesla (založení účtu i obnova hesla). Projekt, jehož stránka
+	 * nastavení hesla ověřuje token spolu s e-mailem, ho přepíše a token sváže přes `identifier`.
+	 *
+	 * @throws DateMalformedStringException
+	 * @throws Exception
+	 */
+	protected function saveNewPasswordToken(Identity $identity, DateTimeImmutable $validUntil, bool $checkLimit): string
+	{
+		return $this->onetimeTokenService->saveToken(OnetimeTokenTypeEnum::LOGIN, $validUntil, $identity, checkLimit: $checkLimit);
+	}
+
+	/**
+	 * Odkaz na nastavení hesla. Projekt s vlastní stránkou nastavení hesla mimo portál ho přepíše.
+	 *
+	 * @throws InvalidLinkException
+	 */
+	protected function getNewPasswordLink(Identity $identity, string $token): string
+	{
+		return $this->link(':Portal:Sign:newPassword', ['email' => $identity->getEmail(), 'token' => $token]);
 	}
 
 	/**
