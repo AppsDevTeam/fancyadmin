@@ -56,7 +56,8 @@ datagrid:
     moreActions: Ďalšie akcie
     moreFilters: Ďalšie filtre
     moreFiltersActive: aktívne
-    editColumns: Upraviť stĺpce
+    chipsPrev: Posunúť filtre doľava
+    chipsNext: Posunúť filtre doprava
     columns: Stĺpce
     columnWidth: 'Šírka stĺpca %column%'
     width:

@@ -98,6 +98,21 @@ $nav-tabs-padding-x: 14px;
 	}
 }
 
+// Posuvná řada (záložky, čipy filtrů na telefonu): okraj zeslábne na straně, kam jde posunout
+@mixin scroll-fade($track) {
+	&.can-scroll-start > #{$track} {
+		mask-image: linear-gradient(90deg, transparent 0, #000 20px);
+	}
+
+	&.can-scroll-end > #{$track} {
+		mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent 100%);
+	}
+
+	&.can-scroll-start.can-scroll-end > #{$track} {
+		mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+	}
+}
+
 // Posuvná lišta: úzká šířka nebo podzáložky, které se nevejdou
 .nav-tabs-wrap.is-scroll {
 	> .nav-tabs-arrow {
@@ -124,17 +139,7 @@ $nav-tabs-padding-x: 14px;
 		}
 	}
 
-	&.can-scroll-start > .nav-tabs {
-		mask-image: linear-gradient(90deg, transparent 0, #000 20px);
-	}
-
-	&.can-scroll-end > .nav-tabs {
-		mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent 100%);
-	}
-
-	&.can-scroll-start.can-scroll-end > .nav-tabs {
-		mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
-	}
+	@include scroll-fade('.nav-tabs');
 }
 
 // Hlavička karty se záložkami: vlevo podzáložky, vpravo akce nebo stav, linka od kraje ke kraji karty.

@@ -56,7 +56,8 @@ datagrid:
     moreActions: Další akce
     moreFilters: Další filtry
     moreFiltersActive: aktivní
-    editColumns: Upravit sloupce
+    chipsPrev: Posunout filtry doleva
+    chipsNext: Posunout filtry doprava
     columns: Sloupce
     columnWidth: 'Šířka sloupce %column%'
     width:

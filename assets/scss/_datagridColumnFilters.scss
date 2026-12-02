@@ -2,6 +2,7 @@
 // s čipy, klikací hlavička s panelem filtru a prázdný výsledek. Barvy jen z proměnných fancyadminu a --fa-filters-*.
 
 @use 'variables' as *;
+@use 'tabs';
 
 // Proměnné filtrů pro světlý a tmavý režim, barvy odvozené z --primaryColor
 :root {
@@ -13,10 +14,10 @@
 	--fa-filters-panel-width: 22.5rem;
 	--fa-filters-colpanel-width: 17.5rem;
 	--fa-filters-panel-radius: var(--overlay-radius);
-	--fa-filters-strip-radius: var(--bs-border-radius-lg);
+	--fa-filters-strip-radius: var(--bs-border-radius);
 	--fa-filters-search-height: #{$control-height-sm};
 	--fa-filters-chip-height: 1.75rem;
-	--fa-filters-scrim: rgb(16 19 24 / 42%);
+	--fa-filters-scrim: color-mix(in srgb, var(--fa-text-strong, var(--fa-text)) 40%, transparent);
 	--fa-filters-bulkbar-shadow: 0 12px 32px rgb(0 0 0 / 28%);
 }
 
@@ -165,12 +166,13 @@ form:has(> .fa-filters-bar) {
 	}
 }
 
-// Přilepená lišta (načítání při scrollu) má nad sebou 16 px jako hlavička stránky, pod sebou 8 px (podklad 2 + 1 + gap 5)
+// Přilepená lišta (načítání při scrollu) má nad sebou 16 px jako hlavička stránky. Pod sebou 8px podklad, ke kterému
+// se po posunu přilepí hlavička tabulky; bez posunu 8 px (podklad 8 - 5 + gap 5)
 .datagrid-infinite-scroll form:has(> .fa-filters-bar) > .fa-filters-bar {
 	margin-top: -16px;
-	margin-bottom: 1px;
+	margin-bottom: -5px;
 	padding-top: 16px;
-	padding-bottom: 2px;
+	padding-bottom: 8px;
 }
 
 // Víc gridů na stránce: přilepená lišta dalšího gridu by překryla otevřený panel předchozího
@@ -301,6 +303,16 @@ form:has(> .fa-filters-bar) {
 	}
 }
 
+@media (max-width: 991.98px) {
+	.fa-filters-bar-btn > span {
+		display: none;
+	}
+
+	.fa-filters-search {
+		min-width: 13.75rem;
+	}
+}
+
 // Výběr sestavy v liště
 .fa-filters-picker {
 	max-width: 18.75rem;
@@ -410,6 +422,11 @@ form:has(> .fa-filters-bar) {
 
 .fa-filters-chips {
 	gap: .375rem;
+}
+
+.fa-filters-chip-scroll,
+.fa-filters-chip-row {
+	display: contents;
 }
 
 // Čip [data-part="chip"]
@@ -1088,6 +1105,11 @@ form:has(> .fa-filters-bar) {
 	padding: .75rem 1.25rem;
 }
 
+// Zalomení patičky na telefonu
+.fa-filters-columns-break {
+	display: none;
+}
+
 .fa-filters-columns-dialog .modal-header {
 	align-items: flex-start;
 }
@@ -1127,6 +1149,7 @@ form:has(> .fa-filters-bar) {
 .fa-filters-column {
 	position: relative;
 	display: flex;
+	flex: none;
 	align-items: center;
 	gap: .5rem;
 	min-height: 2.5rem;
@@ -1227,60 +1250,154 @@ form:has(> .fa-filters-bar) {
 	min-width: 340px;
 }
 
-// Telefon: tabulka se posouvá do strany, panely vyjíždějí zespodu, akce lišty jsou v nabídce ⋯
+// Ztmavení pod spodním listem (columnFilters.js, jen na telefonu)
+.fa-filters-scrim {
+	position: fixed;
+	inset: 0;
+	z-index: 1054;
+	background: var(--fa-filters-scrim);
+	animation: fa-filters-fade .22s ease-out;
+}
+
+// Popper nastavuje transform inline, vyjetí proto animuje translate
+@keyframes fa-filters-sheet-in {
+	from {
+		translate: 0 100%;
+	}
+}
+
+// Telefon: hledání na celý řádek, pruh na tři řádky, panely a dialog Sloupce jako spodní listy
 @media (max-width: 575.98px) {
-	// Na řádku s hledáním je výběr sestavy a ⋯, výchozí filtr a hromadné akce až pod ním
 	.fa-filters-search {
-		flex: 1 1 calc(100% - 7.5rem);
+		flex: 1 1 100%;
 		min-width: 0;
 		max-width: none;
 	}
 
-	// Výběr sestavy jen jako ikona, název je v pruhu
-	.fa-filters-picker-text,
-	.fa-filters-picker-caret {
+	// Pruh: název a počet, čipy s vodorovným posunem, Zrušit filtry vlevo a uložení vpravo
+	.fa-filters-active {
+		row-gap: .5rem;
+		padding: .4375rem .5rem .5rem;
+	}
+
+	// Textový řádek má nad i pod písmem vlastní místo, mezera nad čipy by jinak byla větší než pod nimi
+	.fa-filters-active-set {
+		margin-bottom: -2px;
+		padding-left: .25rem;
+		line-height: 1rem;
+	}
+
+	.fa-filters-active > .fa-filters-divider {
 		display: none;
 	}
 
-	.fa-filters-bar-actions {
-		order: 1;
-	}
-
-	.fa-filters-default {
-		order: 2;
-	}
-
-	.fa-filters-bulk {
-		order: 3;
-	}
-
-	.fa-filters-chips {
+	// Šipky a zeslabení okraje jako posuvné záložky (.nav-tabs-arrow, columnFilters.js)
+	.fa-filters-chip-scroll {
+		display: flex;
 		flex: 1 1 100%;
-		flex-wrap: nowrap !important;
+		order: 3;
+		align-items: stretch;
 		min-width: 0;
+		margin: 0 -.5rem;
+
+		// Se šipkami řada zůstane uvnitř paddingu pruhu, od kraje ke kraji jen bez nich
+		&.is-scroll {
+			margin: 0;
+		}
+
+		&.is-scroll > .nav-tabs-arrow {
+			display: block;
+		}
+
+		@include tabs.scroll-fade('.fa-filters-chip-row');
+	}
+
+	.fa-filters-chip-row {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: .5rem;
+		min-width: 0;
+		padding: 0 .5rem;
 		overflow-x: auto;
+		scroll-behavior: smooth;
+		scrollbar-width: none;
+
+		.is-scroll > & {
+			padding: 0;
+		}
+
+		&::-webkit-scrollbar {
+			display: none;
+		}
+
+		> *,
+		.fa-filters-chip {
+			flex: none;
+		}
+
+		> .fa-filters-chips {
+			flex-wrap: nowrap !important;
+		}
 	}
 
-	.fa-filters-active .fa-filters-chip {
-		flex: 0 0 auto;
+	// Prázdný výsledek na středu viditelné části tabulky, ne celé posouvané šířky
+	.table-responsive:has(.fa-filters-empty) {
+		container-type: inline-size;
 	}
 
-	// Čipy jsou na telefonu každý oddíl na vlastním řádku, oddělovač by visel sám
-	.fa-filters-divider {
-		display: none;
+	.table-responsive table tbody > tr > td[colspan]:first-child > div.fa-filters-empty.fa-filters-empty {
+		// .75rem = odsazení buňky
+		position: sticky;
+		left: .75rem;
+		width: calc(100cqi - 1.5rem);
 	}
 
-	// Popper nastavuje pozici inline, spodní panel ji přebíjí
-	.fa-filters-panel.show {
+	.fa-filters-clear-all {
+		order: 4;
+		margin-left: -.25rem;
+	}
+
+	.fa-filters-active-end {
+		order: 5;
+	}
+
+	// Popper nastavuje pozici inline, spodní list ji přebíjí
+	.fa-filters-sheet.show {
 		position: fixed !important;
 		inset: auto 0 0 0 !important;
+		z-index: 1055;
 		width: auto;
+		max-width: none;
 		max-height: 85dvh;
 		margin: 0 !important;
-		border-radius: var(--bs-border-radius-xl) var(--bs-border-radius-xl) 0 0;
+		padding-bottom: .75rem;
+		border-bottom: 0;
+		border-radius: var(--bs-border-radius-lg) var(--bs-border-radius-lg) 0 0;
 		transform: none !important;
-		z-index: 1055;
-		box-shadow: 0 0 0 100vmax var(--fa-filters-scrim);
+		animation: fa-filters-sheet-in .22s ease-out;
+	}
+
+	// Panel s patičkou posouvá jen tělo, hlavička a patička stojí
+	.fa-filters-panel.fa-filters-sheet.show:has(> .fa-filters-panel-foot) {
+		padding-bottom: 0;
+	}
+
+	.fa-filters-sets.fa-filters-sheet.show {
+		overflow-y: auto;
+	}
+
+	.fa-filters-sheet.show::before,
+	.fa-filters-columns-dialog .modal-content::before {
+		content: "";
+		display: block;
+		flex: none;
+		align-self: center;
+		width: 2.25rem;
+		height: .25rem;
+		margin: .5rem auto .25rem;
+		border-radius: var(--bs-border-radius-pill);
+		background: var(--fa-border);
 	}
 
 	// Lišta s menu administrace by spodní list překryla
@@ -1289,13 +1406,63 @@ form:has(> .fa-filters-bar) {
 		visibility: hidden;
 	}
 
-	.fa-filters-panel.show::before {
-		content: "";
+	.modal-dialog.fa-filters-columns-dialog {
+		position: fixed;
+		inset: auto 0 0 0;
+		width: auto;
+		max-width: none;
+		height: auto;
+		min-height: 0;
+		margin: 0;
+	}
+
+	.modal.fade .fa-filters-columns-dialog {
+		transform: translateY(100%);
+		transition: transform .22s ease-out;
+	}
+
+	.modal.show .fa-filters-columns-dialog {
+		transform: none;
+	}
+
+	.fa-filters-columns-dialog .modal-content {
+		max-height: 90dvh;
+		border-bottom: 0;
+		border-radius: var(--bs-border-radius-lg) var(--bs-border-radius-lg) 0 0;
+
+		&::before {
+			margin-bottom: 0;
+		}
+	}
+
+	.fa-filters-columns-dialog .modal-header {
+		padding-top: .5rem;
+	}
+
+	.fa-filters-columns-dialog .modal-footer {
+		padding: .75rem 1rem;
+
+		> .btn-primary,
+		> .btn-outline-primary {
+			flex: 1;
+		}
+	}
+
+	.fa-filters-columns-break {
 		display: block;
-		width: 2.5rem;
-		height: .3125rem;
-		margin: .5rem auto 0;
-		border-radius: var(--bs-border-radius-pill);
-		background: var(--fa-border);
+		flex-basis: 100%;
+		height: 0;
+		margin: 0 !important;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fa-filters-sheet.show,
+	.fa-filters-scrim {
+		animation: none;
+	}
+
+	.modal.fade .fa-filters-columns-dialog {
+		transition: none;
 	}
 }

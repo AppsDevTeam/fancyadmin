@@ -16,15 +16,17 @@
 {define toolbar-settings}
 	{if $control->canHideColumns()}
 		{var $_dialogId = $control->getFullName() . '-columns'}
-		<button type="button" class="btn btn-outline-primary d-none d-sm-inline-flex align-items-center gap-1" data-part="cols-toggle"
+		{* Pod 992 px jen ikona *}
+		<button type="button" class="btn btn-outline-primary d-inline-flex align-items-center gap-1 fa-filters-bar-btn" data-part="cols-toggle"
 			data-bs-toggle="modal" data-bs-target="#{$_dialogId}"
-		><i class="fa-solid fa-table-columns" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.columns}</button>
+			title="{_fcadmin.datagrid.columnFilters.columns}" aria-label="{_fcadmin.datagrid.columnFilters.columns}"
+		><i class="fa-solid fa-table-columns" aria-hidden="true"></i> <span>{_fcadmin.datagrid.columnFilters.columns}</span></button>
 		{var $_locked = $control->getLockedColumn()}
 		{var $_columns = $control->getOrderedColumns()}
 		<div class="modal fade" id="{$_dialogId}" tabindex="-1" aria-labelledby="{$_dialogId}-title" aria-hidden="true" data-part="columns-dialog"
 			data-fa-filters-columns-save="{link saveColumns!}"
 		>
-			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down fa-filters-columns-dialog">
+			<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable fa-filters-columns-dialog">
 				<div class="modal-content">
 					<div class="modal-header">
 						<div class="fa-filters-columns-head">
@@ -68,6 +70,7 @@
 					<div class="modal-footer">
 						<button type="button" class="btn btn-sm btn-ghost" data-fa-filters-columns-all>{_fcadmin.datagrid.columnFilters.showAll}</button>
 						<button type="button" class="btn btn-sm btn-ghost me-auto" data-fa-filters-columns-reset>{_fcadmin.datagrid.columnFilters.resetColumns}</button>
+						<span class="fa-filters-columns-break" aria-hidden="true"></span>
 						<button type="button" class="btn btn-sm btn-outline-primary" data-bs-dismiss="modal">{_fcadmin.datagrid.columnFilters.cancel}</button>
 						<button type="button" class="btn btn-sm btn-primary" data-part="apply" data-fa-filters-columns-apply>{_fcadmin.datagrid.columnFilters.apply}</button>
 					</div>
@@ -129,7 +132,7 @@
 	{var $_chips = array_values(array_filter($_chips, fn($chip) => $chip->key !== $control::COLUMNS_CHIP))}
 	<div n:if="$_chips || $_columnsChip || $_preset" class="fa-filters-active" data-part="active">
 		{* První oddíl: záložka, název sestavy · počet; bez sestavy jen počet *}
-		<span n:tag-if="$_preset" class="fa-filters-active-set" data-part="set-token">
+		<span class="fa-filters-active-set" n:attr="data-part => $_preset ? 'set-token'">
 			{if $_preset}
 				<i class="fa-solid fa-bookmark" aria-hidden="true"></i>
 				<span class="fa-filters-active-set-name">{$_preset->name}</span>
@@ -140,6 +143,11 @@
 			</span>
 		</span>
 		<span n:if="$_preset && ($_columnsChip || $_chips)" class="fa-filters-divider" aria-hidden="true"></span>
+		{* Na desktopu display: contents, na telefonu vlastní řádek s vodorovným posunem a šipkami jako záložky *}
+		<div n:if="$_columnsChip || $_chips" class="fa-filters-chip-scroll">
+		<button type="button" class="nav-tabs-arrow" data-fa-filters-chips-scroll="-1" aria-label="{_fcadmin.datagrid.columnFilters.chipsPrev}" disabled
+		><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+		<div class="fa-filters-chip-row">
 		{if $_columnsChip}
 			<ul class="fa-filters-chips list-unstyled d-flex flex-wrap m-0" aria-label="{_fcadmin.datagrid.columnFilters.columnsChip.label}">
 				<li n:class="fa-filters-chip, $_columnsChip->state === 'unsaved' ? is-unsaved, $_columnsChip->state === 'removed' ? is-removed"
@@ -181,6 +189,10 @@
 				{/if}
 			</li>
 		</ul>
+		</div>
+		<button type="button" class="nav-tabs-arrow" data-fa-filters-chips-scroll="1" aria-label="{_fcadmin.datagrid.columnFilters.chipsNext}" disabled
+		><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+		</div>
 		<a n:if="array_filter($_chips, fn($chip) => $chip->state !== 'removed')" n:href="clearFilters!" class="ajax btn btn-xs btn-ghost fa-filters-clear-all" data-part="clear-all">{_fcadmin.datagrid.columnFilters.clearAll}</a>
 		<div n:if="$control->hasPresets()" class="fa-filters-active-end">
 			{include preset-save}
@@ -475,9 +487,10 @@
 {define export-panel}
 	{var $_exportId = $control->getFullName() . '-export'}
 	<div class="dropdown">
-		<button type="button" class="btn btn-outline-secondary d-none d-sm-inline-flex align-items-center gap-1" id="{$_exportId}-toggle" data-part="export"
+		<button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 fa-filters-bar-btn" id="{$_exportId}-toggle" data-part="export"
 			data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-offset="0,8" aria-expanded="false" aria-haspopup="dialog" aria-controls="{$_exportId}"
-		><i class="fa-solid fa-file-export" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.export.button}</button>
+			title="{_fcadmin.datagrid.columnFilters.export.button}" aria-label="{_fcadmin.datagrid.columnFilters.export.button}"
+		><i class="fa-solid fa-file-export" aria-hidden="true"></i> <span>{_fcadmin.datagrid.columnFilters.export.button}</span></button>
 		<div class="dropdown-menu dropdown-menu-end fa-filters-panel" id="{$_exportId}" role="dialog" aria-labelledby="{$_exportId}-title" data-part="export-panel" data-fa-filters-panel
 			data-fa-filters-export="{link exportGrid!}" data-param-format="{$control->getParameterId('format')}" data-param-visible="{$control->getParameterId('visible')}"
 		>
@@ -595,10 +608,9 @@
 	</div>
 {/define}
 
-{* Akce lišty na telefonu: tlačítka jsou tam skrytá, nabídka ⋯ je nabízí s textem *}
+{* Exporty knihovny (bez panelu Export) jsou na telefonu skryté, nabídka ⋯ je nabízí s textem *}
 {define more-actions}
-	{var $_moreItems = $control->canHideColumns() || $exports || $control->hasExportPanel()}
-	<div n:if="$_moreItems" class="dropdown d-sm-none" data-part="more">
+	<div n:if="$exports && !$control->hasExportPanel()" class="dropdown d-sm-none" data-part="more">
 		<button type="button" class="fa-filters-icon-btn" data-bs-toggle="dropdown" data-bs-offset="0,8"
 			aria-expanded="false" aria-haspopup="menu" aria-controls="{$control->getFullName()}-more-menu"
 			aria-label="{_fcadmin.datagrid.columnFilters.moreActions}"
@@ -606,21 +618,9 @@
 		<div class="dropdown-menu dropdown-menu-end fa-filters-panel" id="{$control->getFullName()}-more-menu" data-part="more-menu" data-fa-filters-panel>
 			<div class="fa-filters-panel-head"><p class="fa-filters-panel-title">{_fcadmin.datagrid.columnFilters.moreActions}</p></div>
 			<ul class="list-unstyled m-0">
-					<li n:if="$control->canHideColumns()">
-						<button type="button" class="dropdown-item fa-filters-more-item" data-bs-toggle="modal" data-bs-target="#{$control->getFullName()}-columns">
-							<i class="fa-solid fa-table-columns fa-fw" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.editColumns}
-						</button>
-					</li>
-					<li n:if="$control->hasExportPanel()">
-						<button type="button" class="dropdown-item fa-filters-more-item" data-fa-filters-show="{$control->getFullName()}-export-toggle">
-							<i class="fa-solid fa-file-export fa-fw" aria-hidden="true"></i> {_fcadmin.datagrid.columnFilters.export.title}
-						</button>
-					</li>
-					{if !$control->hasExportPanel()}
-						<li n:foreach="$exports as $_export">
-							{$_export->setClass('dropdown-item fa-filters-more-item noajax')->render()}
-						</li>
-					{/if}
+				<li n:foreach="$exports as $_export">
+					{$_export->setClass('dropdown-item fa-filters-more-item noajax')->render()}
+				</li>
 			</ul>
 		</div>
 	</div>
@@ -641,7 +641,7 @@
 {define column-panel}
 	{var $_key = $filter->getKey()}
 	{var $_type = $control->getFilterFieldType($filter)}
-	<div class="dropdown-menu fa-filters-panel fa-filters-colpanel" id="{$id}" role="dialog" aria-labelledby="{$id}-title" data-part="panel" data-fa-filters-panel data-fa-filters-slot="{$_key}">
+	<div class="dropdown-menu fa-filters-panel fa-filters-colpanel" id="{$id}" tabindex="-1" role="dialog" aria-labelledby="{$id}-title" data-part="panel" data-fa-filters-panel data-fa-filters-slot="{$_key}">
 		<div class="fa-filters-panel-head">
 			<h6 class="fa-filters-panel-title" id="{$id}-title">{$title}</h6>
 			<a n:if="$canHide" n:href="hideColumn!, column => $column" class="ajax btn btn-xs btn-ghost" data-part="hide-column"

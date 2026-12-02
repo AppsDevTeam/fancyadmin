@@ -200,10 +200,22 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
   polem (`addGroupSelectAction` s volbami, text) ho ukáže v okně; pole je formuláři přiřazené atributem `form`, okno se
   po dobu otevření přesune do `body`. Výběr přežije načtení dalších řádků (nekonečné stránkování), jiné překreslení
   gridu a provedená akce ho zruší. Esc v liště výběr zruší a vrátí fokus na naposledy zaškrtnutý řádek.
-- **Mezery:** lišta, pruh filtrů a tabulka jsou od sebe 16 px (`form:has(> .fa-filters-bar)`, gap 5 px + spodní okraj lišty a pruhu).
-- **Telefon** (pod 576 px): lišta má řádky hledání + ⋯ / přepínač, tlačítka lišty (nastavení
-  sloupců, exporty) jsou v nabídce ⋯. Panely jsou spodní list přes celou šířku se ztmavením; po dobu otevření se
-  přesunou na konec formuláře gridu, jinak by je přerostly vrstvy lepivé hlavičky tabulky.
+- **Mezery:** lišta, pruh filtrů a tabulka jsou od sebe 8 px (`form:has(> .fa-filters-bar)`, gap 5 px + spodní okraj 3 px lišty a pruhu).
+- **Tablet** (576-991 px): Sloupce a Export jsou jen ikona (`.fa-filters-bar-btn`, text zůstává v `title`
+  a `aria-label`), hledání nejméně 220 px, panel všech filtrů nepřeteče pravý okraj okna. Jinak jako desktop.
+- **Telefon** (pod 576 px): hledání na celý řádek, pod ním výběr sestavy (s názvem) a vpravo ikony Sloupce
+  a Export. Nabídka ⋯ zůstává jen gridu s exporty knihovny bez panelu Export. Pruh má tři řádky: název
+  a počet, čipy v jednom řádku s vodorovným posunem a šipkami jako posuvné záložky (`.fa-filters-chip-scroll`, `.nav-tabs-arrow`,
+  zeslabení okraje mixin `scroll-fade` z `_tabs.scss`; na desktopu `display: contents`),
+  dole Zrušit filtry vlevo a uložení s textem vpravo. Panely, seznam sestav (i úprava a smazání), panel uložení
+  a dialog Sloupce jsou spodní list (`.fa-filters-sheet`, úchyt, zaoblení nahoře, ztmavení `.fa-filters-scrim`,
+  klik do něj list zavře); nabídka u Uložit změny se dvěma položkami zůstává dropdownem, list z ní je až
+  formulář Uložit jako novou. List se po dobu otevření přesune na konec formuláře gridu (jinak by ho přerostly
+  vrstvy lepivé hlavičky tabulky), Esc proto zavírá `columnFilters.js` sám - Bootstrap by u přesunuté nabídky
+  nenašel její tlačítko. Posun stránky list nezavře, fokus jde na list (ne do pole, vyjela by klávesnice).
+  Dialog Sloupce je bez přepínače šířky (uložené šířky zůstávají), řádek se přetahuje i prstem (pointer
+  events, `touch-action: none` na úchytu). Rozbalený seznam Tom Selectu u spodního okraje okna se otevře nad
+  polem. Prázdný výsledek je na středu viditelné části posouvané tabulky.
 - **Fokus po překreslení:** po Použít na hlavičku, po přepínači na přepínač, po odebrání čipu na další čip
   (bez něj na Zrušit filtry, bez pruhu do lišty).
 - **Hlavička:** název filtrovatelného sloupce je tečkovaně podtržený, při najetí a s aktivním filtrem v barvě
