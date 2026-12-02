@@ -293,3 +293,76 @@ test('načítání při scrollu: počet vyfiltrovaných ze zdroje dat, ne z vykr
 
 	Assert::same(45, $grid->getFilteredCount(30));
 });
+
+/** Úložiště s jednou sestavou s danými filtry (bez sloupců). */
+function presetGrid(array $presetFilters): ColumnFiltersGrid
+{
+	$storage = new class ($presetFilters) implements ADT\FancyAdmin\UI\Components\Grids\GridPresetStorage {
+		public function __construct(private array $filters)
+		{
+		}
+
+		public function findAll(string $grid): array
+		{
+			return [new ADT\FancyAdmin\UI\Components\Grids\GridPreset(1, 'Moje', false, true, true, null, $this->filters, [])];
+		}
+
+		public function find(string $grid, int $id): ?ADT\FancyAdmin\UI\Components\Grids\GridPreset
+		{
+			return $this->findAll($grid)[0];
+		}
+
+		public function create(string $grid, string $name, bool $shared, array $filters, array $columns): ADT\FancyAdmin\UI\Components\Grids\GridPreset
+		{
+			throw new LogicException();
+		}
+
+		public function update(string $grid, int $id, string $name, bool $shared, ?array $filters = null, ?array $columns = null): ADT\FancyAdmin\UI\Components\Grids\GridPreset
+		{
+			throw new LogicException();
+		}
+
+		public function delete(string $grid, int $id): void
+		{
+		}
+	};
+	$grid = columnFiltersGrid();
+	$grid->addFilterCheckbox('own', 'Jen moje');
+	$grid->setDefaultFilter(['active' => 1]);
+	$grid->addDefaultFilterToggle('active', 'Jen aktivní');
+	$grid->setPresetStorage($storage, 'Admin:Order:grid');
+	$grid->preset = 1;
+
+	return $grid;
+}
+
+test('sestava neukládá nezaškrtnuté zaškrtávátko, Vše přepínače výchozího filtru ano', function () {
+	$grid = presetGrid([]);
+	$grid->setFilter(['own' => false, 'active' => ColumnFiltersGrid::DEFAULT_FILTER_ALL, 'state' => 'done']);
+
+	Assert::same(['active' => 'all', 'state' => 'done'], $grid->getPresetFilters());
+});
+
+test('právě uložená sestava nemá odebrané čipy ani není upravená (Vše přepínače, nezaškrtnuté zaškrtávátko)', function () {
+	$filter = ['own' => 'false', 'active' => ColumnFiltersGrid::DEFAULT_FILTER_ALL, 'state' => 'done'];
+	// sestava uložená ve 2.6.0 má nezaškrtnuté zaškrtávátko uložené jako „“ z false
+	$grid = presetGrid(['own' => '', 'active' => 'all', 'state' => 'done']);
+	$grid->setFilter($filter);
+
+	$chips = $grid->getFilterChips($grid->getPanelFilters([], []));
+	Assert::same(['state' => 'Hotovo'], chipValues($chips));
+	Assert::same([FilterChip::STATE_SAVED], array_map(fn(FilterChip $chip) => $chip->state, $chips));
+	Assert::false($grid->isActivePresetModified());
+});
+
+test('filtr sestavy vrácený na výchozí hodnotu je odebraný čip', function () {
+	$grid = presetGrid(['active' => 'all', 'state' => 'done']);
+	$grid->setFilter(['active' => 1]);
+
+	$chips = $grid->getFilterChips($grid->getPanelFilters([], []));
+	Assert::same(['state', 'active'], array_map(fn(FilterChip $chip) => $chip->key, $chips));
+	Assert::same([FilterChip::STATE_REMOVED, FilterChip::STATE_REMOVED], array_map(fn(FilterChip $chip) => $chip->state, $chips));
+	// grid bez překladače vrací klíč volby Vše
+	Assert::same('fcadmin.datagrid.columnFilters.all', $chips[1]->value);
+	Assert::true($grid->isActivePresetModified());
+});

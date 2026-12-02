@@ -693,7 +693,7 @@ trait ColumnFiltersTrait
 			return false;
 		}
 
-		return self::normalizeFilters($preset->filters) != $this->getPresetFilters()
+		return $this->normalizePresetFilters($preset->filters) != $this->getPresetFilters()
 			|| ($preset->columns !== [] && $this->getColumnState($preset->columns) != $this->getColumnState($this->getPresetColumns()));
 	}
 
@@ -786,13 +786,32 @@ trait ColumnFiltersTrait
 	}
 
 	/**
-	 * Filtry, které se ukládají do sestavy: všechny vyplněné kromě hledání (to se neukládá).
+	 * Filtry, které se ukládají do sestavy: všechny vyplněné kromě hledání (to se neukládá) a nezaškrtnutých
+	 * zaškrtávátek. „Vše“ přepínače výchozího filtru se ukládá - sestava pak výchozí omezení nemá.
 	 *
 	 * @return array<string, mixed>
 	 */
 	public function getPresetFilters(): array
 	{
-		return self::normalizeFilters($this->filter);
+		return $this->normalizePresetFilters($this->filter);
+	}
+
+	/**
+	 * Filtry k uložení a porovnání se sestavou. Nezaškrtnuté zaškrtávátko (false z formuláře, „false“ z adresy)
+	 * není filtr - sestava uložená s ním (2.6.0) se tak neliší od stejné bez něj.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function normalizePresetFilters(array $filters): array
+	{
+		$normalized = self::normalizeFilters($filters);
+		foreach ($normalized as $key => $value) {
+			if (($this->filters[$key] ?? null) instanceof FilterCheckbox && !$this->isFilterValueFilled($key, $filters[$key])) {
+				unset($normalized[$key]);
+			}
+		}
+
+		return $normalized;
 	}
 
 	/** Hledaný text, který se uloží se sestavou (vlastní hledání gridu, hledání ve viditelných sloupcích se neukládá). */
@@ -1111,7 +1130,7 @@ trait ColumnFiltersTrait
 	public function getFilterChips(array $panelFilters): array
 	{
 		$preset = $this->hasPresets() ? $this->getActivePreset() : null;
-		$presetFilters = $preset ? self::normalizeFilters($preset->filters) : [];
+		$presetFilters = $preset ? $this->normalizePresetFilters($preset->filters) : [];
 		$order = array_flip(array_keys($this->columns));
 		$chips = [];
 		foreach ($panelFilters as $key => $filter) {
@@ -1121,8 +1140,10 @@ trait ColumnFiltersTrait
 			if (!$this->isFilterApplied($key)) {
 				$removed = $presetFilters[$key] ?? null;
 				$default = self::normalizeFilters([$key => $this->defaultFilter[$key] ?? null])[$key] ?? null;
-				// Sestava s výchozí hodnotou výchozího filtru nic neodebrala, jen ukládá výchozí stav
-				$removedValue = $removed !== null && $removed != $default ? $this->formatFilterValue($filter, $removed) : null;
+				$current = self::normalizeFilters([$key => $this->filter[$key] ?? null])[$key] ?? null;
+				// Sestava s výchozí hodnotou výchozího filtru nic neodebrala, jen ukládá výchozí stav. Hodnota,
+				// která filtrem není (Vše přepínače výchozího filtru), je odebraná, jen když se od sestavy liší.
+				$removedValue = $removed !== null && $removed != $default && $removed != $current ? $this->formatFilterValue($filter, $removed) : null;
 				if ($removedValue !== null) {
 					$chips[] = new FilterChip($key, $this->getFilterLabel($filter), $removedValue, $column, $columnVisible, FilterChip::STATE_REMOVED);
 				}
@@ -1249,6 +1270,11 @@ trait ColumnFiltersTrait
 	public function formatFilterValue(Filter $filter, mixed $value): ?string
 	{
 		$translator = $this->getTranslator();
+
+		// „Vše“ přepínače výchozího filtru (odebraný čip sestavy) - filtr, který není výběr, tu volbu nemá
+		if ($value === self::DEFAULT_FILTER_ALL && $this->isDefaultFilterToggle($filter->getKey())) {
+			return $translator->translate('fcadmin.datagrid.columnFilters.all');
+		}
 
 		if ($filter instanceof FilterSelect) {
 			$options = self::flattenOptions($filter->getOptions());
