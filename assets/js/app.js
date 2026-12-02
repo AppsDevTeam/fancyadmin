@@ -66,8 +66,6 @@ $.nette.ext('live').after(function($el) {
 	$('[data-dependentselectbox]').dependentSelectBox();
 });
 
-// import 'daterangepicker';
-
 //
 // Modular vendor JS files
 //
@@ -118,8 +116,10 @@ import './flashes';
 import './persistentNotice';
 // import './userDropdown';
 import './tableActionsShadow';
+// Výběr období (daterangepicker) nad poli s data-adt-daterange - filtr období v gridech
+// (adt/datagrid-components) i vlastní formuláře aplikace
+import './dateRange';
 // import './_datagrid';
-// import './dateRange';
 // import '../../../vendor/ublaboo/datagrid/assets/datagrid';
 // import './addToHomeScreen';
 // import './fullscreen';
