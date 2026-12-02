@@ -30,6 +30,18 @@ datagrid:
       few: '%count% vybrané položky'
       many: '%count% vybraných položek'
   columnFilters:
+    filters: Filtry
+    allFilters: Všechny filtry
+    activeCount: '{0}Žádný aktivní|[1,+Inf[%count% aktivní'
+    section:
+      visible: Sloupce v tabulce
+      hidden: Skryté sloupce
+      more: Další filtry
+    filter: Filtr
+    clearField: Zrušit
+    clearDraft: Zrušit vše
+    hideColumn: Skrýt sloupec
+    searchClear: Zrušit hledání
     count: '{0}%formatted% záznamů|{1}%formatted% záznam|[2,4]%formatted% záznamy|[5,+Inf[%formatted% záznamů'
     of: z
     wholeGroup: '%group% (vše)'
@@ -44,15 +56,32 @@ datagrid:
     moreActions: Další akce
     moreFilters: Další filtry
     moreFiltersActive: aktivní
-    editColumns: Upravit sloupce
+    chipsPrev: Posunout filtry doleva
+    chipsNext: Posunout filtry doprava
     columns: Sloupce
     columnWidth: 'Šířka sloupce %column%'
     width:
       narrow: Úzký
       auto: Auto
       wide: Široký
-    moveUp: 'Posunout %column% výš'
-    moveDown: 'Posunout %column% níž'
+    columnsHint: Pořadí měníte přetažením za úchyt. Uloží se tlačítkem Použít.
+    columnsShown: 'Zobrazeno %shown% z %total%'
+    columnLocked: První sloupec zůstává vždy vlevo
+    gripTitle: 'Přetáhněte, nebo použijte šipky ↑ ↓'
+    columnAlwaysShown: '%column% je vždy zobrazený sloupec'
+    columnsSaved: Sloupce jsou upravené.
+    columnsChip:
+      label: Sloupce
+      shown: '%shown% z %total% zobrazeno'
+      order: pořadí
+      widths: šířky
+      edit: 'Upravit sloupce: %value%'
+      resetPreset: Vrátit sloupce sestavy
+      resetDefault: Vrátit výchozí sloupce
+      restore: Vrátit sloupce ze sestavy
+      removed: V sestavě uložené sloupce, které jste vrátili na výchozí
+    gripLabel: 'Přesunout sloupec %column% (šipky nahoru a dolů)'
+    resetColumns: Obnovit výchozí
     showAll: Zobrazit vše
     cancel: Zrušit
     close: Zavřít
@@ -88,21 +117,39 @@ datagrid:
       link: 'Soubor si můžete stáhnout i po přihlášení do administrace: %link%'
       purged: 'Soubor exportu už byl smazán, vyexportujte data znovu.'
     presets:
+      chipUnsaved: 'Neuloženo v sestavě „%name%“'
+      chipUnsavedNone: Neuloženo v žádné sestavě
+      chipRemoved: V sestavě uložený filtr, který jste odebrali
+      chipRestore: 'Vrátit filtr %label%'
+      saveAs: Uložit jako sestavu
+      savedState: Uloženo
+      saveChangesShort: Uložit změny
+      saveAsNewShort: Uložit jako novou
+      saveAsNewMenu: Uložit jako novou sestavu…
+      moreSave: Další možnosti uložení
+      discard: Zahodit změny
+      newTitle: Nová sestava
+      saveAsTitle: Uložit jako novou sestavu
+      copyName: '%name% - kopie'
+      hint: Uloží se filtry a nastavení sloupců.
+      hintSearch: 'Uloží se filtry, hledaný text „%search%“ a nastavení sloupců.'
+      saveSubmit: Uložit sestavu
+      pick: Sestavy
       title: Uložené sestavy
       mine: Moje sestavy
       shared: Sdílené sestavy
-      empty: Zatím tu nejsou žádné sestavy. Nastavte filtry a sloupce a uložte je tlačítkem Uložit sestavu.
+      empty: Zatím tu nejsou žádné sestavy. Nastavte filtry a sloupce a uložte je jako sestavu.
       private: Jen pro mě
+      privateState: Soukromá
       sharedOwn: Sdílená s týmem
       sharedBy: 'Sdílená · %author%'
       teamShared: Sdílená s týmem
       token: 'Sestava %name% - změnit'
       tokenModified: 'Sestava %name%, upraveno - změnit'
-      modified: '· upraveno'
-      clear: Zrušit sestavu
+      clear: Zavřít sestavu
       edit: 'Upravit sestavu %name%'
       delete: Smazat sestavu
-      deleteConfirm: 'Opravdu smazat sestavu %name%?'
+      deleteConfirm: 'Opravdu smazat sestavu „%name%“? Sestava zmizí i kolegům, se kterými je sdílená.'
       saveButton: Uložit sestavu
       saveChanges: 'Uložit změny do „%name%“'
       saveAsNew: Nebo jako novou sestavu
@@ -114,6 +161,16 @@ datagrid:
       deleted: Sestava je smazaná.
       nameRequired: Vyplňte název sestavy.
       nameTaken: Sestavu s tímto názvem už máte.
+      clearHint: Zavřít sestavu (zůstane uložená)
+      none: Bez sestavy
+      searching: 'Hledá „%search%“'
+      editTitle: Upravit sestavu
+      back: Zpět
+      deleteShort: Smazat
+      sharedReadonly: Sdílenou sestavu kolegy nemůžete přepsat
+      savedNamed: 'Sestava „%name%“ je uložená.'
+      savedChanges: 'Změny v sestavě „%name%“ jsou uložené.'
+      discarded: Změny jsou zahozené.
     preset:
       today: Dnes
       yesterday: Včera

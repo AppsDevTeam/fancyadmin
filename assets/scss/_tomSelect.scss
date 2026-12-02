@@ -89,7 +89,8 @@ $ts-caret-size: 16px;
 
 	// Velikosti ze třídy původního selectu (Tom Select ji přenese na obal)
 	.ts-wrapper.form-select-sm,
-	.ts-wrapper.form-control-sm {
+	.ts-wrapper.form-control-sm,
+	:where(#{$toolbar-contexts}) .ts-wrapper:not(#{$toolbar-exclude}) {
 		--control-height: #{$control-height-sm};
 		--control-radius: #{$control-radius-sm};
 		--control-padding-x: #{$control-padding-x-sm};
@@ -160,6 +161,38 @@ $ts-caret-size: 16px;
 			&.active {
 				background-color: $background-darker;
 			}
+		}
+	}
+
+	// Malé pole: výpočet výšky štítku by dal 14 px, štítek má 22 px a zaoblení menší než pole
+	.ts-wrapper.multi.form-select-sm .ts-control,
+	.ts-wrapper.multi.form-control-sm .ts-control,
+	:where(#{$toolbar-contexts}) .ts-wrapper.multi:not(#{$toolbar-exclude}) .ts-control {
+		gap: 4px;
+		padding-top: 3px !important;
+		padding-bottom: 3px !important;
+		padding-left: 4px !important;
+
+		> .item {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			padding: 0 4px 0 8px;
+			font-size: 13px;
+			line-height: 22px;
+			border-radius: var(--bs-border-radius-xs);
+		}
+
+		> .item .remove {
+			margin: 0;
+		}
+
+		> .item .remove:hover {
+			color: var(--primaryColor);
+		}
+
+		> input {
+			padding-left: 4px !important;
 		}
 	}
 

@@ -86,3 +86,9 @@ odděluje `.dropdown-divider`, který výchozí menu schovává.
 
 Mezeru mezi ikonou a textem tlačítka dává `.btn` (`gap`), `me-2` nepřidávat. Styly jsou
 v `assets/scss/_dropdownActions.scss`.
+
+Výška položek každé rozbalovací nabídky (nejen menu akcí) se řídí tlačítkem, ze kterého se otevřela, stejně
+jako volby Tom Selectu polem: malé tlačítko (`btn-sm`, hlavička a lišta gridu, i `btn-xs` v řádcích) = položky
+32 px, výchozí = 40 px, `btn-xl` = 48 px; nabídka bez tlačítka má výchozí stupeň. Nabídka je vedle tlačítka ve stejném obalu
+(`.dropdown`, `.btn-group`), CSS (`:has()` v `_theme.scss`) jí podle něj nastaví `--dropdown-item-height` a
+`--dropdown-item-padding-x`, písmo položek je 14 px.

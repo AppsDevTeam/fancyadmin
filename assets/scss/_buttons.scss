@@ -53,7 +53,8 @@
 // Velikostní varianty tlačítka. Specificita musí dosáhnout na .btn výše, proto
 // dvojice tříd; -lg je bootstrapí název pro totéž co -xl.
 .btn.btn-sm,
-.btn-group-sm > .btn {
+.btn-group-sm > .btn,
+:where(#{$toolbar-contexts}) .btn:not(#{$toolbar-exclude}) {
 	--control-height: #{$control-height-sm};
 	--control-radius: #{$control-radius-sm};
 	--control-font: #{$btn-font-sm};

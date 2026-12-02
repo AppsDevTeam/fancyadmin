@@ -30,6 +30,18 @@ datagrid:
       few: '%count% vybrané položky'
       many: '%count% vybraných položiek'
   columnFilters:
+    filters: Filtre
+    allFilters: Všetky filtre
+    activeCount: '{0}Žiadny aktívny|[1,+Inf[%count% aktívne'
+    section:
+      visible: Stĺpce v tabuľke
+      hidden: Skryté stĺpce
+      more: Ďalšie filtre
+    filter: Filter
+    clearField: Zrušiť
+    clearDraft: Zrušiť všetko
+    hideColumn: Skryť stĺpec
+    searchClear: Zrušiť hľadanie
     count: '{0}%formatted% záznamov|{1}%formatted% záznam|[2,4]%formatted% záznamy|[5,+Inf[%formatted% záznamov'
     of: z
     wholeGroup: '%group% (všetko)'
@@ -44,15 +56,32 @@ datagrid:
     moreActions: Ďalšie akcie
     moreFilters: Ďalšie filtre
     moreFiltersActive: aktívne
-    editColumns: Upraviť stĺpce
+    chipsPrev: Posunúť filtre doľava
+    chipsNext: Posunúť filtre doprava
     columns: Stĺpce
     columnWidth: 'Šírka stĺpca %column%'
     width:
       narrow: Úzky
       auto: Auto
       wide: Široký
-    moveUp: 'Posunúť %column% vyššie'
-    moveDown: 'Posunúť %column% nižšie'
+    columnsHint: Poradie meníte potiahnutím za úchyt. Uloží sa tlačidlom Použiť.
+    columnsShown: 'Zobrazené %shown% z %total%'
+    columnLocked: Prvý stĺpec zostáva vždy vľavo
+    gripTitle: 'Potiahnite, alebo použite šípky ↑ ↓'
+    columnAlwaysShown: '%column% je vždy zobrazený stĺpec'
+    columnsSaved: Stĺpce sú upravené.
+    columnsChip:
+      label: Stĺpce
+      shown: '%shown% z %total% zobrazených'
+      order: poradie
+      widths: šírky
+      edit: 'Upraviť stĺpce: %value%'
+      resetPreset: Vrátiť stĺpce zostavy
+      resetDefault: Vrátiť predvolené stĺpce
+      restore: Vrátiť stĺpce zo zostavy
+      removed: V zostave uložené stĺpce, ktoré ste vrátili na predvolené
+    gripLabel: 'Presunúť stĺpec %column% (šípky hore a dole)'
+    resetColumns: Obnoviť predvolené
     showAll: Zobraziť všetko
     cancel: Zrušiť
     close: Zavrieť
@@ -88,21 +117,39 @@ datagrid:
       link: 'Súbor si môžete stiahnuť aj po prihlásení do administrácie: %link%'
       purged: 'Súbor exportu už bol zmazaný, vyexportujte dáta znova.'
     presets:
+      chipUnsaved: 'Neuložené v zostave „%name%“'
+      chipUnsavedNone: Neuložené v žiadnej zostave
+      chipRemoved: Filter uložený v zostave, ktorý ste odobrali
+      chipRestore: 'Vrátiť filter %label%'
+      saveAs: Uložiť ako zostavu
+      savedState: Uložené
+      saveChangesShort: Uložiť zmeny
+      saveAsNewShort: Uložiť ako novú
+      saveAsNewMenu: Uložiť ako novú zostavu…
+      moreSave: Ďalšie možnosti uloženia
+      discard: Zahodiť zmeny
+      newTitle: Nová zostava
+      saveAsTitle: Uložiť ako novú zostavu
+      copyName: '%name% - kópia'
+      hint: Uložia sa filtre a nastavenie stĺpcov.
+      hintSearch: 'Uložia sa filtre, hľadaný text „%search%“ a nastavenie stĺpcov.'
+      saveSubmit: Uložiť zostavu
+      pick: Zostavy
       title: Uložené zostavy
       mine: Moje zostavy
       shared: Zdieľané zostavy
-      empty: Zatiaľ tu nie sú žiadne zostavy. Nastavte filtre a stĺpce a uložte ich tlačidlom Uložiť zostavu.
+      empty: Zatiaľ tu nie sú žiadne zostavy. Nastavte filtre a stĺpce a uložte ich ako zostavu.
       private: Len pre mňa
+      privateState: Súkromná
       sharedOwn: Zdieľaná s tímom
       sharedBy: 'Zdieľaná · %author%'
       teamShared: Zdieľaná s tímom
       token: 'Zostava %name% - zmeniť'
       tokenModified: 'Zostava %name%, upravené - zmeniť'
-      modified: '· upravené'
-      clear: Zrušiť zostavu
+      clear: Zavrieť zostavu
       edit: 'Upraviť zostavu %name%'
       delete: Zmazať zostavu
-      deleteConfirm: 'Naozaj zmazať zostavu %name%?'
+      deleteConfirm: 'Naozaj zmazať zostavu „%name%“? Zostava zmizne aj kolegom, s ktorými je zdieľaná.'
       saveButton: Uložiť zostavu
       saveChanges: 'Uložiť zmeny do „%name%“'
       saveAsNew: Alebo ako novú zostavu
@@ -114,6 +161,16 @@ datagrid:
       deleted: Zostava je zmazaná.
       nameRequired: Vyplňte názov zostavy.
       nameTaken: Zostavu s týmto názvom už máte.
+      clearHint: Zavrieť zostavu (zostane uložená)
+      none: Bez zostavy
+      searching: 'Hľadá „%search%“'
+      editTitle: Upraviť zostavu
+      back: Späť
+      deleteShort: Zmazať
+      sharedReadonly: Zdieľanú zostavu kolegu nemôžete prepísať
+      savedNamed: 'Zostava „%name%“ je uložená.'
+      savedChanges: 'Zmeny v zostave „%name%“ sú uložené.'
+      discarded: Zmeny sú zahodené.
     preset:
       today: Dnes
       yesterday: Včera
