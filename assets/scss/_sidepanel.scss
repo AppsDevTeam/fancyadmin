@@ -598,6 +598,8 @@ body.menu-wide.menu-collapsed .side-panel-wide {
 			flex: none;
 			text-align: center;
 			font-size: 0.625rem;
+			// Dvouřádkový popisek (Operační program) by se s děděným 1.5 rozpadl
+			line-height: 1.2;
 		}
 
 		.group-heading-chevron,
