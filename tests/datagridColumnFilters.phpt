@@ -196,28 +196,31 @@ test('nastavení sloupců: pořadí a šířka z úložiště, neznámé sloupce
 	$grid = columnFiltersGrid();
 	$grid->setColumnSettingsStorage($storage, 'Admin:Order:grid');
 
-	Assert::same(['state', 'name', 'orderDate', 'isActive'], array_keys($grid->getColumns()));
+	Assert::same(['name', 'state', 'orderDate', 'isActive'], array_keys($grid->getColumns()), 'zamčený první sloupec zůstává první');
+	Assert::same(['state', 'name', 'orderDate', 'isActive'], array_keys($grid->setFirstColumnLocked(false)->getColumns()));
 	Assert::same('wide', $grid->getColumnWidth('state'));
 	Assert::same('auto', $grid->getColumnWidth('name'), 'neznámá šířka je Auto');
 	Assert::contains('fa-filters-col-wide', (string) $grid->getColumns()['state']->getElementForRender('th', 'state'));
 	Assert::notContains('fa-filters-col', (string) $grid->getColumns()['name']->getElementForRender('td', 'name'));
 });
 
-test('čip filtru viditelného sloupce ani filtru bez sloupce vlastní panel nemá', function () {
+test('čip filtru viditelného sloupce otevře panel v hlavičce, filtr bez sloupce panel všech filtrů', function () {
 	$grid = columnFiltersGrid();
 	$grid->setFilter(['name' => 'X', 'tags' => ['a']]);
 
 	$chips = [];
 	foreach ($grid->getFilterChips($grid->getPanelFilters([], [])) as $chip) {
-		$chips[$chip->key] = $chip->hasOwnPanel();
+		$chips[$chip->key] = $chip->opensColumnPanel();
 	}
 
-	Assert::same(['name' => false, 'tags' => false], $chips);
+	Assert::same(['name' => true, 'tags' => false], $chips);
 });
 
-test('filtr skrytého sloupce má panel v čipu', function () {
-	Assert::true((new FilterChip('name', 'Jméno', '„X“', 'name', false))->hasOwnPanel());
-	Assert::false((new FilterChip('tags', 'Štítky', 'A', null, false))->hasOwnPanel());
+test('filtr skrytého sloupce otevře panel všech filtrů', function () {
+	$hidden = new FilterChip('name', 'Jméno', '„X“', 'name', false);
+	Assert::true($hidden->isOnHiddenColumn());
+	Assert::false($hidden->opensColumnPanel());
+	Assert::false((new FilterChip('tags', 'Štítky', 'A', null, false))->isOnHiddenColumn());
 });
 
 test('Další filtry: filtry bez sloupce a počet aktivních', function () {
