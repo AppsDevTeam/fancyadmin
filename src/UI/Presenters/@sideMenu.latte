@@ -41,9 +41,11 @@
 <div class="side-panel side-panel-wide z-1 delay-animate">
     <div class="menu">
         <div class="side-panel-header">
-            <a class="logo" href="/">
+            <a n:class="logo, !empty($iconCollapsed) ? logo--with-collapsed" href="/">
                 {if isset($icon) && $icon}
-                    <img src="{$icon}" alt="">
+                    <img src="{$icon}" alt="" class="logo-full">
+                    {* Malé logo sbaleného menu (logoMenuCollapsedPath) - velké se pak ve sbaleném menu jen nezmenší, ale vystřídá *}
+                    <img n:if="!empty($iconCollapsed)" src="{$iconCollapsed}" alt="" class="logo-collapsed">
                 {else}
                     <svg width="36" height="32" viewBox="0 0 36 32" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M28.9001 26.249H7.09984C3.45951 26.249 0.5 23.2616 0.5 19.5868V6.66217C0.5 2.9875 3.45951 0 7.09984 0H28.9001C32.5405 0 35.5 2.9875 35.5 6.66217V19.5868C35.5 23.2616 32.5405 26.249 28.9001 26.249ZM7.09984 3.06461C5.13379 3.06461 3.53593 4.67755 3.53593 6.66217V19.5868C3.53593 21.5714 5.13379 23.1844 7.09984 23.1844H28.9001C30.8662 23.1844 32.4641 21.5714 32.4641 19.5868V6.66217C32.4641 4.67755 30.8662 3.06461 28.9001 3.06461H7.09984Z" fill="#42B6A4"/>
@@ -51,6 +53,10 @@
                     </svg>
                 {/if}
             </a>
+            {* sideMenuToggle: edge - sbalení kulatým tlačítkem na hraně menu u loga místo řádku v patičce *}
+            <button n:if="($sideMenuToggle ?? 'footer') === 'edge'" type="button" class="side-panel-toggle side-panel-toggle--edge" aria-label="{_fcadmin.layout.sideMenu.collapse}" title="{_fcadmin.layout.sideMenu.collapse}" data-label-collapse="{_fcadmin.layout.sideMenu.collapse}" data-label-expand="{_fcadmin.layout.sideMenu.expand}">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
         </div>
 
         <div class="menu-body">
@@ -97,7 +103,7 @@
         <div class="side-panel-footer">
             {* Sbalení menu - vlastní řádek nad uživatelem. V rozbaleném režimu i s popiskem,
                ve sbaleném zůstane jen ikonka a popis nese aria-label/title. *}
-            <button type="button" class="side-panel-toggle" aria-label="{_fcadmin.layout.sideMenu.collapse}" title="{_fcadmin.layout.sideMenu.collapse}">
+            <button n:if="($sideMenuToggle ?? 'footer') === 'footer'" type="button" class="side-panel-toggle" aria-label="{_fcadmin.layout.sideMenu.collapse}" title="{_fcadmin.layout.sideMenu.collapse}">
                 <i class="fa-solid fa-angles-left"></i>
                 <span class="side-panel-toggle-label">{_fcadmin.layout.sideMenu.collapse}</span>
             </button>

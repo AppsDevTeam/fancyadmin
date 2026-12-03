@@ -76,6 +76,13 @@ function applyState() {
 		}
 		$(this).toggleClass('open', isOpen);
 	});
+
+	// Kulaté tlačítko na hraně menu (sideMenuToggle: edge) - popisek podle toho, co klik udělá
+	document.querySelectorAll('.side-panel-toggle--edge').forEach((button) => {
+		const label = collapsed ? button.dataset.labelExpand : button.dataset.labelCollapse;
+		button.setAttribute('aria-label', label);
+		button.setAttribute('title', label);
+	});
 }
 
 $(document).on('click', '.side-panel-toggle', function () {

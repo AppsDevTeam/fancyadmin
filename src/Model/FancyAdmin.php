@@ -10,6 +10,7 @@ use Nette\Security\Resource;
 class FancyAdmin
 {
 	public const array RADIUS_MODES = ['square', 'default', 'round'];
+	public const array SIDE_MENU_TOGGLES = ['footer', 'edge'];
 
 	public function __construct(
 		protected string $project,
@@ -46,6 +47,8 @@ class FancyAdmin
 		protected bool $aiEnabled = false,
 		protected bool $mcpOAuthEnabled = false,
 		protected string $radius = 'default',
+		protected ?string $logoMenuCollapsedPath = null,
+		protected string $sideMenuToggle = 'footer',
 	) {}
 
 	/**
@@ -93,6 +96,18 @@ class FancyAdmin
 	public function getLogoMenuPath(): string
 	{
 		return $this->logoMenuPath;
+	}
+
+	/** Malé logo sbaleného bočního menu; null = zmenšené logoMenuPath */
+	public function getLogoMenuCollapsedPath(): ?string
+	{
+		return $this->logoMenuCollapsedPath;
+	}
+
+	/** Tlačítko sbalení bočního menu: footer (řádek v patičce) nebo edge (kulaté na hraně u loga) */
+	public function getSideMenuToggle(): string
+	{
+		return $this->sideMenuToggle;
 	}
 
 	public function getLoginPageLogoPath(): string
