@@ -78,7 +78,8 @@
 
 				.item:has(.submenu):after {
 					content: "\f054";
-					font-family: "Font Awesome 6 Pro";
+					font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
+					font-weight: 900;
 					font-size: 18px;
 					margin-right: 20px;
 				}

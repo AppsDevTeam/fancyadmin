@@ -260,7 +260,7 @@ input[type="color"]::-webkit-color-swatch {
 			left: 0;
 			position: absolute;
 			content: "";
-			font-family: "Font Awesome 6 Pro";
+			font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
 			font-weight: 900;
 			color: white;
 			width: 20px;
@@ -283,7 +283,8 @@ input[type="color"]::-webkit-color-swatch {
 
 	&::before {
 		content: "";
-		font-family: "Font Awesome 6 Pro";
+		font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
+		font-weight: 900;
 		position: absolute;
 		bottom: 12px;
 		left: 20px;
@@ -633,7 +634,7 @@ $bottomSubMenuHeight: 45px;
 
 .btn-new {
 	&:before {
-		font-family: "Font Awesome 6 Pro";
+		font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
 		font-weight: 900;
 		content: "+";
 		margin-right: 10px;
@@ -655,7 +656,7 @@ $bottomSubMenuHeight: 45px;
 	}
 
 	&:before {
-		font-family: "Font Awesome 6 Pro";
+		font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
 		font-weight: 900;
 		content: "";
 		margin-right: 10px;
@@ -983,7 +984,7 @@ label:has(input[name="dateRange"]) {
 		left: 30px;
 		display: block;
 		content: "";
-		font-family: "Font Awesome 6 Pro";
+		font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
 		font-size: 15px;
 		pointer-events: none;
 		color: $primary;
@@ -1074,7 +1075,8 @@ body:not(:has(.navbar)) #snippet--container {
 		width: 48px;
 		height: 48px;
 		display: flex;
-		font-family: "Font Awesome 6 Pro";
+		font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
+		font-weight: 900;
 		align-items: center;
 		justify-content: center;
 		border-radius: 20px;
