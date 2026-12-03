@@ -57,7 +57,8 @@
         user-select: none;
 
         &:before {
-            font-family: "Font Awesome 6 Pro";
+            font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
+            font-weight: 900;
             position: absolute;
             top: 0;
             right: 0;
