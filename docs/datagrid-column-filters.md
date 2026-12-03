@@ -164,12 +164,13 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
   je vpravo v pruhu podle stavu: bez sestavy „Uložit jako sestavu“, sestava beze změn „Uloženo“, moje upravená
   sestava „Uložit změny“ (POST `overwrite`) se šipkou (Uložit jako novou sestavu, Zahodit změny = znovu
   `applyPreset!` s `discard`), cizí upravená sestava Zahodit změny a Uložit jako novou. Panel nové sestavy předvyplní
-  „název - kopie“ a řekne, co se uloží (filtry, hledaný text, sloupce). Sestava ukládá filtry (i vlastní hledání `search`, vynechává jen
-  `fulltext`) a nastavení sloupců; výběr (`applyPreset!`) nastaví obojí, křížek (`clearPreset!`) vrátí výchozí
+  „název - kopie“ a řekne, co se uloží (filtry, hledaný text, sloupce). Sestava ukládá filtry (i vlastní hledání `search` a „Vše“
+  přepínače výchozího filtru, vynechává `fulltext` a nezaškrtnutá zaškrtávátka) a nastavení sloupců; výběr (`applyPreset!`) nastaví obojí, křížek (`clearPreset!`) vrátí výchozí
   filtry. Plný čip = uloženo ve vybrané sestavě, čárkovaný = neuloženo, bez vybrané sestavy jsou čárkované všechny
   (`FilterChip::$state`). Pořadí čipů filtrů: nejdřív filtry uložené v sestavě, pak neuložené (nové i změněné, čárkovaný
   obrys `.is-unsaved`) a na konci odebrané filtry sestavy (přeškrtnuté `.is-removed`, vrátí je signál
-  `restorePresetFilter!`). Nová sestava `savePreset!` (POST `name`, `shared`), přejmenování a viditelnost
+  `restorePresetFilter!`) - jen ty, jejichž hodnota se od sestavy liší (filtr sestavy ve výchozí hodnotě
+  nebo „Vše“ přepínače odebraný není). Nová sestava `savePreset!` (POST `name`, `shared`), přejmenování a viditelnost
   `updatePreset!` (POST `id`, `name`, `shared`), smazání `deletePreset!`. Pole sestav nemají `name`, do formuláře
   filtrů se neposílají. Hlášky jsou flash zprávy (uložená sestava, uložené změny, zahozené změny, smazaná
   sestava, upravené sloupce). Kdo smí sestavu měnit, rozhoduje úložiště (`GridPreset::$editable`, jinak
