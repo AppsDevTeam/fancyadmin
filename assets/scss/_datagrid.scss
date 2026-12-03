@@ -617,7 +617,8 @@ form:has(> .table-responsive-wrapper) {
 $datagridPageHeaderAnimation: .25s;
 // Jen hlavička stránky (první .header, stejně jako getPageHeader() v datagridInfiniteScroll.js);
 // nadpisy sekcí .header níž na stránce (Můj profil) by se jinak přilepovaly přes gridy.
-$datagridPageHeader: '#content > .header:not(.header ~ .header)';
+// :where() nepřidává specifitu, úpravy projektů (#content > .header) ho dál přebijí.
+$datagridPageHeader: '#content > .header:where(:not(.header ~ .header))';
 
 .datagrid-page-header-pinned > #{$datagridPageHeader} {
 	position: sticky;
