@@ -154,6 +154,22 @@ trait ColumnFiltersTrait
 		return $this->isPaginated() ? $this['paginator']->getPaginator()->getItemCount() ?? $renderedRows : $renderedRows;
 	}
 
+	/**
+	 * Počet načtených stránek nese persistentní `page` v adrese (odpověď ji přepíše přes `_datagrid_url`), jinak by
+	 * Zpět z detailu vykreslilo jen první stránku a obnovená pozice ve stránce by ukazovala jinam.
+	 */
+	public function handleLoadMore(int $page): void
+	{
+		parent::handleLoadMore($page);
+		$this->page = $this->getInfinityPage();
+		$this->getPresenter()->payload->_datagrid_url = $this->refreshURL;
+	}
+
+	protected function getInfinityPage(): int
+	{
+		return $this->infinityPage ?? max(1, $this->page);
+	}
+
 	/** Překlad počtu s množným číslem a parametrem `%formatted%`, např. „%formatted% objednávek“. */
 	public function setCountTranslation(string $key): static
 	{

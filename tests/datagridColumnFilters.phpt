@@ -366,3 +366,20 @@ test('filtr sestavy vrácený na výchozí hodnotu je odebraný čip', function 
 	Assert::same('fcadmin.datagrid.columnFilters.all', $chips[1]->value);
 	Assert::true($grid->isActivePresetModified());
 });
+
+test('načítání při scrollu: načtené stránky jsou v persistentním page, Zpět vykreslí stejné řádky', function () {
+	$presenter = new class extends Nette\Application\UI\Presenter {
+	};
+	$grid = columnFiltersGrid();
+	$grid->setInfiniteScroll(true);
+	$presenter->addComponent($grid, 'grid');
+
+	$grid->handleLoadMore(1);
+	Assert::same(2, $grid->page);
+	Assert::true($presenter->payload->_datagrid_url);
+
+	$back = columnFiltersGrid();
+	$back->setInfiniteScroll(true);
+	$back->page = 3;
+	Assert::same(3, (fn() => $this->getInfinityPage())->call($back));
+});

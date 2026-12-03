@@ -121,6 +121,9 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
 - **Načítání při scrollu** (`datagrid-infinite-scroll`): lišta `.fa-filters-bar` zůstává přilepená nahoře
   stejně jako dřív `.main-search-filter` a hlavička tabulky se přilepí pod ni. Při scrollu nahoru se nad lištu vrací
   hlavička stránky, ale jen první `#content > .header`; další `.header` na stránce (nadpisy sekcí s gridy) zůstávají na místě.
+  Počet načtených stránek je v persistentním `page` gridu (`handleLoadMore()` ho nastaví a odpověď přepíše adresu
+  přes `_datagrid_url`), donačtení nepřidává záznam historie. Zpět z detailu i obnovení stránky tak vykreslí stejné
+  řádky a obnovená pozice ve stránce sedí.
 - **Zrušit filtr** v panelu vyprázdní jeho pole a odešle formulář, křížek u čipu volá `resetColumnFilter!`,
   „Zrušit filtry“ v pruhu `clearFilters!` (filtry na výchozí hodnoty, hledaný text zůstává), „Zrušit všechny
   filtry“ v prázdném výsledku `resetFilter!` (i hledání).

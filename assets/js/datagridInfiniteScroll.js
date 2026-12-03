@@ -1,3 +1,4 @@
+import naja from 'naja';
 import { onContentLoaded } from './naja';
 
 const GRID_SELECTOR = '.datagrid.datagrid-infinite-scroll';
@@ -41,6 +42,13 @@ function loadMore(link) {
 	getObserver().unobserve(link);
 	link.click();
 }
+
+// Donačtení řádků nepřidává záznam historie, adresu s počtem načtených stránek přepíše odpověď gridu (_datagrid_url)
+naja.uiHandler.addEventListener('interaction', (e) => {
+	if (e.detail.element.matches(LOAD_MORE_SELECTOR)) {
+		e.detail.options.history = false;
+	}
+});
 
 function observeLoadMore(el) {
 	el.querySelectorAll(`${GRID_SELECTOR} ${LOAD_MORE_SELECTOR}`).forEach((link) => {
