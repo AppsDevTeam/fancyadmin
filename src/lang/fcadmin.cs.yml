@@ -219,6 +219,7 @@ widgets:
 layout:
   sideMenu:
     collapse: Sbalit
+    expand: Rozbalit
     user:
       logout: Odhlásit se
       darkMode: Tmavý režim

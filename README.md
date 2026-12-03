@@ -1056,6 +1056,16 @@ $menu->addMenuItem((new NavbarMenuItem())
 	->setSvgIcon('M3 11l9-7 9 7M6 9.5V20h12V9.5'));
 ```
 
+Vzhled bočního menu dál ladí konfigurace (výchozí hodnoty nechávají menu jako dřív):
+
+- `logoMenuCollapsedPath` - malé logo sbaleného menu (např. jen značka); v rozbaleném menu je
+  `logoMenuPath`. Bez něj se ve sbaleném menu zmenší `logoMenuPath`.
+- `sideMenuToggle: edge` - menu se sbaluje kulatým tlačítkem na pravé hraně u loga místo řádku
+  „Sbalit“ v patičce (`footer`, výchozí). Barvy a velikost přes `--menu-wide-edge-toggle-bg`,
+  `--menu-wide-edge-toggle-hover-bg`, `--menu-wide-edge-toggle-color` a `--menu-wide-edge-toggle-size`.
+- Animaci rozbalování podmenu a skupin řídí `--menu-wide-expand-duration` (200ms)
+  a `--menu-wide-expand-easing` (ease).
+
 Krátký údaj u uživatele dole v menu (např. aktuální pobočka) nastaví `UserMenu::setButtonNote()` -
 v rozbaleném menu je pod jménem a rolí, ve sbaleném pod avatarem jako popisky položek menu.
 
@@ -1425,6 +1435,8 @@ fancyadmin:
 	logoPublicPath: logo.svg
 	logoBitmapPublicPath: /images/logo.png
 	logoMenuPath: /images/logo.png
+	# logoMenuCollapsedPath: /images/logo-mark.svg   # malé logo sbaleného menu (volitelné)
+	# sideMenuToggle: edge                           # sbalení tlačítkem na hraně menu (výchozí footer)
 	loginPageLogoPath: logo.svg
 	context: project
 	lostPasswordEnabled: true

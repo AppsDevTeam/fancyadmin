@@ -22,6 +22,10 @@ body.menu-wide {
 	--menu-wide-logo-max-width: 100%;
 	--menu-wide-logo-gap: 18px;
 
+	// Rozbalení skupin a podmenu v rozbaleném menu
+	--menu-wide-expand-duration: 200ms;
+	--menu-wide-expand-easing: ease;
+
 	// Palette (projekt může přepsat na vlastní design tokeny)
 	--menu-wide-bg: #{$background};
 	// Vnější okraj sidebaru
@@ -135,6 +139,44 @@ body.menu-wide .side-panel-wide {
 				width: auto;
 				transition: max-height 180ms ease;
 			}
+
+			// logoMenuCollapsedPath: ve sbaleném menu malé logo místo zmenšeného velkého
+			&.logo--with-collapsed .logo-collapsed {
+				display: none;
+			}
+		}
+	}
+
+	// sideMenuToggle: edge - kulaté tlačítko na pravé hraně menu, svisle uprostřed pásu s logem
+	.side-panel-header {
+		position: relative;
+	}
+
+	.side-panel-toggle.side-panel-toggle--edge {
+		position: absolute;
+		top: 50%;
+		// střed tlačítka na hraně menu (za vnitřním paddingem a okrajem)
+		right: calc(-1 * (var(--menu-wide-padding) + var(--menu-wide-edge-toggle-size, 26px) / 2 + 0.5px));
+		transform: translateY(-50%);
+		z-index: 2;
+		justify-content: center;
+		gap: 0;
+		width: var(--menu-wide-edge-toggle-size, 26px);
+		height: var(--menu-wide-edge-toggle-size, 26px);
+		padding: 0;
+		border-radius: 50%;
+		background: var(--menu-wide-edge-toggle-bg, var(--primaryColor));
+		color: var(--menu-wide-edge-toggle-color, #fff);
+		box-shadow: 0 1px 4px rgba(0, 40, 90, 0.25);
+
+		&:hover {
+			background: var(--menu-wide-edge-toggle-hover-bg, var(--primaryColorDark));
+			color: var(--menu-wide-edge-toggle-color, #fff);
+		}
+
+		i {
+			width: auto;
+			font-size: 0.65rem;
 		}
 	}
 
@@ -482,25 +524,25 @@ body.menu-wide:not(.menu-collapsed) .side-panel-wide {
 	&.menu-animate {
 		.group.toggleable,
 		.item.has-submenu {
-			transition: grid-template-rows 200ms ease;
+			transition: grid-template-rows var(--menu-wide-expand-duration) var(--menu-wide-expand-easing);
 		}
 
 		.group-heading-chevron,
 		.submenu-chevron {
-			transition: transform 200ms ease;
+			transition: transform var(--menu-wide-expand-duration) var(--menu-wide-expand-easing);
 		}
 
 		.item.has-submenu .submenu {
-			transition: margin 200ms ease;
+			transition: margin var(--menu-wide-expand-duration) var(--menu-wide-expand-easing);
 		}
 
 		// Při zavírání se obsah schová až po doběhnutí animace
 		.group.toggleable.collapsed .group-items {
-			transition: visibility 0s linear 200ms;
+			transition: visibility 0s linear var(--menu-wide-expand-duration);
 		}
 
 		.item.has-submenu:not(.open) .submenu {
-			transition: margin 200ms ease, visibility 0s linear 200ms;
+			transition: margin var(--menu-wide-expand-duration) var(--menu-wide-expand-easing), visibility 0s linear var(--menu-wide-expand-duration);
 		}
 	}
 }
@@ -558,6 +600,22 @@ body.menu-wide.menu-collapsed .side-panel-wide .side-panel-footer {
 
 	.side-panel-toggle i {
 		width: auto;
+		transform: rotate(180deg);
+	}
+}
+
+body.menu-wide.menu-collapsed .side-panel-wide .side-panel-header {
+	.logo.logo--with-collapsed {
+		.logo-full {
+			display: none;
+		}
+
+		.logo-collapsed {
+			display: block;
+		}
+	}
+
+	.side-panel-toggle--edge i {
 		transform: rotate(180deg);
 	}
 }

@@ -64,6 +64,8 @@ trait BasePresenterTrait
 		$this->getTemplate()->faviconFileNameSvg = $this->_fancyAdmin->getFaviconFileNameSvg();
 		$this->getTemplate()->appIconsDir = $this->_fancyAdmin->getAppIconsDir();
 		$this->getTemplate()->icon = $this->_fancyAdmin->getLogoMenuPath();
+		$this->getTemplate()->iconCollapsed = $this->_fancyAdmin->getLogoMenuCollapsedPath();
+		$this->getTemplate()->sideMenuToggle = $this->_fancyAdmin->getSideMenuToggle();
 		$this->getTemplate()->loginPageLogoPath = $this->_fancyAdmin->getLoginPageLogoPath();
 		$this->getTemplate()->isSignInPage = $this->isSignInPage();
 		$this->getTemplate()->hmr = $this->_fancyAdmin->getHmr();
