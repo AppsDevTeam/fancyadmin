@@ -615,8 +615,11 @@ form:has(> .table-responsive-wrapper) {
 	display: none;
 }
 $datagridPageHeaderAnimation: .25s;
+// Jen hlavička stránky (první .header, stejně jako getPageHeader() v datagridInfiniteScroll.js);
+// nadpisy sekcí .header níž na stránce (Můj profil) by se jinak přilepovaly přes gridy.
+$datagridPageHeader: '#content > .header:not(.header ~ .header)';
 
-.datagrid-page-header-pinned > #content > .header {
+.datagrid-page-header-pinned > #{$datagridPageHeader} {
 	position: sticky;
 	top: var(--datagridStickyTop, 0px);
 	z-index: 21;
@@ -625,11 +628,11 @@ $datagridPageHeaderAnimation: .25s;
 	transition: transform $datagridPageHeaderAnimation ease;
 }
 
-.datagrid-page-header-hidden > #content > .header {
+.datagrid-page-header-hidden > #{$datagridPageHeader} {
 	transform: translateY(-100%);
 }
 
-.datagrid-page-header-instant > #content > .header,
+.datagrid-page-header-instant > #{$datagridPageHeader},
 .datagrid-page-header-instant .datagrid-infinite-scroll .main-search-filter,
 .datagrid-page-header-instant .datagrid-infinite-scroll .fa-filters-bar,
 .datagrid-page-header-instant .datagrid-infinite-scroll .datagrid-sticky-thead {

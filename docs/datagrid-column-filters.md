@@ -119,7 +119,8 @@ configureColumnFilters({ locale: Czech }); // jazyk kalendáře období
   Panel je vysoký nejvýš do spodního okraje okna nebo rychlé lišty (výšku dopočítá `columnFilters.js` podle
   místa pod tlačítkem), hlavička a patička stojí a posouvá se jen obsah.
 - **Načítání při scrollu** (`datagrid-infinite-scroll`): lišta `.fa-filters-bar` zůstává přilepená nahoře
-  stejně jako dřív `.main-search-filter` a hlavička tabulky se přilepí pod ni.
+  stejně jako dřív `.main-search-filter` a hlavička tabulky se přilepí pod ni. Při scrollu nahoru se nad lištu vrací
+  hlavička stránky, ale jen první `#content > .header`; další `.header` na stránce (nadpisy sekcí s gridy) zůstávají na místě.
 - **Zrušit filtr** v panelu vyprázdní jeho pole a odešle formulář, křížek u čipu volá `resetColumnFilter!`,
   „Zrušit filtry“ v pruhu `clearFilters!` (filtry na výchozí hodnoty, hledaný text zůstává), „Zrušit všechny
   filtry“ v prázdném výsledku `resetFilter!` (i hledání).
