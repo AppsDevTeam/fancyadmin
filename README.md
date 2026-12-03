@@ -1166,6 +1166,15 @@ ajax(url, { page: 2 }).then((payload) => { /* ... */ });
 naja.addEventListener('success', (e) => console.log(e.detail.options.element, e.detail.payload));
 ```
 
+**Dvojí kliknutí** (`submitLock.js`, načítá ho `naja.js`): tlačítko, kterým se formulář odeslal, a odkaz
+s běžícím požadavkem dostanou `disabled` / `aria-disabled` a u `.btn` spinner (`.btn.loading`, šířka
+zůstane), další klik nic neodešle. Po dokončení požadavku (úspěch i chyba) se vrátí, při přesměrování
+ajaxem až po následném požadavku. Formuláře s `data-adt-submit-form` (renderer `BootstrapFormRenderer`)
+zamyká stejně komponenta Form z `adt-js-components`. Odeslání bez tlačítka (průběžné hledání a filtry
+gridu přes `requestSubmit()`) se nezamyká. Nativní odeslání POST (`noajax`, upload) zamkne tlačítko až
+po sestavení dat formuláře; zpět ho vrátí návrat stránky ze zpětné cache, nebo po 30 s, když odpověď byl
+soubor ke stažení. Ručně `lockElement(el)` / `unlockElement(el)` z `@fancyadmin/js/submitLock`.
+
 Požadavek, který chybu ohlásí sám, má volbu `ownErrorHandler: true` (např. řazení řádků gridu) -
 obecná hláška projektu o selhaném požadavku (posluchač `error`) ji má vynechat.
 

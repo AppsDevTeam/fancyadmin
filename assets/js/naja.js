@@ -17,6 +17,7 @@
 import $ from 'jquery';
 import naja from 'naja';
 import { cleanUrl } from './signalCsrf';
+import './submitLock';
 
 // datagrid/datagrid.js a projekty hledají globální naja
 window.naja = naja;
