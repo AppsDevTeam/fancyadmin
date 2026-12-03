@@ -1042,6 +1042,20 @@ $menu->addMenuItem((new NavbarMenuItem())
 	->setLinkAttributes(['data-legacy-panel' => true]));
 ```
 
+Místo ikony Font Awesome může mít položka **vlastní SVG ikonu** - `setSvgIcon()` má přednost před `setFaIcon()`
+a platí v bočním menu, v menu rychlé lišty i ve spodní liště na mobilu. Stačí data cesty (`d`) obrysové
+ikony 24×24: vykreslí se tahem barvy textu (`currentColor`, tloušťka druhým parametrem, výchozí 1,7) se
+zaoblenými konci ve velikosti 1em, třída `menu-svg-icon`. Celé `<svg>…</svg>` se vloží, jak je (jen
+z kódu projektu, ne od uživatele). Bez `setSvgIcon()` (nebo s `null`) se kreslí `<i class="fa-solid fa-…">`
+jako dřív.
+
+```php
+$menu->addMenuItem((new NavbarMenuItem())
+	->setLabel('Reality')
+	->setFaIcon('house')
+	->setSvgIcon('M3 11l9-7 9 7M6 9.5V20h12V9.5'));
+```
+
 Krátký údaj u uživatele dole v menu (např. aktuální pobočka) nastaví `UserMenu::setButtonNote()` -
 v rozbaleném menu je pod jménem a rolí, ve sbaleném pod avatarem jako popisky položek menu.
 

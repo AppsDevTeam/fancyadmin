@@ -668,7 +668,8 @@ $bottomSubMenuHeight: 45px;
 		justify-content: center;
 		text-decoration: none;
 
-		> i {
+		> i,
+		> .menu-svg-icon {
 			font-size: 24px;
 			color: $black;
 		}

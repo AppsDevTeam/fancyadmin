@@ -24,14 +24,14 @@
 				{if $menuItem->getLink()}
 					{var $badge = $menuItem->getBadge($presenter)}
 					<a n:if="$menuItem->isVisible($user, $presenter)" href="{$presenter->link($menuItem->getLink(), $menuItem->getLinkArgs())}" n:class="quickbar-menu-item, $menuItem->isCurrent($presenter) ? quickbar-menu-item--active" n:attr="$menuItem->getLinkAttributes()">
-						<i class="fa-solid fa-{$menuItem->getFaIcon()}"></i>
+						{$menuItem->getIconHtml()}
 						<span class="quickbar-menu-label">{_$menuItem->getLabel()}</span>
 						<span n:if="$badge !== null" n:class="menu-item-badge, $badge === true ? menu-item-badge--dot">{if $badge !== true}{$badge}{/if}</span>
 					</a>
 				{elseif $menuItem->isEnabledSubmenu($user, $presenter)}
 					{if $menuItem->getSubmenu()}
 						<button type="button" n:class="quickbar-menu-item, $menuItem->isCurrent($presenter) ? quickbar-menu-item--active-parent" aria-expanded="false" data-quickbar-menu-toggle>
-							<i class="fa-solid fa-{$menuItem->getFaIcon()}"></i>
+							{$menuItem->getIconHtml()}
 							<span class="quickbar-menu-label">{_$menuItem->getLabel()}</span>
 							<i class="fa-solid fa-chevron-down quickbar-menu-chevron"></i>
 						</button>
@@ -47,7 +47,7 @@
 					{else}
 						{* Položka bez odkazu i podmenu nikam nevede, stejně jako v bočním menu *}
 						<span class="quickbar-menu-item quickbar-menu-item--empty">
-							<i class="fa-solid fa-{$menuItem->getFaIcon()}"></i>
+							{$menuItem->getIconHtml()}
 							<span class="quickbar-menu-label">{_$menuItem->getLabel()}</span>
 						</span>
 					{/if}

@@ -2827,7 +2827,8 @@ body {
 	color: var(--quickbar-text-strong);
 	cursor: pointer;
 
-	> #{$faIcon}:first-child {
+	> #{$faIcon}:first-child,
+	> .menu-svg-icon:first-child {
 		flex: none;
 		width: 20px;
 		text-align: center;
@@ -2849,7 +2850,8 @@ body {
 		font-weight: 600;
 
 		&,
-		> #{$faIcon}:first-child {
+		> #{$faIcon}:first-child,
+		> .menu-svg-icon:first-child {
 			color: var(--quickbar-primary);
 		}
 	}
