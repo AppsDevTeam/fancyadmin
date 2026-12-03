@@ -164,7 +164,8 @@ body.menu-wide .side-panel-wide {
 		width: var(--menu-wide-edge-toggle-size, 26px);
 		height: var(--menu-wide-edge-toggle-size, 26px);
 		padding: 0;
-		border-radius: 50%;
+		// kulaté ikonové tlačítko podle režimu zaoblení (fancyadmin.radius, v square hranaté)
+		border-radius: var(--round-button-radius, 50%);
 		background: var(--menu-wide-edge-toggle-bg, var(--primaryColor));
 		color: var(--menu-wide-edge-toggle-color, #fff);
 		box-shadow: 0 1px 4px rgba(0, 40, 90, 0.25);

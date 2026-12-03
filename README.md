@@ -1060,7 +1060,8 @@ Vzhled bočního menu dál ladí konfigurace (výchozí hodnoty nechávají menu
 
 - `logoMenuCollapsedPath` - malé logo sbaleného menu (např. jen značka); v rozbaleném menu je
   `logoMenuPath`. Bez něj se ve sbaleném menu zmenší `logoMenuPath`.
-- `sideMenuToggle: edge` - menu se sbaluje kulatým tlačítkem na pravé hraně u loga místo řádku
+- `sideMenuToggle: edge` - menu se sbaluje ikonovým tlačítkem na pravé hraně u loga (zaoblení
+  `--round-button-radius`, tedy podle `radius`: kulaté, v `square` hranaté) místo řádku
   „Sbalit“ v patičce (`footer`, výchozí). Barvy a velikost přes `--menu-wide-edge-toggle-bg`,
   `--menu-wide-edge-toggle-hover-bg`, `--menu-wide-edge-toggle-color` a `--menu-wide-edge-toggle-size`.
 - Animaci rozbalování podmenu a skupin řídí `--menu-wide-expand-duration` (200ms)
