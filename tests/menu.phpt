@@ -406,3 +406,30 @@ test('dalsi atributy odkazu polozky', function () {
 	Assert::same([], $item->getLinkAttributes());
 	Assert::same(['data-legacy-panel' => true, 'target' => '_blank'], $item->setLinkAttributes(['data-legacy-panel' => true, 'target' => '_blank'])->getLinkAttributes());
 });
+
+
+test('ikona polozky bez SVG je Font Awesome jako driv', function () {
+	$item = new NavbarMenuItem();
+	Assert::null($item->getSvgIcon());
+	Assert::same('<i class="fa-solid fa-chart-simple"></i>', (string) $item->getIconHtml());
+	Assert::same('<i class="fa-solid fa-house"></i>', (string) $item->setFaIcon('house')->getIconHtml());
+});
+
+
+test('SVG ikona z dat cesty se kresli tahem barvy textu', function () {
+	$item = (new NavbarMenuItem())->setFaIcon('house')->setSvgIcon('M3 11l9-7 9 7M6 9.5V20h12V9.5');
+	Assert::same(
+		'<svg class="menu-svg-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.7"'
+		. ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7M6 9.5V20h12V9.5"></path></svg>',
+		(string) $item->getIconHtml(),
+	);
+	Assert::contains('stroke-width="1.5"', (string) $item->setSvgIcon('M0 0', 1.5)->getIconHtml());
+});
+
+
+test('cele SVG se vlozi, jak je, a null vrati Font Awesome', function () {
+	$svg = '<svg class="x" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>';
+	$item = (new NavbarMenuItem())->setFaIcon('house')->setSvgIcon($svg);
+	Assert::same($svg, (string) $item->getIconHtml());
+	Assert::same('<i class="fa-solid fa-house"></i>', (string) $item->setSvgIcon(null)->getIconHtml());
+});

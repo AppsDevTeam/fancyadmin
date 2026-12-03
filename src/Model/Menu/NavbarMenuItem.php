@@ -6,6 +6,7 @@ use ADT\FancyAdmin\Model\Menu\Traits\TCurrentLinkTrait;
 use ADT\FancyAdmin\Model\Security\SecurityUser;
 use Nette\Application\UI\Component;
 use Nette\Security\Resource;
+use Nette\Utils\Html;
 
 class NavbarMenuItem
 {
@@ -13,6 +14,8 @@ class NavbarMenuItem
 
 	protected string $label = 'Test';
 	protected string $faIcon = 'chart-simple';
+	protected ?string $svgIcon = null;
+	protected float $svgIconStrokeWidth = 1.7;
 
 	protected ?NavbarSubmenu $submenu = null;
 	protected ?string $link = null;
@@ -46,6 +49,49 @@ class NavbarMenuItem
 	{
 		$this->faIcon = $faIcon;
 		return $this;
+	}
+
+	public function getSvgIcon(): ?string
+	{
+		return $this->svgIcon;
+	}
+
+	/**
+	 * Vlastní ikona místo Font Awesome (má přednost před setFaIcon()), např. obrysové ikony z návrhu projektu.
+	 * Buď data cesty (atribut `d`) obrysové ikony 24×24 - vykreslí se tahem barvy textu (`currentColor`)
+	 * o tloušťce $strokeWidth se zaoblenými konci, nebo celé `<svg>…</svg>` (vloží se, jak je - kód projektu,
+	 * ne vstup uživatele). Ikona z dat cesty má velikost 1em a třídu `menu-svg-icon`, sedí tam, kde ikona písma.
+	 */
+	public function setSvgIcon(?string $svgIcon, float $strokeWidth = 1.7): self
+	{
+		$this->svgIcon = $svgIcon;
+		$this->svgIconStrokeWidth = $strokeWidth;
+		return $this;
+	}
+
+	/** Ikona položky do šablony menu: SVG ze setSvgIcon(), jinak `<i class="fa-solid fa-…">`. */
+	public function getIconHtml(): Html
+	{
+		if ($this->svgIcon === null) {
+			return Html::el('i')->class('fa-solid fa-' . $this->faIcon);
+		}
+
+		if (str_starts_with(ltrim($this->svgIcon), '<svg')) {
+			return Html::fromHtml($this->svgIcon);
+		}
+
+		return Html::el('svg', [
+			'class' => 'menu-svg-icon',
+			'viewBox' => '0 0 24 24',
+			'width' => '1em',
+			'height' => '1em',
+			'fill' => 'none',
+			'stroke' => 'currentColor',
+			'stroke-width' => $this->svgIconStrokeWidth,
+			'stroke-linecap' => 'round',
+			'stroke-linejoin' => 'round',
+			'aria-hidden' => 'true',
+		])->addHtml(Html::el('path', ['d' => $this->svgIcon]));
 	}
 
 	public function getSubmenu(): ?NavbarSubmenu
