@@ -174,7 +174,9 @@ class FancyAdmin
 			return true;
 		}
 
-		return (bool) $identity->getProfileForAccount($account)?->getIsActive();
+		$profile = $identity->getProfileForAccount($account);
+
+		return $profile !== null && $identity->isProfileUsable($profile);
 	}
 
 	public function getFullDataAclResource(): Resource

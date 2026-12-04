@@ -136,8 +136,12 @@ final class TestIdentity implements Identity, OtpIdentity, HasPasskeys
 	use Identifier;
 	use IdentityTrait {
 		IdentityTrait::__construct as private initIdentityTrait;
+		IdentityTrait::isProfileUsable as private isProfileUsableByDefault;
 	}
 	use IdentityPasskeysTrait;
+
+	/** Prepis isProfileUsable() jako v projektu (napr. smena pokladny po deaktivaci profilu). */
+	public ?\Closure $profileUsable = null;
 
 	public function __construct()
 	{
@@ -149,6 +153,11 @@ final class TestIdentity implements Identity, OtpIdentity, HasPasskeys
 	{
 		$this->passkeys->add($passkey);
 		return $this;
+	}
+
+	public function isProfileUsable(Profile $profile): bool
+	{
+		return $this->profileUsable ? ($this->profileUsable)($profile) : $this->isProfileUsableByDefault($profile);
 	}
 
 	public function setId(?int $id): static

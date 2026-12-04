@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use ADT\FancyAdmin\Model\Entities\Enums\AclResourceNameEnum;
+use ADT\FancyAdmin\Model\Entities\Profile;
 use ADT\FancyAdmin\Model\Menu\StringResource;
 use ADT\FancyAdmin\Tests\Fixtures\TestAccount;
 use ADT\FancyAdmin\Tests\Fixtures\TestAclResource;
@@ -273,6 +274,27 @@ test('deaktivovany profil na zvolenem uctu role ani opravneni neda', function ()
 	Assert::false($identity->isAdmin());
 	// Profil sam zustava dohledatelny - projekty z nej ctou dalsi udaje (pobocky, sklady)
 	Assert::same($profile, $identity->getProfile());
+});
+
+
+test('projekt muze deaktivovany profil nechat dobehnout prepisem isProfileUsable()', function () {
+	// Pokladna nechava smenu pokladny dobehnout i po deaktivaci profilu - jedno misto
+	// pro role i aktivni ucty (bezpecnostni filtr, FancyAdmin::hasAccessToAccount())
+	$identity = new TestIdentity();
+	$account = new TestAccount('Firma');
+	$profile = new TestProfile($identity, $account);
+	$editor = new TestAclRole('editor');
+	$profile->addRole($editor);
+	$identity->setSelectedAccount($account);
+	$profile->setIsActive(false);
+
+	Assert::same([], $identity->getRoles());
+	Assert::same([], $identity->getActiveAccounts());
+
+	$identity->profileUsable = fn(Profile $p): bool => true;
+
+	Assert::same([$editor], $identity->getRoles());
+	Assert::same([$account], $identity->getActiveAccounts());
 });
 
 

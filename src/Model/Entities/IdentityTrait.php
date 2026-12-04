@@ -389,11 +389,23 @@ trait IdentityTrait
 	{
 		$accounts = [];
 		foreach ($this->getProfiles() as $_profile) {
-			if ($_profile->getIsActive()) {
+			if ($this->isProfileUsable($_profile)) {
 				$accounts[] = $_profile->getAccount();
 			}
 		}
 		return $accounts;
+	}
+
+	/**
+	 * Dava profil prava a pristup k uctu? Vychozi: jen aktivni profil - deaktivace plati hned.
+	 *
+	 * Jedine misto, ze ktereho vychazi getRoles(), getActiveAccounts() (a tim bezpecnostni filtr)
+	 * i FancyAdmin::hasAccessToAccount(). Projekt, ktery potrebuje nechat neco dobehnout (napr.
+	 * smenu pokladny prihlasene zarizenim), si metodu prepise - nemusi prepisovat vsechna mista.
+	 */
+	public function isProfileUsable(Profile $profile): bool
+	{
+		return $profile->getIsActive();
 	}
 
 	/**
@@ -424,7 +436,7 @@ trait IdentityTrait
 	{
 		$profile = $this->getProfile();
 
-		return array_merge($this->roles->toArray(), $profile?->getIsActive() ? $profile->getRoles() : []);
+		return array_merge($this->roles->toArray(), $profile && $this->isProfileUsable($profile) ? $profile->getRoles() : []);
 	}
 
 	/**
