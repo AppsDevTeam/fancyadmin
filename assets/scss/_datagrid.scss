@@ -197,6 +197,11 @@
 				min-height: 0;
 				border: 0;
 				color: inherit;
+
+				// Otevřené menu drží barvu jako hover, je vidět, ke kterému řádku patří
+				&.show > #{$faIcon} {
+					color: $primary-dark;
+				}
 			}
 
 			.dropdown-menu.show {
