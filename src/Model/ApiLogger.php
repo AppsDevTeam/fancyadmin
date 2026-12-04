@@ -64,8 +64,10 @@ final class ApiLogger
 				'type' => $type,
 				'environment' => $environment,
 				'endpoint_url' => $endpointUrl,
-				'request' => $request === null ? null : $this->sanitizer->withoutCardNumberAlert()->sanitize($request),
-				'response' => $this->sanitize($response),
+				// sanitizeJson(): JSON se masku podle klicu (heslo, token v tele volani), sanitize() retezce
+				// zna jen vzory v textu a klic by v JSONu nepoznal; co neni JSON, ocisti jako text stejne jako drive
+				'request' => $this->sanitizer->withoutCardNumberAlert()->sanitizeJson($request),
+				'response' => $this->sanitizer->sanitizeJson($response),
 				'http_status_code' => $httpStatusCode,
 				'error_message' => $this->sanitize($errorMessage),
 				'duration_ms' => $durationMs,
