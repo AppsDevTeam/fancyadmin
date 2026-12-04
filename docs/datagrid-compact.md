@@ -87,6 +87,19 @@ odděluje `.dropdown-divider`, který výchozí menu schovává.
 Mezeru mezi ikonou a textem tlačítka dává `.btn` (`gap`), `me-2` nepřidávat. Styly jsou
 v `assets/scss/_dropdownActions.scss`.
 
+Údaj položky jde zkopírovat ikonkou za ním (`@fancyadmin/js/copyText`). Je to `span`, ne `button`,
+protože položka sama je `<a>` nebo `<button>`:
+
+```html
+<a class="dropdown-item" href="#">
+	<i class="fa-solid fa-phone"></i><span class="dropdown-item-label">Zavolat</span><span class="dropdown-item-meta">+420 735 193 074</span>
+	<span class="dropdown-item-copy" role="button" tabindex="0" data-adt-copy-text="+420 735 193 074" aria-label="Kopírovat telefon"><i class="fa-solid fa-copy"></i></span>
+</a>
+```
+
+Klik (i Enter nebo mezerník) zkopíruje text, ikonka se na 1,6 s změní na zelenou fajfku a menu zůstane
+otevřené, odkaz ani akce položky se nespustí. Hlášku jako ostatní `data-adt-copy-text` neukazuje.
+
 Výška položek každé rozbalovací nabídky (nejen menu akcí) se řídí tlačítkem, ze kterého se otevřela, stejně
 jako volby Tom Selectu polem: malé tlačítko (`btn-sm`, hlavička a lišta gridu, i `btn-xs` v řádcích) = položky
 32 px, výchozí = 40 px, `btn-xl` = 48 px; nabídka bez tlačítka má výchozí stupeň. Nabídka je vedle tlačítka ve stejném obalu

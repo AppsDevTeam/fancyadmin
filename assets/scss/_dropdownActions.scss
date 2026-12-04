@@ -45,6 +45,30 @@
 		color: var(--fa-text-muted);
 	}
 
+	// span, ne button: položka je sama <a> nebo <button> a tlačítko do ní vnořit nejde
+	.dropdown-item-copy {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 26px;
+		height: 26px;
+		margin: -4px -6px -4px 0;
+		border-radius: var(--bs-border-radius-xs);
+		font-size: 13px;
+		color: var(--fa-text-muted);
+		cursor: pointer;
+
+		&:hover,
+		&:focus-visible {
+			background: color-mix(in srgb, var(--fa-text-muted) 12%, transparent);
+			color: var(--primaryColor);
+		}
+
+		&.is-copied {
+			color: var(--fa-success, #{$success});
+		}
+	}
+
 	// Výchozí menu oddělovače schovává, tady dělí skupiny akcí
 	.dropdown-divider {
 		display: block;

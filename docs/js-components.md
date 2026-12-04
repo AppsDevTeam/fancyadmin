@@ -134,4 +134,5 @@ Inicializace v `onContentLoaded()` odpadá: builtin hlídá i prvky přidané po
 ## Kopírování do schránky
 
 `import '@fancyadmin/js/copyText'` - tlačítko s `data-adt-copy-text="<text>"` zkopíruje text do schránky a ukáže
-flash zprávu (`data-adt-copy-text-message`, výchozí „Zkopírováno do schránky“).
+flash zprávu (`data-adt-copy-text-message`, výchozí „Zkopírováno do schránky“). Ikonka `.dropdown-item-copy` v položce
+menu akcí místo hlášky ukáže fajfku a menu nezavře (`docs/datagrid-compact.md`, Menu akcí).

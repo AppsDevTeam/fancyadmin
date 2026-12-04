@@ -34,8 +34,9 @@ $padding-input: 15px;
  *  modifikátor (.btn-sm, .form-control-sm / výchozí / .form-control-xl) nebo kontext z $toolbar-contexts.
  * -------------------- */
 
-// Hlavička stránky, lišta gridu, pruh a plovoucí panely filtrů mají ovládání o stupeň menší (sm), aby se vešlo do jednoho řádku
-$toolbar-contexts: '.header, .main-search-filter, .datagrid-filters-bar, .fa-filters-bar, .fa-filters-active, .fa-filters-panel';
+// Hlavička nad gridem, lišta gridu, pruh a plovoucí panely filtrů mají ovládání o stupeň menší (sm), aby se vešlo do jednoho řádku
+// Hlavička detailu zůstává výchozí; malý grid v kartě (datagrid-compact) ji sm neudělá, jinou stránku s lištou zapne .header-sm
+$toolbar-contexts: '.header:has(~ .datagrid:not(.datagrid-compact), ~ * .datagrid:not(.datagrid-compact)), .header-sm, .main-search-filter, .datagrid-filters-bar, .fa-filters-bar, .fa-filters-active, .fa-filters-panel';
 // Formuláře v ostatních rozbalovacích menu a v modalu uvnitř kontextu zůstávají ve výchozím stupni
 // :where() drží specificitu jako dřív, jinak by kontext přebil .btn-xs v panelu
 $toolbar-exclude: ':where(.dropdown-menu:not(.fa-filters-panel)) *, .modal *';
