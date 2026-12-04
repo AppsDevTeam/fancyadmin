@@ -1,7 +1,7 @@
 // Ochrana proti dvojímu kliknutí (dvakrát uložený záznam, dvakrát poslaná SMS).
 //
-// - AJAX (Naja): tlačítko, kterým se formulář odeslal, a tlačítko-odkaz dostanou disabled a spinner
-//   (.btn.loading), opakovaný klik na prvek s běžícím požadavkem se zahodí. Uvolní se po dokončení
+// - AJAX (Naja): tlačítko, kterým se formulář odeslal, a tlačítko-odkaz dostanou disabled
+//   (odkaz třídu .disabled), opakovaný klik na prvek s běžícím požadavkem se zahodí. Uvolní se po dokončení
 //   požadavku (úspěch i chyba), při přesměrování ajaxem až po dokončení následného požadavku.
 //   Formuláře s data-adt-submit-form zamyká komponenta Form z adt-js-components, tady se přeskakují.
 //   Odeslání bez tlačítka (průběžné hledání a filtry gridu přes requestSubmit()) se nezamyká,
@@ -12,8 +12,6 @@
 //   když odpověď byl soubor ke stažení a stránka zůstala.
 
 import naja from 'naja';
-
-const SPINNER = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>';
 
 const NATIVE_UNLOCK_TIMEOUT = 30000;
 
@@ -30,25 +28,16 @@ export function lockElement(el) {
 	const state = {
 		disabled: 'disabled' in el ? el.disabled : null,
 		ariaDisabled: el.getAttribute('aria-disabled'),
+		disabledClass: el.classList.contains('disabled'),
 	};
 	locks.set(el, state);
 
 	if (state.disabled !== null) {
 		el.disabled = true;
+	} else {
+		el.classList.add('disabled');
 	}
 	el.setAttribute('aria-disabled', 'true');
-
-	if (el.classList.contains('btn')) {
-		el.classList.add('loading');
-		// <input type="submit"> spinner mít nemůže
-		if (el.tagName !== 'INPUT' && !el.querySelector(':scope > .spinner-border')) {
-			// Šířka zůstane, tlačítko pod kurzorem neposkočí
-			state.width = el.style.width;
-			state.content = el.innerHTML;
-			el.style.width = el.getBoundingClientRect().width + 'px';
-			el.innerHTML = SPINNER;
-		}
-	}
 }
 
 export function unlockElement(el) {
@@ -66,11 +55,7 @@ export function unlockElement(el) {
 	} else {
 		el.setAttribute('aria-disabled', state.ariaDisabled);
 	}
-	el.classList.remove('loading');
-	if (state.content !== undefined) {
-		el.innerHTML = state.content;
-		el.style.width = state.width;
-	}
+	el.classList.toggle('disabled', state.disabledClass);
 }
 
 function lockTarget(element) {

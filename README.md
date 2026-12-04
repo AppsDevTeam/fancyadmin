@@ -1189,8 +1189,8 @@ naja.addEventListener('success', (e) => console.log(e.detail.options.element, e.
 ```
 
 **Dvojí kliknutí** (`submitLock.js`, načítá ho `naja.js`): tlačítko, kterým se formulář odeslal, a odkaz
-s běžícím požadavkem dostanou `disabled` / `aria-disabled` a u `.btn` spinner (`.btn.loading`, šířka
-zůstane), další klik nic neodešle. Po dokončení požadavku (úspěch i chyba) se vrátí, při přesměrování
+s běžícím požadavkem dostanou `disabled` / `aria-disabled` (odkaz třídu `.disabled`), bez spinneru,
+další klik nic neodešle. Po dokončení požadavku (úspěch i chyba) se vrátí, při přesměrování
 ajaxem až po následném požadavku. Formuláře s `data-adt-submit-form` (renderer `BootstrapFormRenderer`)
 zamyká stejně komponenta Form z `adt-js-components`. Odeslání bez tlačítka (průběžné hledání a filtry
 gridu přes `requestSubmit()`) se nezamyká. Nativní odeslání POST (`noajax`, upload) zamkne tlačítko až
