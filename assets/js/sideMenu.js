@@ -85,13 +85,94 @@ function applyState() {
 	});
 }
 
-$(document).on('click', '.side-panel-toggle', function () {
-	// Přepnutí šířky menu mění layout skupin a podmenu - nemá se animovat
-	$('.side-panel-wide').removeClass('menu-animate');
+// Délka z CSS proměnné (např. `0.3s`, `180ms`) v ms; prázdná nebo neplatná = 0
+function cssDurationMs(element, name) {
+	const value = getComputedStyle(element).getPropertyValue(name).trim();
+	const number = parseFloat(value);
+	if (!Number.isFinite(number)) {
+		return 0;
+	}
+
+	return value.endsWith('ms') ? number : number * 1000;
+}
+
+let toggleTimers = [];
+
+function setCollapsed(collapsed) {
 	const state = readState();
-	state.collapsed = !$('body').hasClass('menu-collapsed');
+	state.collapsed = collapsed;
 	writeState(state);
 	applyState();
+}
+
+// Sbalení / rozbalení celého menu ve fázích (CSS v _sidepanel.scss, „Animace sbalení / rozbalení“):
+// před sbalením zmizí nadpisy skupin (--menu-wide-toggle-fade-out-duration), pak se přepne režim
+// a panel mění šířku, nový obsah najede (--menu-wide-toggle-content-in-*). S nulovými délkami
+// (výchozí) se režim přepne hned jako dřív.
+$(document).on('click', '.side-panel-toggle', function () {
+	const sidebar = document.querySelector('.side-panel-wide');
+	// Přepnutí šířky menu mění layout skupin a podmenu - nemá se animovat
+	$('.side-panel-wide').removeClass('menu-animate');
+	const collapse = !document.body.classList.contains('menu-collapsed');
+
+	if (!sidebar || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+		setCollapsed(collapse);
+		return;
+	}
+
+	// Klik během rozběhnuté animace ji ukončí a přepne hned
+	toggleTimers.forEach(clearTimeout);
+	toggleTimers = [];
+	sidebar.classList.remove('menu-toggle-out', 'menu-toggle-in');
+
+	// Fáze před sbalením jen když jsou nadpisy skupin, jinak by se čekalo naprázdno
+	const fadeOut = collapse && sidebar.querySelector('.group-heading')
+		? cssDurationMs(sidebar, '--menu-wide-toggle-fade-out-duration')
+		: 0;
+
+	const switchMode = () => {
+		sidebar.classList.remove('menu-toggle-out');
+		const header = sidebar.querySelector('.side-panel-header');
+		const from = { width: sidebar.offsetWidth, header: header?.offsetHeight };
+		setCollapsed(collapse);
+		// applyState() panel přepojí do DOM (viz tam), proto znovu
+		const current = document.querySelector('.side-panel-wide');
+		const currentHeader = current.querySelector('.side-panel-header');
+		const widthDuration = cssDurationMs(current, '--menu-wide-toggle-duration');
+		// Přepojený element CSS přechod nespustí (nemá předchozí styl) - šířku panelu a výšku pásu s logem
+		// (tlačítko na hraně jede s ním) proto rozjede Web Animations API z rozměrů před přepnutím
+		if (widthDuration > 0) {
+			const timing = {
+				duration: widthDuration,
+				easing: getComputedStyle(current).getPropertyValue('--menu-wide-toggle-easing').trim() || 'ease',
+			};
+			current.animate([{ width: from.width + 'px' }, { width: current.offsetWidth + 'px' }], timing);
+			if (currentHeader && from.header) {
+				currentHeader.animate([{ height: from.header + 'px' }, { height: currentHeader.offsetHeight + 'px' }], timing);
+			}
+		}
+		const contentIn = cssDurationMs(current, '--menu-wide-toggle-content-in-duration');
+		if (contentIn > 0) {
+			current.classList.add('menu-toggle-in');
+		}
+		const duration = Math.max(
+			widthDuration,
+			contentIn > 0 ? contentIn + cssDurationMs(current, '--menu-wide-toggle-content-in-delay') : 0,
+		);
+		toggleTimers.push(setTimeout(() => {
+			current.classList.remove('menu-toggling', 'menu-toggle-in');
+		}, duration + 50));
+	};
+
+	sidebar.classList.add('menu-toggling');
+	if (fadeOut > 0) {
+		// Výchozí stav přechodu (max-height nadpisu) se musí vykreslit dřív než cílový
+		void sidebar.offsetHeight;
+		sidebar.classList.add('menu-toggle-out');
+		toggleTimers.push(setTimeout(switchMode, fadeOut));
+	} else {
+		switchMode();
+	}
 });
 
 // Animace rozbalování jen po kliku uživatele, ne při načtení stránky (viz _sidepanel.scss)

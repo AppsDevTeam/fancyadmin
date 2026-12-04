@@ -11,6 +11,7 @@ class FancyAdmin
 {
 	public const array RADIUS_MODES = ['square', 'default', 'round'];
 	public const array SIDE_MENU_TOGGLES = ['footer', 'edge'];
+	public const array SIDE_MENU_TOGGLE_ICONS = ['chevron', 'arrows'];
 
 	public function __construct(
 		protected string $project,
@@ -49,6 +50,7 @@ class FancyAdmin
 		protected string $radius = 'default',
 		protected ?string $logoMenuCollapsedPath = null,
 		protected string $sideMenuToggle = 'footer',
+		protected string $sideMenuToggleIcon = 'chevron',
 	) {}
 
 	/**
@@ -108,6 +110,12 @@ class FancyAdmin
 	public function getSideMenuToggle(): string
 	{
 		return $this->sideMenuToggle;
+	}
+
+	/** Ikona tlačítka na hraně menu (sideMenuToggle: edge): chevron (Font Awesome) nebo arrows (SVG dvojitá šipka) */
+	public function getSideMenuToggleIcon(): string
+	{
+		return $this->sideMenuToggleIcon;
 	}
 
 	public function getLoginPageLogoPath(): string

@@ -433,7 +433,7 @@ body {
 	html body:has(.quickbar):has(.side-panel .menu) .container-main {
 		right: var(--quickbar-column);
 		width: auto;
-		transition: left 180ms ease, right .25s ease;
+		transition: left var(--menu-wide-toggle-duration, 180ms) var(--menu-wide-toggle-easing, ease), right .25s ease;
 	}
 
 	// Lišta uprostřed zúžené stránky

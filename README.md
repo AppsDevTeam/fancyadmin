@@ -1060,12 +1060,23 @@ Vzhled bočního menu dál ladí konfigurace (výchozí hodnoty nechávají menu
 
 - `logoMenuCollapsedPath` - malé logo sbaleného menu (např. jen značka); v rozbaleném menu je
   `logoMenuPath`. Bez něj se ve sbaleném menu zmenší `logoMenuPath`.
-- `sideMenuToggle: edge` - menu se sbaluje ikonovým tlačítkem na pravé hraně u loga (zaoblení
-  `--round-button-radius`, tedy podle `radius`: kulaté, v `square` hranaté) místo řádku
+- `sideMenuToggle: edge` - menu se sbaluje kulatým tlačítkem na pravé hraně u loga (kolečko
+  i v `radius: square`, jako avatary a tečky) místo řádku
   „Sbalit“ v patičce (`footer`, výchozí). Barvy a velikost přes `--menu-wide-edge-toggle-bg`,
   `--menu-wide-edge-toggle-hover-bg`, `--menu-wide-edge-toggle-color` a `--menu-wide-edge-toggle-size`.
+- `sideMenuToggleIcon: arrows` - tlačítko na hraně má místo šipky Font Awesome (`chevron`, výchozí)
+  SVG dvojitou šipku; levá je průhlednější (`--menu-wide-edge-toggle-faded-opacity`, 0.6).
+- Linku pod pásem s logem přes celou šířku panelu zapne `--menu-wide-header-divider`, linku nad patičkou
+  (uživatel dole) `--menu-wide-footer-divider` (hodnota jako `border`, např. `1px solid #EDF0F5`;
+  výchozí žádná).
 - Animaci rozbalování podmenu a skupin řídí `--menu-wide-expand-duration` (200ms)
   a `--menu-wide-expand-easing` (ease).
+- Sbalení a rozbalení celého menu: šířka panelu `--menu-wide-toggle-duration` (180ms)
+  a `--menu-wide-toggle-easing` (ease). Plynulejší průběh jde zapnout dvěma fázemi (výchozí 0s = vypnuto):
+  `--menu-wide-toggle-fade-out-duration` - před sbalením nejdřív zmizí nadpisy skupin, panel
+  se zúží až potom (bez nadpisů se zúží hned); `--menu-wide-toggle-content-in-duration` a `--menu-wide-toggle-content-in-delay` - obsah
+  menu po přepnutí najede zleva. Hodnoty pro sbalené menu se dají nastavit zvlášť
+  v `body.menu-wide.menu-collapsed`. Při `prefers-reduced-motion` se náběh obsahu vynechá.
 
 Krátký údaj u uživatele dole v menu (např. aktuální pobočka) nastaví `UserMenu::setButtonNote()` -
 v rozbaleném menu je pod jménem a rolí, ve sbaleném pod avatarem jako popisky položek menu.
@@ -1438,6 +1449,7 @@ fancyadmin:
 	logoMenuPath: /images/logo.png
 	# logoMenuCollapsedPath: /images/logo-mark.svg   # malé logo sbaleného menu (volitelné)
 	# sideMenuToggle: edge                           # sbalení tlačítkem na hraně menu (výchozí footer)
+	# sideMenuToggleIcon: arrows                     # ikona tlačítka na hraně: SVG dvojitá šipka (výchozí chevron)
 	loginPageLogoPath: logo.svg
 	context: project
 	lostPasswordEnabled: true
