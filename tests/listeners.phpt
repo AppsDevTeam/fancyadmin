@@ -233,7 +233,8 @@ test('identita bez profilu zadny aktivni profil nema', function () {
 function flushSelectAccount(array $updates = [], array $insertions = [], array $deletions = [], array $allowedResources = []): TestSelectAccountListener
 {
 	$listener = new TestSelectAccountListener(new TestSecurityUser($allowedResources, identity: new TestIdentity()), FancyAdminFactory::create());
-	$em = new TestEntityManager(unitOfWork: new TestUnitOfWork($updates, $insertions, $deletions));
+	$em = new TestEntityManager();
+	$em->unitOfWork = TestUnitOfWork::create($insertions, $updates, $deletions);
 
 	$listener->onFlushCallback(new OnFlushEventArgs($em));
 

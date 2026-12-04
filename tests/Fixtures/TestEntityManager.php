@@ -34,20 +34,11 @@ final class TestEntityManager extends EntityManager
 	/** @var list<object> entity předané persist() */
 	public array $persisted = [];
 
-	private ?UnitOfWork $testUnitOfWork;
-
 	/** @noinspection PhpMissingParentConstructorInspection */
-	public function __construct(array $entityClasses = [], ?Connection $connection = null, ?UnitOfWork $unitOfWork = null)
+	public function __construct(array $entityClasses = [], ?Connection $connection = null)
 	{
 		$this->entityClasses = $entityClasses;
 		$this->testConnection = $connection;
-		$this->testUnitOfWork = $unitOfWork;
-	}
-
-	/** Bez predane UnitOfWork skonci chybou jako dosud - test tak pozna, ze se k ni kod dostal */
-	public function getUnitOfWork(): UnitOfWork
-	{
-		return $this->testUnitOfWork ?? parent::getUnitOfWork();
 	}
 
 	public function getConnection(): Connection
@@ -231,15 +222,20 @@ final class TestUnitOfWork extends UnitOfWork
 	/** @var list<object> */
 	public array $updates = [];
 
+	/** @var list<object> */
+	public array $deletions = [];
+
 	/**
 	 * @param list<object> $insertions
 	 * @param list<object> $updates
+	 * @param list<object> $deletions
 	 */
-	public static function create(array $insertions = [], array $updates = []): self
+	public static function create(array $insertions = [], array $updates = [], array $deletions = []): self
 	{
 		$uow = new ReflectionClass(self::class)->newInstanceWithoutConstructor();
 		$uow->insertions = $insertions;
 		$uow->updates = $updates;
+		$uow->deletions = $deletions;
 		return $uow;
 	}
 
@@ -251,5 +247,15 @@ final class TestUnitOfWork extends UnitOfWork
 	public function getScheduledEntityUpdates(): array
 	{
 		return $this->updates;
+	}
+
+	public function getScheduledEntityDeletions(): array
+	{
+		return $this->deletions;
+	}
+
+	public function isScheduledForDelete(object $entity): bool
+	{
+		return in_array($entity, $this->deletions, true);
 	}
 }
