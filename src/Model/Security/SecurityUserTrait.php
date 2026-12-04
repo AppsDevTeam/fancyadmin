@@ -127,6 +127,7 @@ trait SecurityUserTrait
 			return true;
 		}
 
-		return count($this->getIdentity()->getAccounts()) + count($this->getIdentity()->getSubaccounts()) > 1;
+		// Stejne ucty, jake nabizi SelectAccountForm - jen s aktivnim profilem
+		return count($this->getIdentity()->getActiveAccounts()) + count($this->getIdentity()->getActiveSubaccounts()) > 1;
 	}
 }

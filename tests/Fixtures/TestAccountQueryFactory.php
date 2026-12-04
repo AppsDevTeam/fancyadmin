@@ -4,15 +4,127 @@ declare(strict_types=1);
 
 namespace ADT\FancyAdmin\Tests\Fixtures;
 
+use ADT\DoctrineComponents\Entities\Entity;
+use ADT\DoctrineComponents\QueryObject\QueryObjectByMode;
+use ADT\FancyAdmin\Model\Entities\Account;
 use ADT\FancyAdmin\Model\Queries\AccountQuery;
 use ADT\FancyAdmin\Model\Queries\Factories\AccountQueryFactory;
+use ADT\FancyAdmin\Model\Security\SecurityUser;
+use Doctrine\ORM\NoResultException;
+use Generator;
 use LogicException;
 
-/** Tovarna, ktera se v testovanych cestach nema k cemu dostat - kdyz se prece jen zavola, je to chyba. */
+/**
+ * Tovarna bez uctu se v testovanych cestach nema k cemu dostat - kdyz se prece jen zavola,
+ * je to chyba. S ucty vraci dotaz, ktery mezi nimi hleda podle id.
+ */
 final class TestAccountQueryFactory implements AccountQueryFactory
 {
+	/** @param list<Account>|null $accounts */
+	public function __construct(
+		private readonly ?array $accounts = null,
+	) {
+	}
+
 	public function create(): AccountQuery
 	{
-		throw new LogicException('AccountQuery se v tomhle testu nema pouzit.');
+		if ($this->accounts === null) {
+			throw new LogicException('AccountQuery se v tomhle testu nema pouzit.');
+		}
+
+		return new TestAccountQuery($this->accounts);
+	}
+}
+
+/** Dotaz na ucty drzene v pameti - umi jen hledani podle id. */
+final class TestAccountQuery implements AccountQuery
+{
+	private mixed $id = null;
+
+	/** @param list<Account> $accounts */
+	public function __construct(
+		private readonly array $accounts,
+	) {
+	}
+
+	public function byId($id): static
+	{
+		$this->id = $id;
+		return $this;
+	}
+
+	public function fetchOneOrNull(bool $strict = true): ?object
+	{
+		foreach ($this->accounts as $account) {
+			if ($account->getId() === (int) $this->id) {
+				return $account;
+			}
+		}
+
+		return null;
+	}
+
+	public function fetchOne(bool $strict = true): object
+	{
+		return $this->fetchOneOrNull() ?? throw new NoResultException();
+	}
+
+	public function byIdOrParentId(string|Entity $idOrParentId): static
+	{
+		return $this;
+	}
+
+	public function by(array|string $column, mixed $value, QueryObjectByMode $mode = QueryObjectByMode::AUTO): static
+	{
+		return $this;
+	}
+
+	public function orderBy(array|string $field, ?string $order = null): static
+	{
+		return $this;
+	}
+
+	public function fetch(?int $limit = null): array
+	{
+		return $this->accounts;
+	}
+
+	public function fetchIterable(): Generator
+	{
+		yield from $this->accounts;
+	}
+
+	public function fetchPairs(?string $value = 'name', ?string $key = 'id'): array
+	{
+		return [];
+	}
+
+	public function fetchField(string $field): array
+	{
+		return [];
+	}
+
+	public function init(): void
+	{
+	}
+
+	public function setSecurityUser(SecurityUser $securityUser): static
+	{
+		return $this;
+	}
+
+	public function disableSecurityFilter(): static
+	{
+		return $this;
+	}
+
+	public function disableAccountFilter(): static
+	{
+		return $this;
+	}
+
+	public function byIdNot(int|array $id): static
+	{
+		return $this;
 	}
 }

@@ -411,11 +411,20 @@ trait IdentityTrait
 	}
 
 	/**
+	 * Role identity a jejiho profilu na vybranem uctu - jen aktivniho profilu. Deaktivovany
+	 * profil prava nedava: jinak by stacilo vybrat ucet v adrese (/<ucet>/...) a ACL
+	 * i FancyAdmin::canSignIn() by uzivatele pustily na ucet, ze ktereho byl vyrazen.
+	 *
+	 * Profil se bere z getProfile(), ktery si projekt muze prepsat (napr. profil podle
+	 * prihlaseneho zarizeni) - kontrola aktivity plati i pro nej.
+	 *
 	 * @return AclRole[]
 	 */
 	public function getRoles(): array
 	{
-		return array_merge($this->roles->toArray(), $this->getProfile()?->getRoles() ?: []);
+		$profile = $this->getProfile();
+
+		return array_merge($this->roles->toArray(), $profile?->getIsActive() ? $profile->getRoles() : []);
 	}
 
 	/**

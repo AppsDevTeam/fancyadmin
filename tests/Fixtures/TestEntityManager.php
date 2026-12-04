@@ -34,11 +34,20 @@ final class TestEntityManager extends EntityManager
 	/** @var list<object> entity předané persist() */
 	public array $persisted = [];
 
+	private ?UnitOfWork $testUnitOfWork;
+
 	/** @noinspection PhpMissingParentConstructorInspection */
-	public function __construct(array $entityClasses = [], ?Connection $connection = null)
+	public function __construct(array $entityClasses = [], ?Connection $connection = null, ?UnitOfWork $unitOfWork = null)
 	{
 		$this->entityClasses = $entityClasses;
 		$this->testConnection = $connection;
+		$this->testUnitOfWork = $unitOfWork;
+	}
+
+	/** Bez predane UnitOfWork skonci chybou jako dosud - test tak pozna, ze se k ni kod dostal */
+	public function getUnitOfWork(): UnitOfWork
+	{
+		return $this->testUnitOfWork ?? parent::getUnitOfWork();
 	}
 
 	public function getConnection(): Connection

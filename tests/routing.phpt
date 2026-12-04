@@ -383,3 +383,107 @@ test('neexistujici entita v URL konci chybou 404', function () {
 		Assert::same(Nette\Http\IResponse::S404_NotFound, $e->getHttpCode());
 	}
 });
+
+
+/**
+ * Zakaznicka routa s prihlasenou identitou - vraci vysledek routovani adresy /<id uctu>/home.
+ *
+ * @param list<ADT\FancyAdmin\Tests\Fixtures\TestAccount> $accounts ucty v databazi
+ */
+function matchCustomerUrl(int $accountId, ADT\FancyAdmin\Tests\Fixtures\TestIdentity $identity, array $accounts, TestEntityManager $em): ?array
+{
+	$routeList = new FancyAdminCustomerRouteList(
+		'PortalCustomer',
+		FancyAdminFactory::create(),
+		new TestSecurityUser(identity: $identity),
+		$em,
+		new TestAccountQueryFactory($accounts),
+	);
+	$routeList->addRoute('<presenter>[/<action>]', ['presenter' => 'Home', 'action' => 'default']);
+
+	return $routeList->match(new Nette\Http\Request(new Nette\Http\UrlScript('https://admin.example.com/' . $accountId . '/home')));
+}
+
+/**
+ * Identita s aktivnim profilem na uctu 1 (vybrany) a 2, s deaktivovanym na uctu 3. Ucet 4 je cizi.
+ *
+ * @return array{ADT\FancyAdmin\Tests\Fixtures\TestIdentity, list<ADT\FancyAdmin\Tests\Fixtures\TestAccount>}
+ */
+function customerWithAccounts(): array
+{
+	$identity = new ADT\FancyAdmin\Tests\Fixtures\TestIdentity();
+	$accounts = [];
+	foreach ([1, 2, 3, 4] as $id) {
+		$accounts[] = new ADT\FancyAdmin\Tests\Fixtures\TestAccount('Ucet ' . $id)->setId($id);
+	}
+	new ADT\FancyAdmin\Tests\Fixtures\TestProfile($identity, $accounts[0]);
+	new ADT\FancyAdmin\Tests\Fixtures\TestProfile($identity, $accounts[1]);
+	new ADT\FancyAdmin\Tests\Fixtures\TestProfile($identity, $accounts[2])->setIsActive(false);
+	$identity->setSelectedAccount($accounts[0]);
+
+	return [$identity, $accounts];
+}
+
+
+test('ucet z adresy s aktivnim profilem se identite ulozi', function () {
+	[$identity, $accounts] = customerWithAccounts();
+	$em = new TestEntityManager();
+
+	$params = matchCustomerUrl(2, $identity, $accounts, $em);
+
+	Assert::same(2, $params['selectedAccount']);
+	Assert::same($accounts[1], $identity->getSelectedAccount());
+	Assert::same(1, $em->flushCount);
+});
+
+
+test('cizi ucet z adresy skonci 403 a vybrany ucet se nezmeni', function () {
+	// SEC-014: zapis cizího uctu by identitu zamknul - s nim se uz neprihlasi
+	[$identity, $accounts] = customerWithAccounts();
+	$em = new TestEntityManager();
+
+	Assert::exception(fn() => matchCustomerUrl(4, $identity, $accounts, $em), Nette\Application\ForbiddenRequestException::class);
+	Assert::same($accounts[0], $identity->getSelectedAccount());
+	Assert::same(0, $em->flushCount);
+});
+
+
+test('ucet s deaktivovanym profilem z adresy skonci 403 a vybrany ucet se nezmeni', function () {
+	[$identity, $accounts] = customerWithAccounts();
+	$em = new TestEntityManager();
+
+	Assert::exception(fn() => matchCustomerUrl(3, $identity, $accounts, $em), Nette\Application\ForbiddenRequestException::class);
+	Assert::same($accounts[0], $identity->getSelectedAccount());
+	Assert::same(0, $em->flushCount);
+});
+
+
+test('uz vybrany ucet, na kterem profil deaktivovali, skonci 403', function () {
+	[$identity, $accounts] = customerWithAccounts();
+	$identity->setSelectedAccount($accounts[2]);
+	$em = new TestEntityManager();
+
+	Assert::exception(fn() => matchCustomerUrl(3, $identity, $accounts, $em), Nette\Application\ForbiddenRequestException::class);
+	Assert::same(0, $em->flushCount);
+});
+
+
+test('neexistujici ucet z adresy skonci 404', function () {
+	[$identity, $accounts] = customerWithAccounts();
+
+	$e = Assert::exception(fn() => matchCustomerUrl(99, $identity, $accounts, new TestEntityManager()), Nette\Application\BadRequestException::class);
+	Assert::same(404, $e->getCode());
+	Assert::same($accounts[0], $identity->getSelectedAccount());
+});
+
+
+test('s pravem na vsechny ucty se ulozi i ucet bez profilu', function () {
+	[, $accounts] = customerWithAccounts();
+	$admin = new ADT\FancyAdmin\Tests\Fixtures\TestIdentity()->addRole(new ADT\FancyAdmin\Tests\Fixtures\TestAclRole('admin', isAdmin: true));
+	$em = new TestEntityManager();
+
+	matchCustomerUrl(4, $admin, $accounts, $em);
+
+	Assert::same($accounts[3], $admin->getSelectedAccount());
+	Assert::same(1, $em->flushCount);
+});

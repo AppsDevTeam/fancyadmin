@@ -563,8 +563,19 @@ např. na prodavače), se odhlásí s hláškou `noPermission` — jinak by ho k
 na úvodní stránku, kam už nesmí, a skončil by na chybové stránce 403.
 
 `Identity::getActiveAccounts()` / `getActiveSubaccounts()` vrací jen účty s aktivním profilem —
-z nich se nabízí přepínač účtů a vybírá účet po přihlášení. `getAccounts()` vrací účty všech
-profilů (používá je account filtr, aby už otevřené session po deaktivaci profilu doběhly).
+z nich se nabízí přepínač účtů, vybírá účet po přihlášení a skládá bezpečnostní filtr dotazů
+(`DefaultFilters`). `getAccounts()` vrací účty všech profilů, na oprávnění se nepoužívá.
+
+Deaktivovaný profil práva nedává: `Identity::getRoles()` bere role profilu vybraného účtu, jen
+když je profil aktivní (platí i pro projekt, který si `getProfile()` přepíše). Deaktivace profilu
+tak uživateli přístup k účtu odebere hned, i v už otevřené session.
+
+Na účet smí identita s právem na všechny účty (`fullData`) nebo s aktivním profilem na účtu či
+na nadřazeném účtu — `FancyAdmin::hasAccessToAccount()`. Účet z adresy (`/<selectedAccount>/...`
+i persistentní parametr) se identitě uloží až po této kontrole, jinak požadavek skončí 403
+a vybraný účet zůstane. Odkaz na cizí účet tak uživatele nezamkne. Vybraný účet, na kterém
+identita aktivní profil nemá (deaktivovali nebo smazali ho mimo portál), přepne `canSignIn()`
+na první účet s aktivním profilem, jinak by se identita už nepřihlásila.
 
 **Poznámka:** Pokud nepotřebujete OTP, můžete rozšiřovat přímo `DoctrineAuthenticator` a implementovat `verifyCredentials()`.
 
@@ -633,7 +644,12 @@ class EntityManager extends \ADT\DoctrineComponents\EntityManager
 
 ## 11. Listeners
 
-Fancyadmin potřebuje 3 event listenery pro automatické nastavování `createdBy`, `account` a `selectedAccount`:
+Fancyadmin potřebuje 3 event listenery pro automatické nastavování `createdBy`, `account` a `selectedAccount`.
+
+`SelectAccountListener` drží identitě bez práva na všechny účty vybraný účet s aktivním profilem:
+když identita účet vybraný nemá, nebo o profil na něm přijde (deaktivace, smazání profilu), vybere
+první účet s aktivním profilem, případně žádný. Bez něj by se identita s vybraným účtem bez
+aktivního profilu nepřihlásila (`Identity::getRoles()` role deaktivovaného profilu nepočítá).
 
 ```php
 // app/Model/Listeners/Abstract/BaseListener.php
