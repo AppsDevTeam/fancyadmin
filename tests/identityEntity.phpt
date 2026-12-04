@@ -255,6 +255,41 @@ test('opravneni z profilu plati jen na zvolenem uctu', function () {
 });
 
 
+test('deaktivovany profil na zvolenem uctu role ani opravneni neda', function () {
+	// SEC-007: deaktivace profilu musi pristup k uctu odebrat, i kdyz ucet zustane vybrany
+	$identity = new TestIdentity();
+	$vlastni = new TestAclRole('vlastni');
+	$identity->addRole($vlastni);
+	$account = new TestAccount('Firma');
+	$profile = new TestProfile($identity, $account);
+	$profile->addRole(new TestAclRole('editor')->allowResource(new TestAclResource('portalCustomer.orders')));
+	$profile->addRole(new TestAclRole('spravce', isAdmin: true));
+	$identity->setSelectedAccount($account);
+
+	$profile->setIsActive(false);
+
+	Assert::same([$vlastni], $identity->getRoles());
+	Assert::false($identity->isAllowed(new StringResource('portalCustomer.orders')));
+	Assert::false($identity->isAdmin());
+	// Profil sam zustava dohledatelny - projekty z nej ctou dalsi udaje (pobocky, sklady)
+	Assert::same($profile, $identity->getProfile());
+});
+
+
+test('deaktivovany profil na podrizenem uctu neda role ani pres aktivni profil rodice', function () {
+	// Profil primo na uctu ma prednost pred profilem nadrazeneho uctu (getProfileForAccount())
+	$identity = new TestIdentity();
+	$holding = new TestAccount('Holding');
+	$pobocka = new TestAccount('Pobocka');
+	$holding->addSubaccount($pobocka);
+	new TestProfile($identity, $holding)->addRole(new TestAclRole('majitel'));
+	new TestProfile($identity, $pobocka)->addRole(new TestAclRole('vedouci'))->setIsActive(false);
+	$identity->setSelectedAccount($pobocka);
+
+	Assert::same([], $identity->getRoles());
+});
+
+
 test('ucty se berou z profilu', function () {
 	$identity = new TestIdentity();
 	$firma = new TestAccount('Firma');
@@ -279,7 +314,7 @@ test('podrizene ucty se sesbiraji ze vsech uctu', function () {
 
 
 test('aktivni ucty vynechavaji deaktivovane profily', function () {
-	// getAccounts() je vraci vsechny - podle nich se v ucte dobihaji uz otevrene session
+	// getAccounts() je vraci vsechny - na prehledy (getAccountNames()), ne na opravneni
 	$identity = new TestIdentity();
 	$firma = new TestAccount('Firma');
 	$jina = new TestAccount('Jina');

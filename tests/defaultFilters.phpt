@@ -6,6 +6,7 @@ use ADT\FancyAdmin\Model\Queries\Abstract\BaseQuery;
 use ADT\FancyAdmin\Tests\Fixtures\Queries\ShipmentQuery;
 use ADT\FancyAdmin\Tests\Fixtures\TestAccount;
 use ADT\FancyAdmin\Tests\Fixtures\TestIdentity;
+use ADT\FancyAdmin\Tests\Fixtures\TestProfile;
 use ADT\FancyAdmin\Tests\Fixtures\TestSecurityUser;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\QueryBuilder;
@@ -51,6 +52,19 @@ test('vice tenantu: bez plneho pristupu se data omezi na ucty uzivatele', functi
 	Assert::same(['e.account'], $query->joins);
 	Assert::same('account IN (:account) OR account.parent IN (:account)', (string) $qb->getDQLPart('where'));
 	Assert::notNull($qb->getParameter('account'));
+});
+
+
+test('vice tenantu: ucet s deaktivovanym profilem do bezpecnostniho filtru nepatri', function () {
+	// SEC-007: dotazy s vypnutym uctovym filtrem omezuje jen bezpecnostni filtr
+	$identity = new TestIdentity();
+	$aktivni = new TestAccount('Aktivni');
+	new TestProfile($identity, $aktivni);
+	new TestProfile($identity, new TestAccount('Vyrazen'))->setIsActive(false);
+
+	[, $qb] = applyFilter(BaseQuery::SECURITY_FILTER, new TestSecurityUser(identity: $identity));
+
+	Assert::same([$aktivni], $qb->getParameter('account')->getValue());
 });
 
 

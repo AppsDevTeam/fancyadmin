@@ -2,6 +2,7 @@
 
 namespace ADT\FancyAdmin\Model;
 
+use ADT\FancyAdmin\Model\Entities\Account;
 use ADT\FancyAdmin\Model\Entities\Identity;
 use ADT\FancyAdmin\Model\Security\Keycloak\KeycloakManager;
 use ADT\FancyAdmin\Model\Security\SsoHostAllowlist;
@@ -146,7 +147,34 @@ class FancyAdmin
 			return $identity->isAllowed($this->backofficeAclResource);
 		}
 
+		// Vybrany ucet, na kterem identita aktivni profil uz nema (profil deaktivovali nebo
+		// smazali, kdyz SelectAccountListener nebezel - z konzole, z API, nebo ucet z adresy
+		// zapsany starsi verzi), by do prav role profilu nezapocital a identita by se uz
+		// neprihlasila. Prepne se na ucet s aktivnim profilem, stejne jako v listeneru.
+		$selectedAccount = $identity->getSelectedAccount();
+		if ($selectedAccount && !$this->hasAccessToAccount($identity, $selectedAccount)) {
+			$identity->setSelectedAccount($identity->getActiveAccounts()[0] ?? null);
+		}
+
 		return $identity->isAllowed($this->customerAclResource) || $identity->isAllowed($this->backofficeAclResource);
+	}
+
+	/**
+	 * Smi identita pracovat s uctem (mit ho vybrany) - ma pravo na vsechny ucty (plna data),
+	 * nebo na uctu aktivni profil. Profil se hleda stejne jako v Identity::getProfile(),
+	 * tedy i na nadrazenem uctu (majitel holdingu ma profil jen na nem); ma-li identita
+	 * profil primo na uctu, rozhoduje ten.
+	 *
+	 * Jedina kontrola pro ucet z adresy (FancyAdminCustomerRouteList, AuthPresenterTrait),
+	 * SelectAccountListener i canSignIn().
+	 */
+	public function hasAccessToAccount(Identity $identity, Account $account): bool
+	{
+		if ($identity->isAllowed($this->fullDataAclResource)) {
+			return true;
+		}
+
+		return (bool) $identity->getProfileForAccount($account)?->getIsActive();
 	}
 
 	public function getFullDataAclResource(): Resource

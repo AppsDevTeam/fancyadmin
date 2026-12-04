@@ -8,8 +8,10 @@ use ADT\FancyAdmin\Model\Menu\StringResource;
 use ADT\FancyAdmin\Model\Security\SecurityUser;
 use ADT\FancyAdmin\Tests\Fixtures\FancyAdminFactory;
 use ADT\FancyAdmin\Tests\Fixtures\TestAccount;
+use ADT\FancyAdmin\Tests\Fixtures\TestAccountQueryFactory;
 use ADT\FancyAdmin\Tests\Fixtures\TestAclResource;
 use ADT\FancyAdmin\Tests\Fixtures\TestAclRole;
+use ADT\FancyAdmin\Tests\Fixtures\TestEntityManager;
 use ADT\FancyAdmin\Tests\Fixtures\TestIdentity;
 use ADT\FancyAdmin\Tests\Fixtures\TestProfile;
 use ADT\FancyAdmin\UI\Presenters\AuthPresenterTrait;
@@ -26,6 +28,7 @@ use Tester\Assert;
 
 /**
  * AuthPresenterTrait::checkRequirements() - session, které po přihlášení odebrali právo do portálu.
+ * AuthPresenterTrait::startup() - účet z parametru `selectedAccount`, na který identita nesmí.
  */
 
 require __DIR__ . '/bootstrap.php';
@@ -228,4 +231,74 @@ test('single-tenant: bez práva do backoffice odhlásí i s právem do zákaznic
 
 	Assert::false($user->isLoggedIn());
 	Assert::same(':Portal:Sign:in', $presenter->redirectedTo);
+});
+
+test('multi-tenant: deaktivace profilu na vybraném účtu odhlásí', function () {
+	// SEC-007: deaktivovaný profil práva nedává, ani když účet zůstal vybraný
+	$identity = identityWithProfileRole(owner());
+	$identity->getProfile()->setIsActive(false);
+	$user = new RevokedSessionUser($identity);
+
+	$presenter = checkRequirements(FancyAdminFactory::create(), $user);
+
+	Assert::false($user->isLoggedIn());
+	Assert::same(':Portal:Sign:in', $presenter->redirectedTo);
+});
+
+/**
+ * Účet z persistentního parametru `selectedAccount` (AuthPresenterTrait::startup()).
+ * Identita má aktivní profil na účtu 1 (vybraný) a 2, deaktivovaný na účtu 3, účet 4 je cizí.
+ *
+ * @return array{TestIdentity, list<TestAccount>, TestEntityManager, Closure(int): void}
+ */
+function selectAccountFromParameter(): array
+{
+	$identity = new TestIdentity();
+	$accounts = [];
+	foreach ([1, 2, 3, 4] as $id) {
+		$accounts[] = new TestAccount('Účet ' . $id)->setId($id);
+	}
+	new TestProfile($identity, $accounts[0])->addRole(owner());
+	new TestProfile($identity, $accounts[1])->addRole(owner());
+	new TestProfile($identity, $accounts[2])->addRole(owner())->setIsActive(false);
+	$identity->setSelectedAccount($accounts[0]);
+
+	$em = new TestEntityManager();
+	$presenter = RevokedSessionPresenter::create(FancyAdminFactory::create(), new RevokedSessionUser($identity));
+	new ReflectionProperty(RevokedSessionPresenter::class, '_accountQueryFactory')->setValue($presenter, new TestAccountQueryFactory($accounts));
+	new ReflectionProperty(RevokedSessionPresenter::class, '_em')->setValue($presenter, $em);
+
+	$select = function (int $accountId) use ($presenter): void {
+		new ReflectionProperty(Nette\Application\UI\Component::class, 'params')->setValue($presenter, ['selectedAccount' => $accountId]);
+		new ReflectionMethod($presenter, 'selectAccountFromParameter')->invoke($presenter);
+	};
+
+	return [$identity, $accounts, $em, $select];
+}
+
+test('multi-tenant: účet z parametru s aktivním profilem se identitě uloží', function () {
+	[$identity, $accounts, $em, $select] = selectAccountFromParameter();
+
+	$select(2);
+
+	Assert::same($accounts[1], $identity->getSelectedAccount());
+	Assert::same(1, $em->flushCount);
+});
+
+test('multi-tenant: cizí účet nebo účet s deaktivovaným profilem z parametru skončí 403 a vybraný účet se nezmění', function () {
+	// SEC-014: parametr nese i query string mimo zákaznické routy
+	[$identity, $accounts, $em, $select] = selectAccountFromParameter();
+
+	Assert::exception(fn() => $select(4), Nette\Application\ForbiddenRequestException::class);
+	Assert::exception(fn() => $select(3), Nette\Application\ForbiddenRequestException::class);
+	Assert::same($accounts[0], $identity->getSelectedAccount());
+	Assert::same(0, $em->flushCount);
+});
+
+test('multi-tenant: neexistující účet z parametru skončí 404', function () {
+	[$identity, $accounts, , $select] = selectAccountFromParameter();
+
+	$e = Assert::exception(fn() => $select(99), Nette\Application\BadRequestException::class);
+	Assert::same(404, $e->getCode());
+	Assert::same($accounts[0], $identity->getSelectedAccount());
 });

@@ -20,6 +20,7 @@ use ADT\FancyAdmin\UI\Components\Forms\SelectAccount\SelectAccountForm;
 use ADT\FancyAdmin\UI\Components\Forms\SelectAccount\SelectAccountFormFactory;
 use Nette\Application\AbortException;
 use Nette\Application\Attributes\Persistent;
+use Nette\Application\BadRequestException;
 use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\InvalidLinkException;
 use Nette\Http\FileUpload;
@@ -102,10 +103,7 @@ trait AuthPresenterTrait
 		// Single-tenant účet nevybírá, vynuloval ho už checkRequirements()
 		if ($this->_fancyAdmin->isMultiTenant()) {
 			if ($this->getParameter('selectedAccount')) {
-				if ($this->getUser()->getIdentity()->getSelectedAccount()?->getId() !== $this->getParameter('selectedAccount')) {
-					$this->getUser()->getIdentity()->setSelectedAccount($this->_accountQueryFactory->create()->disableAccountFilter()->byId($this->getParameter('selectedAccount'))->fetchOne());
-					$this->_em->flush();
-				}
+				$this->selectAccountFromParameter();
 			} elseif ($this->getUser()->isAllowed($this->_fancyAdmin->getBackofficeAclResource())) {
 				if ($this->getUser()->getIdentity()->getSelectedAccount()) {
 					$this->getUser()->getIdentity()->setSelectedAccount(null);
@@ -136,6 +134,36 @@ trait AuthPresenterTrait
 		$this->enforcePasskeyLogin();
 
 		$this->primaryTemplate = true;
+	}
+
+	/**
+	 * Ucet z persistentniho parametru `selectedAccount` - mimo zakaznicke routy ho nese
+	 * query string, takze ho FancyAdminCustomerRouteList nekontroluje. Ulozi se, az kdyz
+	 * na nej identita smi; jinak 403 a vybrany ucet zustane beze zmeny (odkaz na cizi
+	 * ucet by identitu jinak zamknul, vybrany ucet bez aktivniho profilu ji neprihlasi).
+	 *
+	 * @throws BadRequestException
+	 */
+	private function selectAccountFromParameter(): void
+	{
+		$identity = $this->getUser()->getIdentity();
+
+		$account = $identity->getSelectedAccount();
+		if ($account?->getId() !== (int) $this->getParameter('selectedAccount')) {
+			$account = $this->_accountQueryFactory->create()->disableAccountFilter()->byId($this->getParameter('selectedAccount'))->fetchOneOrNull();
+			if (!$account) {
+				throw new BadRequestException();
+			}
+		}
+
+		if (!$this->_fancyAdmin->hasAccessToAccount($identity, $account)) {
+			throw new ForbiddenRequestException();
+		}
+
+		if ($identity->getSelectedAccount() !== $account) {
+			$identity->setSelectedAccount($account);
+			$this->_em->flush();
+		}
 	}
 
 	/**

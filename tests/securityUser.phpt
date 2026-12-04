@@ -89,6 +89,22 @@ test('uzivatel bez roli nema zadne opravneni', function () {
 });
 
 
+test('role deaktivovaneho profilu prihlaseny uzivatel nema', function () {
+	// SEC-007: ACL presenteru se pta SecurityUser, ne identity
+	$identity = new TestIdentity();
+	$account = new TestAccount('Firma');
+	new TestProfile($identity, $account)
+		->addRole(new TestAclRole('editor'))
+		->addRole(new TestAclRole('spravce', isAdmin: true))
+		->setIsActive(false);
+	$identity->setSelectedAccount($account);
+	$user = new TestSecurityUserTraitHost($identity, createAuthorizator(['editor' => ['portalBackoffice.orders']]));
+
+	Assert::false($user->isAdmin());
+	Assert::false($user->isAllowed('portalBackoffice.orders'));
+});
+
+
 test('zdroje pro plna data a backoffice se nastavuji zvenci', function () {
 	$identity = new TestIdentity()->addRole(new TestAclRole('editor'));
 	$user = new TestSecurityUserTraitHost($identity, createAuthorizator([
@@ -198,6 +214,87 @@ test('single-tenant nepocita role profilu na uctu vybranem pred prepnutim', func
 });
 
 
+function customer(): TestAclRole
+{
+	return new TestAclRole('zakaznik')->allowResource(new TestAclResource(AclResourceNameEnum::CUSTOMER_DASHBOARD->value));
+}
+
+
+test('deaktivovany profil na vybranem uctu do portalu nepusti', function () {
+	// SEC-007: identita s jedinym profilem, ktery deaktivovali
+	$identity = new TestIdentity();
+	$account = new TestAccount('Firma');
+	new TestProfile($identity, $account)->addRole(customer())->setIsActive(false);
+	$identity->setSelectedAccount($account);
+
+	Assert::false(FancyAdminFactory::create()->canSignIn($identity));
+});
+
+
+test('vybrany ucet bez aktivniho profilu se pri prihlaseni prepne na ucet s aktivnim profilem', function () {
+	// Ucet z adresy zapsany starsi verzi (SEC-014) nebo profil deaktivovany mimo portal -
+	// identita by se jinak uz neprihlasila
+	$identity = new TestIdentity();
+	$vyrazen = new TestAccount('Vyrazen');
+	$cizi = new TestAccount('Cizi');
+	$vlastni = new TestAccount('Vlastni');
+	new TestProfile($identity, $vyrazen)->addRole(customer())->setIsActive(false);
+	new TestProfile($identity, $vlastni)->addRole(customer());
+	$fancyAdmin = FancyAdminFactory::create();
+
+	$identity->setSelectedAccount($vyrazen);
+	Assert::true($fancyAdmin->canSignIn($identity));
+	Assert::same($vlastni, $identity->getSelectedAccount());
+
+	$identity->setSelectedAccount($cizi);
+	Assert::true($fancyAdmin->canSignIn($identity));
+	Assert::same($vlastni, $identity->getSelectedAccount());
+});
+
+
+test('vybrany ucet s aktivnim profilem nebo s pravem na vsechny ucty prihlaseni nemeni', function () {
+	$identity = new TestIdentity();
+	$vlastni = new TestAccount('Vlastni');
+	new TestProfile($identity, new TestAccount('Prvni'))->addRole(customer());
+	new TestProfile($identity, $vlastni)->addRole(customer());
+	$identity->setSelectedAccount($vlastni);
+
+	Assert::true(FancyAdminFactory::create()->canSignIn($identity));
+	Assert::same($vlastni, $identity->getSelectedAccount());
+
+	$admin = new TestIdentity()->addRole(new TestAclRole('admin', isAdmin: true));
+	$cizi = new TestAccount('Cizi');
+	$admin->setSelectedAccount($cizi);
+
+	Assert::true(FancyAdminFactory::create()->canSignIn($admin));
+	Assert::same($cizi, $admin->getSelectedAccount());
+});
+
+
+test('na ucet smi identita s aktivnim profilem na nem nebo na nadrazenem uctu a kdo ma plna data', function () {
+	$fancyAdmin = FancyAdminFactory::create();
+	$identity = new TestIdentity();
+	$aktivni = new TestAccount('Aktivni');
+	$deaktivovany = new TestAccount('Deaktivovany');
+	$holding = new TestAccount('Holding');
+	$pobocka = new TestAccount('Pobocka');
+	$holding->addSubaccount($pobocka);
+	new TestProfile($identity, $aktivni);
+	new TestProfile($identity, $deaktivovany)->setIsActive(false);
+	new TestProfile($identity, $holding);
+
+	Assert::true($fancyAdmin->hasAccessToAccount($identity, $aktivni));
+	Assert::false($fancyAdmin->hasAccessToAccount($identity, $deaktivovany));
+	Assert::false($fancyAdmin->hasAccessToAccount($identity, new TestAccount('Cizi')));
+	Assert::true($fancyAdmin->hasAccessToAccount($identity, $pobocka));
+
+	$podpora = new TestIdentity()->addRole(
+		new TestAclRole('podpora')->allowResource(new TestAclResource(AclResourceNameEnum::FULL_DATA->value)),
+	);
+	Assert::true($fancyAdmin->hasAccessToAccount($podpora, new TestAccount('Cizi')));
+});
+
+
 test('single-tenant odmitne zakaznika uz v autentizatoru', function () {
 	$authenticator = new TestAuthenticator();
 	$authenticator->setFancyAdmin(FancyAdminFactory::create(['multiTenant' => false]));
@@ -261,6 +358,16 @@ test('vyber uctu ma uzivatel s vic ucty nebo s subucty', function () {
 
 	Assert::true(createSelectingUser($withTwoAccounts)->canSelectAccount());
 	Assert::true(createSelectingUser($withSubaccount)->canSelectAccount());
+});
+
+
+test('vyber uctu nepocita ucty s deaktivovanym profilem', function () {
+	// Stejne ucty, jake nabizi SelectAccountForm
+	$identity = new TestIdentity();
+	new TestProfile($identity, new TestAccount('Firma'));
+	new TestProfile($identity, new TestAccount('Vyrazen')->addSubaccount(new TestAccount('Pobocka')))->setIsActive(false);
+
+	Assert::false(createSelectingUser($identity)->canSelectAccount());
 });
 
 

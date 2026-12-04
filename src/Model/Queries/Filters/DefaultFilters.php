@@ -41,7 +41,9 @@ trait DefaultFilters
 				} else {
 					$qb->andWhere('e IN (:account) OR e.parent IN (:account)');
 				}
-				$qb->setParameter('account', $this->getSecurityUser()->getIdentity()->getAccounts());
+				// Jen ucty s aktivnim profilem - deaktivovany profil k datum uctu nepousti
+				// ani v dotazech s vypnutym uctovym filtrem
+				$qb->setParameter('account', $this->getSecurityUser()->getIdentity()->getActiveAccounts());
 			}
 		}, BaseQuery::SECURITY_FILTER);
 	}

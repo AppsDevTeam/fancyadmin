@@ -15,6 +15,7 @@ use Contributte\Translation\Exceptions\InvalidArgument;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\NoResultException;
 use Exception;
+use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\InvalidLinkException;
 use Nette\Forms\Controls\SubmitButton;
 use ReflectionException;
@@ -90,6 +91,7 @@ trait SelectAccountFormTrait
 	 * @throws ReflectionException
 	 * @throws NonUniqueResultException
 	 * @throws NoResultException
+	 * @throws ForbiddenRequestException
 	 * @throws Exception
 	 */
 	public function processForm(array $values): never
@@ -107,7 +109,15 @@ trait SelectAccountFormTrait
 			$this->getPresenter()->redirect($this->_fancyAdmin->getDefaultBackofficeRoute(), ['selectedAccount' => null]);
 		} else {
 			// Pripad kdy je vybrana spolecnost -> nastavujeme spolecnost
-			$this->_securityUser->getIdentity()->setSelectedAccount($this->_accountQueryFactory->create()->disableAccountFilter()->byId($values['account'])->fetchOne());
+			$account = $this->_accountQueryFactory->create()->disableAccountFilter()->byId($values['account'])->fetchOne();
+
+			// Stejna kontrola jako u uctu z adresy - backoffice se nabizeji vsechny ucty,
+			// ulozit se ale smi jen ucet, na ktery identita smi
+			if (!$this->_fancyAdmin->hasAccessToAccount($this->_securityUser->getIdentity(), $account)) {
+				throw new ForbiddenRequestException();
+			}
+
+			$this->_securityUser->getIdentity()->setSelectedAccount($account);
 			$this->_em->flush();
 			$this->getPresenter()->redirect($this->_fancyAdmin->getDefaultCustomerRoute(), ['selectedAccount' => $this->_securityUser->getIdentity()->getSelectedAccount()?->getId()]);
 		}
