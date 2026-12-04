@@ -290,7 +290,8 @@ trait BasePresenterTrait
 	private function flashMessageCommon(string $message, string $type, ?int $autoCloseDuration = null, array $parameters = [])
 	{
 		//$this->redrawControl('flashes');
-		$flash = parent::flashMessage($this->_translator->translate($message, $parameters), $type);
+		// HTML jen z prekladu, parametry a text mimo preklady escapovane - viz FlashMessageHtml
+		$flash = parent::flashMessage(FlashMessageHtml::create($this->_translator, $message, $parameters), $type);
 		// null = zpráva se automaticky nezavírá (zůstává do zavření uživatelem).
 		$flash->closeDuration = $autoCloseDuration;
 		return $flash;
