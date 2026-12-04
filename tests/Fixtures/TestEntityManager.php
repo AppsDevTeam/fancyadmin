@@ -222,15 +222,20 @@ final class TestUnitOfWork extends UnitOfWork
 	/** @var list<object> */
 	public array $updates = [];
 
+	/** @var list<object> */
+	public array $deletions = [];
+
 	/**
 	 * @param list<object> $insertions
 	 * @param list<object> $updates
+	 * @param list<object> $deletions
 	 */
-	public static function create(array $insertions = [], array $updates = []): self
+	public static function create(array $insertions = [], array $updates = [], array $deletions = []): self
 	{
 		$uow = new ReflectionClass(self::class)->newInstanceWithoutConstructor();
 		$uow->insertions = $insertions;
 		$uow->updates = $updates;
+		$uow->deletions = $deletions;
 		return $uow;
 	}
 
@@ -242,5 +247,15 @@ final class TestUnitOfWork extends UnitOfWork
 	public function getScheduledEntityUpdates(): array
 	{
 		return $this->updates;
+	}
+
+	public function getScheduledEntityDeletions(): array
+	{
+		return $this->deletions;
+	}
+
+	public function isScheduledForDelete(object $entity): bool
+	{
+		return in_array($entity, $this->deletions, true);
 	}
 }

@@ -389,11 +389,23 @@ trait IdentityTrait
 	{
 		$accounts = [];
 		foreach ($this->getProfiles() as $_profile) {
-			if ($_profile->getIsActive()) {
+			if ($this->isProfileUsable($_profile)) {
 				$accounts[] = $_profile->getAccount();
 			}
 		}
 		return $accounts;
+	}
+
+	/**
+	 * Dava profil prava a pristup k uctu? Vychozi: jen aktivni profil - deaktivace plati hned.
+	 *
+	 * Jedine misto, ze ktereho vychazi getRoles(), getActiveAccounts() (a tim bezpecnostni filtr)
+	 * i FancyAdmin::hasAccessToAccount(). Projekt, ktery potrebuje nechat neco dobehnout (napr.
+	 * smenu pokladny prihlasene zarizenim), si metodu prepise - nemusi prepisovat vsechna mista.
+	 */
+	public function isProfileUsable(Profile $profile): bool
+	{
+		return $profile->getIsActive();
 	}
 
 	/**
@@ -411,11 +423,20 @@ trait IdentityTrait
 	}
 
 	/**
+	 * Role identity a jejiho profilu na vybranem uctu - jen aktivniho profilu. Deaktivovany
+	 * profil prava nedava: jinak by stacilo vybrat ucet v adrese (/<ucet>/...) a ACL
+	 * i FancyAdmin::canSignIn() by uzivatele pustily na ucet, ze ktereho byl vyrazen.
+	 *
+	 * Profil se bere z getProfile(), ktery si projekt muze prepsat (napr. profil podle
+	 * prihlaseneho zarizeni) - kontrola aktivity plati i pro nej.
+	 *
 	 * @return AclRole[]
 	 */
 	public function getRoles(): array
 	{
-		return array_merge($this->roles->toArray(), $this->getProfile()?->getRoles() ?: []);
+		$profile = $this->getProfile();
+
+		return array_merge($this->roles->toArray(), $profile && $this->isProfileUsable($profile) ? $profile->getRoles() : []);
 	}
 
 	/**

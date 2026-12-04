@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use ADT\FancyAdmin\Model\Entities\Enums\AclResourceNameEnum;
 use ADT\FancyAdmin\Model\Entities\Traits\UpdatedByInterface;
 use ADT\FancyAdmin\Tests\Fixtures\FancyAdminFactory;
 use ADT\FancyAdmin\Tests\Fixtures\TestAccount;
 use ADT\FancyAdmin\Tests\Fixtures\TestAccountFieldListener;
+use ADT\FancyAdmin\Tests\Fixtures\TestAclResource;
+use ADT\FancyAdmin\Tests\Fixtures\TestAclRole;
 use ADT\FancyAdmin\Tests\Fixtures\TestAppIdentity;
 use ADT\FancyAdmin\Tests\Fixtures\TestAppSecurityUser;
 use ADT\FancyAdmin\Tests\Fixtures\TestCreatedByEntity;
@@ -217,4 +220,143 @@ test('identita bez profilu zadny aktivni profil nema', function () {
 	$listener = new TestSelectAccountListener(new TestSecurityUser(), FancyAdminFactory::create());
 
 	Assert::null(new ReflectionMethod($listener, 'getFirstActiveProfile')->invoke($listener, new TestIdentity()));
+});
+
+
+/**
+ * Flush s danymi zmenami - posluchac vyberu uctu se jen pta UnitOfWork, co se uklada a maze.
+ *
+ * @param list<object> $updates
+ * @param list<object> $insertions
+ * @param list<object> $deletions
+ */
+function flushSelectAccount(array $updates = [], array $insertions = [], array $deletions = [], array $allowedResources = []): TestSelectAccountListener
+{
+	$listener = new TestSelectAccountListener(new TestSecurityUser($allowedResources, identity: new TestIdentity()), FancyAdminFactory::create());
+	$em = new TestEntityManager();
+	$em->unitOfWork = TestUnitOfWork::create($insertions, $updates, $deletions);
+
+	$listener->onFlushCallback(new OnFlushEventArgs($em));
+
+	return $listener;
+}
+
+
+test('nove identity bez id dostanou kazda ucet sveho profilu', function () {
+	// Nova identita id nema - jako klic pole ho PHP 8.5 nepusti a dve nove identity
+	// by se pod jednim klicem prepsaly
+	$prvni = new TestIdentity();
+	$druha = new TestIdentity();
+	$prvniUcet = new TestAccount('Prvni');
+	$druhyUcet = new TestAccount('Druhy');
+	$prvniProfil = new TestProfile($prvni, $prvniUcet);
+	$druhyProfil = new TestProfile($druha, $druhyUcet);
+
+	$listener = flushSelectAccount(insertions: [$prvni, $prvniProfil, $druha, $druhyProfil]);
+
+	Assert::same($prvniUcet, $prvni->getSelectedAccount());
+	Assert::same($druhyUcet, $druha->getSelectedAccount());
+	Assert::same([$prvni, $druha], $listener->entitiesToRecompute);
+});
+
+
+test('deaktivace profilu prepne vybrany ucet na ucet s aktivnim profilem', function () {
+	$identity = new TestIdentity()->setId(1);
+	$vlastni = new TestAccount('Vlastni');
+	$vyrazen = new TestAccount('Vyrazen');
+	new TestProfile($identity, $vlastni);
+	$profil = new TestProfile($identity, $vyrazen);
+	$identity->setSelectedAccount($vyrazen);
+
+	$profil->setIsActive(false);
+	$listener = flushSelectAccount(updates: [$profil]);
+
+	Assert::same($vlastni, $identity->getSelectedAccount());
+	Assert::same([$identity], $listener->entitiesToRecompute);
+});
+
+
+test('smazani profilu prepne vybrany ucet, i kdyz profil v kolekci identity zustal', function () {
+	$identity = new TestIdentity()->setId(1);
+	$vlastni = new TestAccount('Vlastni');
+	$smazany = new TestAccount('Smazany');
+	$profil = new TestProfile($identity, $smazany);
+	new TestProfile($identity, $vlastni);
+	$identity->setSelectedAccount($smazany);
+
+	flushSelectAccount(deletions: [$profil]);
+
+	Assert::same($vlastni, $identity->getSelectedAccount());
+});
+
+
+test('bez dalsiho aktivniho profilu zustane identita bez vybraneho uctu', function () {
+	$identity = new TestIdentity()->setId(1);
+	$account = new TestAccount('Firma');
+	$profil = new TestProfile($identity, $account);
+	$identity->setSelectedAccount($account);
+
+	$profil->setIsActive(false);
+	flushSelectAccount(updates: [$profil]);
+
+	Assert::null($identity->getSelectedAccount());
+});
+
+
+test('vybrany ucet s aktivnim profilem na nem nebo na nadrazenem uctu zustava', function () {
+	$identity = new TestIdentity()->setId(1);
+	$holding = new TestAccount('Holding');
+	$pobocka = new TestAccount('Pobocka');
+	$holding->addSubaccount($pobocka);
+	new TestProfile($identity, new TestAccount('Prvni'));
+	new TestProfile($identity, $holding);
+	$identity->setSelectedAccount($pobocka);
+
+	$listener = flushSelectAccount(updates: [$identity]);
+
+	Assert::same($pobocka, $identity->getSelectedAccount());
+	Assert::same([], $listener->entitiesToRecompute);
+});
+
+
+test('deaktivovany profil primo na uctu ma prednost pred aktivnim profilem nadrazeneho uctu', function () {
+	// Stejne jako Identity::getRoles() - s pobockou by identita roli nemela
+	$identity = new TestIdentity()->setId(1);
+	$holding = new TestAccount('Holding');
+	$pobocka = new TestAccount('Pobocka');
+	$holding->addSubaccount($pobocka);
+	new TestProfile($identity, $holding);
+	$profil = new TestProfile($identity, $pobocka)->setIsActive(false);
+	$identity->setSelectedAccount($pobocka);
+
+	flushSelectAccount(updates: [$profil]);
+
+	Assert::same($holding, $identity->getSelectedAccount());
+});
+
+
+test('identite s pravem na vsechny ucty se vybrany ucet nemeni', function () {
+	$identity = new TestIdentity()->setId(1)->addRole(
+		new TestAclRole('podpora')->allowResource(new TestAclResource(AclResourceNameEnum::FULL_DATA->value)),
+	);
+	$cizi = new TestAccount('Cizi');
+	$identity->setSelectedAccount($cizi);
+
+	$listener = flushSelectAccount(updates: [$identity]);
+
+	Assert::same($cizi, $identity->getSelectedAccount());
+	Assert::same([], $listener->entitiesToRecompute);
+});
+
+
+test('mazana identita se preskoci', function () {
+	$identity = new TestIdentity()->setId(1);
+	$account = new TestAccount('Firma');
+	$profil = new TestProfile($identity, $account);
+	$identity->setSelectedAccount($account);
+
+	$listener = flushSelectAccount(deletions: [$profil, $identity]);
+
+	Assert::same($account, $identity->getSelectedAccount());
+	Assert::same([], $listener->entitiesToRecompute);
 });

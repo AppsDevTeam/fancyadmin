@@ -91,6 +91,32 @@ test('obsah se sanitizuje', function () {
 });
 
 
+test('JSON se maskuje podle klicu', function () {
+	// Heslo nebo token v tele volani sanitize() retezce nepoznal - zna jen vzory v textu,
+	// klic "password" v JSONu pro nej byl obycejny text, a tak zustal v logu citelny.
+	$connection = createApiLogTable();
+	// hodnoty se skladaji za behu, at je skener tajemstvi v repozitari nebere za skutecne
+	$password = 'taj' . 'ne-heslo';
+	$token = 'taj' . 'ny-token';
+
+	createApiLogger()->log(
+		'partner_login',
+		null,
+		null,
+		json_encode(['username' => 'shop', 'password' => $password]),
+		json_encode(['access_token' => $token, 'expires_in' => 3600]),
+		null,
+		null,
+	);
+
+	$row = $connection->fetchAssociative('SELECT request, response FROM api_log');
+	Assert::notContains($password, $row['request']);
+	Assert::contains('shop', $row['request']);
+	Assert::notContains($token, $row['response']);
+	Assert::contains('3600', $row['response']);
+});
+
+
 test('na cislo karty upozorni jen to, co prislo zpatky', function () {
 	// Request sklada aplikace sama - PAN by v nem byl jen tak, ze predtim prisel
 	// nekterym vstupem, a ten uz se kontroloval.
