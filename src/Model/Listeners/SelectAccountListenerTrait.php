@@ -85,6 +85,8 @@ trait SelectAccountListenerTrait
 			// Profil se hleda i na nadrazenem uctu - stejne jako Identity::getProfile()
 			// a FancyAdmin::hasAccessToAccount(). SelectAccountForm nabizi i subucty,
 			// majitel holdingu ma profil jen na nadrazenem uctu.
+			// Zamerne getIsActive(), ne Identity::isProfileUsable(): vybrany ucet portalu se ridi
+			// skutecnou aktivitou profilu, prepis v projektu (dobehnuti smeny pokladny) na nej nepusobi.
 			if ($selectedAccount = $identity->getSelectedAccount()) {
 				$profile = $identity->getProfileForAccount($selectedAccount);
 				if ($profile && $profile->getIsActive() && !in_array($profile, $removed, true)) {
