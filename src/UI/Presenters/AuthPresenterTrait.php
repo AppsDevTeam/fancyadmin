@@ -24,6 +24,7 @@ use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\InvalidLinkException;
 use Nette\Http\FileUpload;
 use Nette\Security\AuthenticationException;
+use Nette\Utils\Strings;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
@@ -351,10 +352,13 @@ trait AuthPresenterTrait
 			$this->sendPayload();
 		}
 
+		// Jmeno jen z casti pred priponou, webalize primo - FileUpload::getSanitizedName() vola isImage(),
+		// ktere potrebuje ext-gd, a bez nej kazdy upload skoncil vyjimkou.
+		$name = Strings::webalize(pathinfo($file->getUntrustedName(), PATHINFO_FILENAME), lower: false);
 		$fileEntityClass = $this->_em->findEntityClassByInterface(File::class);
 		/** @var File $fileEntity */
 		$fileEntity = (new $fileEntityClass)
-			->setTemporaryFile($file->getTemporaryFile(), pathinfo($file->getSanitizedName(), PATHINFO_FILENAME) . '.' . $extension);
+			->setTemporaryFile($file->getTemporaryFile(), ($name === '' ? 'file' : $name) . '.' . $extension);
 
 		$this->_em->persist($fileEntity);
 		$this->_em->flush();
