@@ -190,9 +190,12 @@
 				}
 			}
 
+			// Ikona bez tlačítka jako tužka vedle: výška .btn-sm by zvedla řádek a rámeček .show by kolem úzké ikony kreslil pilulku
 			.btn:has(> #{$faIcon}) {
 				padding: 0;
 				height: initial;
+				min-height: 0;
+				border: 0;
 				color: inherit;
 			}
 
