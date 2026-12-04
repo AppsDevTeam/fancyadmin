@@ -124,8 +124,12 @@ function updateHeaderVisibility(container, grid) {
 
 	const naturalTop = header.parentElement.offsetTop;
 	const naturalBottom = header.parentElement.offsetTop + header.offsetHeight;
+	// Odepnout až tam, kde přilepená hlavička splývá s volnou, jinak poskočí; projekt může mít jiný top než -padding
+	const paddingTop = parseFloat(getComputedStyle(target).paddingTop) || 0;
+	const stickyTop = pinned ? parseFloat(getComputedStyle(header).top) || 0 : -paddingTop;
+	const unpinAt = naturalTop - paddingTop - stickyTop;
 
-	if (scrollTop <= naturalTop) {
+	if (scrollTop <= unpinAt) {
 		setHeaderState(target, false, false, false);
 	} else if (pinned && hidden && scrollTop < naturalBottom) {
 		setHeaderState(target, false, false, false);
