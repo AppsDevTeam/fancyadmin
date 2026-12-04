@@ -3,6 +3,7 @@
 namespace ADT\FancyAdmin\Model;
 
 use ADT\FancyAdmin\Model\Entities\Identity;
+use ADT\FancyAdmin\Model\Entities\Profile;
 use ADT\FancyAdmin\Model\Security\Keycloak\KeycloakManager;
 use ADT\FancyAdmin\Model\Security\SsoHostAllowlist;
 use Nette\Security\Resource;
@@ -179,7 +180,16 @@ class FancyAdmin
 			return $identity->isAllowed($this->backofficeAclResource);
 		}
 
-		return $identity->isAllowed($this->customerAclResource) || $identity->isAllowed($this->backofficeAclResource);
+		if ($identity->isAllowed($this->customerAclResource) || $identity->isAllowed($this->backofficeAclResource)) {
+			return true;
+		}
+
+		// Účet se vybírá až po přihlášení (AuthPresenterTrait::startup() přesměruje na první aktivní).
+		// Identity::isAllowed() vidí jen role profilu na vybraném účtu, zákazník bez něj by neprošel.
+		return array_any(
+			$identity->getProfiles(),
+			fn(Profile $_profile) => $_profile->getIsActive() && $_profile->isAllowed($this->customerAclResource),
+		);
 	}
 
 	public function getFullDataAclResource(): Resource

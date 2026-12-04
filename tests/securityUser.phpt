@@ -181,6 +181,23 @@ test('single-tenant pusti do portalu jen s pravem do backoffice', function () {
 });
 
 
+test('zakaznik s aktivnim profilem se prihlasi i bez vybraneho uctu - ucet se vybere az po prihlaseni', function () {
+	$customer = static fn(): TestAclRole => new TestAclRole('zakaznik')->allowResource(new TestAclResource(AclResourceNameEnum::CUSTOMER_DASHBOARD->value));
+
+	$identity = new TestIdentity();
+	new TestProfile($identity, new TestAccount('Firma'))->addRole($customer());
+	Assert::null($identity->getSelectedAccount());
+	Assert::true(FancyAdminFactory::create()->canSignIn($identity));
+
+	$inactive = new TestIdentity();
+	new TestProfile($inactive, new TestAccount('Firma'))->addRole($customer())->setIsActive(false);
+	Assert::false(FancyAdminFactory::create()->canSignIn($inactive));
+
+	// Single-tenant zakaznicky portal nema
+	Assert::false(FancyAdminFactory::create(['multiTenant' => false])->canSignIn($identity));
+});
+
+
 test('single-tenant nepocita role profilu na uctu vybranem pred prepnutim', function () {
 	// Profil na uctu dava pravo do backoffice, ale single-tenant ucet nevybira
 	$identity = new TestIdentity();

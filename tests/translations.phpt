@@ -143,7 +143,8 @@ test('prefixy skladane za behu maji v katalogu svou vetev', function () {
 test('rozsireni hlasi adresar s preklady', function () {
 	$resources = new FancyAdminExtension()->getTranslationResources();
 
-	Assert::count(1, $resources);
+	// druhý je adresář hlášek Nette Forms z adt/nette-forms-components (translationResources.phpt)
+	Assert::count(2, $resources);
 	Assert::same(realpath(LANG_DIR), realpath($resources[0]));
 });
 
