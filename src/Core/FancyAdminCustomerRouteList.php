@@ -8,6 +8,7 @@ use ADT\FancyAdmin\Model\Entities\Account;
 use ADT\Routing\Route;
 use Doctrine\ORM\NoResultException;
 use Nette\Application\BadRequestException;
+use Nette\Application\ForbiddenRequestException;
 use Nette\Routing\Route as RouteAlias;
 
 class FancyAdminCustomerRouteList extends FancyAdminRouteList
@@ -24,16 +25,7 @@ class FancyAdminCustomerRouteList extends FancyAdminRouteList
 
 							// Single-tenant účet nevybírá - adresa ho identitě nesmí podstrčit
 							if ($this->administration->isMultiTenant() && $this->securityUser->isLoggedIn()) {
-								try {
-									if ($this->securityUser->getIdentity()->getSelectedAccount()?->getId() !== $selectedAccount) {
-										/** @var Account $account */
-										$account = $this->accountQueryFactory->create()->disableAccountFilter()->byId($selectedAccount)->fetchOne();
-										$this->securityUser->getIdentity()->setSelectedAccount($account);
-										$this->em->flush();
-									}
-								} catch (NoResultException) {
-									throw new BadRequestException();
-								}
+								$this->selectAccount($selectedAccount);
 							}
 							return $selectedAccount;
 						},
@@ -44,5 +36,38 @@ class FancyAdminCustomerRouteList extends FancyAdminRouteList
 		}
 
 		return parent::createRoute('<selectedAccount \d+>/' . $mask, $metadata, $flags);
+	}
+
+	/**
+	 * Ucet z adresy se identite ulozi, az kdyz na nej smi (FancyAdmin::hasAccessToAccount()).
+	 * Routovani bezi pred kontrolou opravneni presenteru, takze zapis bez kontroly by do
+	 * databaze ulozil i cizi ucet - a s nim by se identita uz neprihlasila, staci ji poslat
+	 * odkaz /<cizi id>/. Ucet, na ktery nesmi, skonci 403 a vybrany ucet zustane beze zmeny.
+	 *
+	 * @throws BadRequestException
+	 */
+	private function selectAccount(int $accountId): void
+	{
+		$identity = $this->securityUser->getIdentity();
+
+		$account = $identity->getSelectedAccount();
+		if ($account?->getId() !== $accountId) {
+			try {
+				/** @var Account $account */
+				$account = $this->accountQueryFactory->create()->disableAccountFilter()->byId($accountId)->fetchOne();
+			} catch (NoResultException) {
+				throw new BadRequestException();
+			}
+		}
+
+		// I uz vybrany ucet - profil na nem mohli mezitim deaktivovat
+		if (!$this->administration->hasAccessToAccount($identity, $account)) {
+			throw new ForbiddenRequestException();
+		}
+
+		if ($identity->getSelectedAccount() !== $account) {
+			$identity->setSelectedAccount($account);
+			$this->em->flush();
+		}
 	}
 }

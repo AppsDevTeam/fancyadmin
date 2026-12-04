@@ -6,6 +6,7 @@ use ADT\FancyAdmin\Model\Queries\Abstract\BaseQuery;
 use ADT\FancyAdmin\Tests\Fixtures\Queries\ShipmentQuery;
 use ADT\FancyAdmin\Tests\Fixtures\TestAccount;
 use ADT\FancyAdmin\Tests\Fixtures\TestIdentity;
+use ADT\FancyAdmin\Tests\Fixtures\TestProfile;
 use ADT\FancyAdmin\Tests\Fixtures\TestSecurityUser;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\QueryBuilder;
@@ -49,8 +50,21 @@ test('vice tenantu: bez plneho pristupu se data omezi na ucty uzivatele', functi
 	[$query, $qb] = applyFilter(BaseQuery::SECURITY_FILTER, new TestSecurityUser(identity: new TestIdentity()));
 
 	Assert::same(['e.account'], $query->joins);
-	Assert::same('account IN (:account) OR account.parent IN (:account)', (string) $qb->getDQLPart('where'));
-	Assert::notNull($qb->getParameter('account'));
+	Assert::same('account IN (:securityAccounts) OR account.parent IN (:securityAccounts)', (string) $qb->getDQLPart('where'));
+	Assert::notNull($qb->getParameter('securityAccounts'));
+});
+
+
+test('vice tenantu: ucet s deaktivovanym profilem do bezpecnostniho filtru nepatri', function () {
+	// SEC-007: dotazy s vypnutym uctovym filtrem omezuje jen bezpecnostni filtr
+	$identity = new TestIdentity();
+	$aktivni = new TestAccount('Aktivni');
+	new TestProfile($identity, $aktivni);
+	new TestProfile($identity, new TestAccount('Vyrazen'))->setIsActive(false);
+
+	[, $qb] = applyFilter(BaseQuery::SECURITY_FILTER, new TestSecurityUser(identity: $identity));
+
+	Assert::same([$aktivni], $qb->getParameter('securityAccounts')->getValue());
 });
 
 
@@ -78,6 +92,46 @@ test('nepřihlášený nevidí nic v žádném režimu', function () {
 		Assert::same([], $query->joins);
 		Assert::same('e.id IS NULL', (string) $qb->getDQLPart('where'));
 	}
+});
+
+
+test('vice tenantu: bezpecnostni filtr pusti podrizene ucty do libovolne hloubky', function () {
+	// Majitel holdingu (profil na H) otevre podrizeny ucet S1 a uctovy filtr ukaze i S2 pod nim -
+	// bezpecnostni filtr ho musi pustit taky, jinak by data S2 nevidel nikde
+	$identity = new TestIdentity();
+	$holding = new TestAccount('H');
+	$s1 = new TestAccount('S1');
+	$s2 = new TestAccount('S2');
+	$holding->addSubaccount($s1);
+	$s1->addSubaccount($s2);
+	new TestProfile($identity, $holding);
+	new TestProfile($identity, new TestAccount('Vyrazen'))->setIsActive(false);
+
+	[, $qb] = applyFilter(BaseQuery::SECURITY_FILTER, new TestSecurityUser(identity: $identity));
+
+	Assert::same([$holding, $s1, $s2], $qb->getParameter('securityAccounts')->getValue());
+});
+
+
+test('vice tenantu: bezpecnostni a uctovy filtr v jednom dotazu si parametry neprepisou', function () {
+	// SEC-043: oba filtry nastavovaly `:account` - hodnota uctoveho filtru (vybrany ucet)
+	// prepsala ucty bezpecnostniho filtru, takze ten v dotazu s obema filtry nic neomezoval
+	$identity = new TestIdentity();
+	$aktivni = new TestAccount('Aktivni');
+	$vyrazen = new TestAccount('Vyrazen');
+	new TestProfile($identity, $aktivni);
+	new TestProfile($identity, $vyrazen)->setIsActive(false);
+	$identity->setSelectedAccount($vyrazen);
+
+	$query = new ShipmentQuery();
+	$query->setSecurityUser(new TestSecurityUser(identity: $identity));
+	$query->init();
+	$qb = createQueryBuilder();
+	($query->filter[BaseQuery::SECURITY_FILTER])($qb);
+	($query->filter[BaseQuery::ACCOUNT_FILTER])($qb);
+
+	Assert::same([$aktivni], $qb->getParameter('securityAccounts')->getValue());
+	Assert::same($vyrazen, $qb->getParameter('account')->getValue());
 });
 
 

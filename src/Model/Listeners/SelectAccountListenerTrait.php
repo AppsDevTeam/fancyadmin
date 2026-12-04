@@ -26,6 +26,13 @@ trait SelectAccountListenerTrait
 		];
 	}
 
+	/**
+	 * Identita bez prava na vsechny ucty (plna data) ma vybrany ucet, na kterem ma aktivni
+	 * profil. Kdyz zadny vybrany nema, nebo o profil na nem prisla (deaktivace nebo smazani
+	 * profilu), vybere se ucet prvniho aktivniho profilu, pripadne zadny. Role profilu
+	 * pocita Identity::getRoles() jen z aktivniho profilu vybraneho uctu - s uctem bez nej
+	 * by se identita uz neprihlasila.
+	 */
 	public function onFlushCallback(OnFlushEventArgs $args): void
 	{
 		// Single-tenant: účet se nevybírá - jinak by identitě s profilem účet znovu nastavil
@@ -36,56 +43,68 @@ trait SelectAccountListenerTrait
 		$em = $args->getObjectManager();
 		$uow = $em->getUnitOfWork();
 
+		// Klic podle objektu, ne podle id - nova identita id jeste nema. Null jako klic pole
+		// PHP 8.5 nepusti a vic novych identit by se pod jednim klicem navic prepsalo.
+		/** @var array<int, Identity> $identities */
 		$identities = [];
+
+		/** @var array<int, Profile[]> $removedProfiles mazane profily podle identity */
+		$removedProfiles = [];
 
 		foreach (array_merge($uow->getScheduledEntityUpdates(), $uow->getScheduledEntityInsertions()) as $entity) {
 			if ($entity instanceof Identity) {
-				$identities[$entity->getId()] = $entity;
+				$identities[spl_object_id($entity)] = $entity;
 			} elseif ($entity instanceof Profile) {
 				$identity = $entity->getIdentity();
-				$identities[$identity->getId()] = $identity;
+				$identities[spl_object_id($identity)] = $identity;
 			}
 		}
 
-		foreach ($identities as $identity) {
-			$selectedAccount = $identity->getSelectedAccount();
-			$hasFullData = $identity->isAllowed($this->fancyAdmin->getFullDataAclResource());
+		// Smazany profil zustava v kolekci identity, dokud se znovu nenacte - musi se vynechat
+		foreach ($uow->getScheduledEntityDeletions() as $entity) {
+			if ($entity instanceof Profile) {
+				$identity = $entity->getIdentity();
+				$identities[spl_object_id($identity)] = $identity;
+				$removedProfiles[spl_object_id($identity)][] = $entity;
+			}
+		}
 
-			// 1) nemá full data přístup a nemá nastavený selectedAccount -> nastav první aktivní profil
-			if (!$hasFullData && !$selectedAccount) {
-				$identity->setSelectedAccount($this->getFirstActiveProfile($identity)?->getAccount());
-				$this->entitiesToRecompute[] = $identity;
+		foreach ($identities as $key => $identity) {
+			// Mazana identita vybrany ucet nepotrebuje
+			if ($uow->isScheduledForDelete($identity)) {
+				continue;
 			}
 
-			// 2) nemá full data přístup, má nastavený selectedAccount, ale nemá pro něj
-			//    (ani pro jeho nadřazený účet) aktivní profil. Parent-aware shoda je konzistentní
-			//    s Identity::getProfile() i s tím, že SelectAccountForm nabízí přes getSubaccounts()
-			//    i subúčty - majitel holdingu má profil jen na nadřazeném účtu.
-			if (!$hasFullData && $selectedAccount) {
-				$parentAccount = $selectedAccount->getParent();
-				$profileIsActive = false;
-				foreach ($identity->getProfiles() as $_profile) {
-					if (
-						$_profile->getIsActive()
-						&& ($_profile->getAccount() === $selectedAccount || $_profile->getAccount() === $parentAccount)
-					) {
-						$profileIsActive = true;
-						break;
-					}
-				}
+			if ($identity->isAllowed($this->fancyAdmin->getFullDataAclResource())) {
+				continue;
+			}
 
-				if (!$profileIsActive) {
-					$identity->setSelectedAccount($this->getFirstActiveProfile($identity)?->getAccount());
-					$this->entitiesToRecompute[] = $identity;
+			$removed = $removedProfiles[$key] ?? [];
+
+			// Profil se hleda i na nadrazenem uctu - stejne jako Identity::getProfile()
+			// a FancyAdmin::hasAccessToAccount(). SelectAccountForm nabizi i subucty,
+			// majitel holdingu ma profil jen na nadrazenem uctu.
+			// Zamerne getIsActive(), ne Identity::isProfileUsable(): vybrany ucet portalu se ridi
+			// skutecnou aktivitou profilu, prepis v projektu (dobehnuti smeny pokladny) na nej nepusobi.
+			if ($selectedAccount = $identity->getSelectedAccount()) {
+				$profile = $identity->getProfileForAccount($selectedAccount);
+				if ($profile && $profile->getIsActive() && !in_array($profile, $removed, true)) {
+					continue;
 				}
 			}
+
+			$identity->setSelectedAccount($this->getFirstActiveProfile($identity, $removed)?->getAccount());
+			$this->entitiesToRecompute[] = $identity;
 		}
 	}
 
-	private function getFirstActiveProfile(Identity $identity): ?Profile
+	/**
+	 * @param Profile[] $removedProfiles profily, ktere se prave mazou
+	 */
+	private function getFirstActiveProfile(Identity $identity, array $removedProfiles = []): ?Profile
 	{
 		foreach ($identity->getProfiles() as $_profile) {
-			if ($_profile->getIsActive()) {
+			if ($_profile->getIsActive() && !in_array($_profile, $removedProfiles, true)) {
 				return $_profile;
 			}
 		}

@@ -69,6 +69,7 @@ interface Identity extends DoctrineAuthenticatorIdentity, IsActiveInterface, Ent
 	public function getSubaccounts(): array;
 	public function getActiveAccounts(): array;
 	public function getActiveSubaccounts(): array;
+	public function isProfileUsable(Profile $profile): bool;
 
 	// Auth
 	public function isAllowed(Resource $aclResource): bool;

@@ -37,13 +37,38 @@ trait DefaultFilters
 					}
 					$this->innerJoin($qb, $this->getPrimaryEntityAlias() . '.account', 'account');
 
-					$qb->andWhere('account IN (:account) OR account.parent IN (:account)');
+					$qb->andWhere('account IN (:securityAccounts) OR account.parent IN (:securityAccounts)');
 				} else {
-					$qb->andWhere('e IN (:account) OR e.parent IN (:account)');
+					$qb->andWhere('e IN (:securityAccounts) OR e.parent IN (:securityAccounts)');
 				}
-				$qb->setParameter('account', $this->getSecurityUser()->getIdentity()->getAccounts());
+				// Jen ucty s aktivnim profilem - deaktivovany profil k datum uctu nepousti
+				// ani v dotazech s vypnutym uctovym filtrem. Vlastni nazev parametru: uctovy filtr
+				// nastavuje `:account` a se stejnym nazvem by hodnotu bezpecnostniho filtru prepsal.
+				// Vcetne podrizenych uctu do libovolne hloubky: majitel holdingu otevre podrizeny ucet
+				// a uctovy filtr pak ukaze i jeho podrizene ucty - ty musi bezpecnostni filtr pustit taky.
+				$qb->setParameter('securityAccounts', self::withSubaccounts($this->getSecurityUser()->getIdentity()->getActiveAccounts()));
 			}
 		}, BaseQuery::SECURITY_FILTER);
+	}
+
+	/**
+	 * @param Account[] $accounts
+	 * @return Account[]
+	 */
+	private static function withSubaccounts(array $accounts): array
+	{
+		$result = [];
+		while ($accounts) {
+			$account = array_shift($accounts);
+			$key = spl_object_id($account);
+			if (isset($result[$key])) {
+				continue;
+			}
+			$result[$key] = $account;
+			array_push($accounts, ...$account->getSubaccounts());
+		}
+
+		return array_values($result);
 	}
 
 	protected function applyAccountFilter(QueryBuilder $qb, Account $account): void
