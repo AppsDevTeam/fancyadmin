@@ -55,7 +55,19 @@
             </a>
             {* sideMenuToggle: edge - sbalení kulatým tlačítkem na hraně menu u loga místo řádku v patičce *}
             <button n:if="($sideMenuToggle ?? 'footer') === 'edge'" type="button" class="side-panel-toggle side-panel-toggle--edge" aria-label="{_fcadmin.layout.sideMenu.collapse}" title="{_fcadmin.layout.sideMenu.collapse}" data-label-collapse="{_fcadmin.layout.sideMenu.collapse}" data-label-expand="{_fcadmin.layout.sideMenu.expand}">
-                <i class="fa-solid fa-chevron-left"></i>
+                {* sideMenuToggleIcon: arrows - dvojitá šipka, levá vždy průhlednější (proto dvě sady, ne otočení):
+                   doleva = sbalit (o 1 jednotku vlevo, opticky na střed kolečka), doprava = rozbalit *}
+                <svg n:if="($sideMenuToggleIcon ?? 'chevron') === 'arrows'" class="side-panel-toggle-arrows" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <g class="side-panel-toggle-arrows-collapse">
+                        <path class="side-panel-toggle-arrow-faded" d="M5.5 2 L1.5 6 L5.5 10"/>
+                        <path d="M9 2 L5 6 L9 10"/>
+                    </g>
+                    <g class="side-panel-toggle-arrows-expand">
+                        <path class="side-panel-toggle-arrow-faded" d="M2 2 L6 6 L2 10"/>
+                        <path d="M5.5 2 L9.5 6 L5.5 10"/>
+                    </g>
+                </svg>
+                <i n:else class="fa-solid fa-chevron-left"></i>
             </button>
         </div>
 

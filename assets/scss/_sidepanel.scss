@@ -25,6 +25,15 @@ body.menu-wide {
 	// Rozbalení skupin a podmenu v rozbaleném menu
 	--menu-wide-expand-duration: 200ms;
 	--menu-wide-expand-easing: ease;
+	// Sbalení / rozbalení celého menu (sideMenu.js): šířka panelu, pak náběh obsahu.
+	// Fade-out nadpisů skupin před sbalením a náběh obsahu jsou ve výchozím stavu vypnuté (0s);
+	// projekt je zapne nenulovou délkou, např. návrh EVROPAK: šířka 0.33s, náběh 0.55s / 0.18s při rozbalení
+	// a při sbalení žádný (0s v body.menu-wide.menu-collapsed - hodnoty se berou podle cílového režimu).
+	--menu-wide-toggle-duration: 180ms;
+	--menu-wide-toggle-easing: ease;
+	--menu-wide-toggle-fade-out-duration: 0s;
+	--menu-wide-toggle-content-in-duration: 0s;
+	--menu-wide-toggle-content-in-delay: 0s;
 
 	// Palette (projekt může přepsat na vlastní design tokeny)
 	--menu-wide-bg: #{$background};
@@ -102,7 +111,7 @@ body.menu-wide .side-panel-wide {
 	// Bez toho by inline preload script v layout.latte animoval width z 200 na 84
 	// při každém F5 (viditelný FOUC v collapsed režimu).
 	&:not(.delay-animate) {
-		transition: width 180ms ease;
+		transition: width var(--menu-wide-toggle-duration) var(--menu-wide-toggle-easing);
 	}
 
 	// Menu = flex sloupec vysoký přes celou výšku sidebaru.
@@ -150,6 +159,18 @@ body.menu-wide .side-panel-wide {
 	// sideMenuToggle: edge - kulaté tlačítko na pravé hraně menu, svisle uprostřed pásu s logem
 	.side-panel-header {
 		position: relative;
+
+		// Linka pod pásem s logem přes celou šířku panelu (i přes vnitřní okraj menu), pod pásem,
+		// aby neubrala z jeho výšky; --menu-wide-header-divider jako border, např. `1px solid #EDF0F5`
+		&::after {
+			content: '';
+			position: absolute;
+			top: 100%;
+			left: calc(-1 * var(--menu-wide-padding));
+			right: calc(-1 * var(--menu-wide-padding));
+			border-bottom: var(--menu-wide-header-divider, none);
+			pointer-events: none;
+		}
 	}
 
 	.side-panel-toggle.side-panel-toggle--edge {
@@ -164,8 +185,8 @@ body.menu-wide .side-panel-wide {
 		width: var(--menu-wide-edge-toggle-size, 26px);
 		height: var(--menu-wide-edge-toggle-size, 26px);
 		padding: 0;
-		// kulaté ikonové tlačítko podle režimu zaoblení (fancyadmin.radius, v square hranaté)
-		border-radius: var(--round-button-radius, 50%);
+		// kolečko napevno jako avatary a tečky - režim zaoblení (fancyadmin.radius) ho nemění
+		border-radius: 50%;
 		background: var(--menu-wide-edge-toggle-bg, var(--primaryColor));
 		color: var(--menu-wide-edge-toggle-color, #fff);
 		box-shadow: 0 1px 4px rgba(0, 40, 90, 0.25);
@@ -178,6 +199,20 @@ body.menu-wide .side-panel-wide {
 		i {
 			width: auto;
 			font-size: 0.65rem;
+		}
+
+		// sideMenuToggleIcon: arrows
+		.side-panel-toggle-arrows {
+			display: block;
+			flex: none;
+		}
+
+		.side-panel-toggle-arrow-faded {
+			opacity: var(--menu-wide-edge-toggle-faded-opacity, 0.6);
+		}
+
+		.side-panel-toggle-arrows-expand {
+			display: none;
 		}
 	}
 
@@ -241,12 +276,24 @@ body.menu-wide .side-panel-wide {
 	}
 
 	.side-panel-footer {
+		position: relative;
 		flex: 0 0 auto;
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
 		margin-top: 0;
 		padding-top: 8px;
+
+		// Linka nad patičkou přes celou šířku panelu (protějšek --menu-wide-header-divider)
+		&::before {
+			content: '';
+			position: absolute;
+			top: 0;
+			left: calc(-1 * var(--menu-wide-padding));
+			right: calc(-1 * var(--menu-wide-padding));
+			border-top: var(--menu-wide-footer-divider, none);
+			pointer-events: none;
+		}
 
 		.bottom-menu {
 			min-width: 0;
@@ -616,8 +663,74 @@ body.menu-wide.menu-collapsed .side-panel-wide .side-panel-header {
 		}
 	}
 
-	.side-panel-toggle--edge i {
-		transform: rotate(180deg);
+	.side-panel-toggle--edge {
+		i {
+			transform: rotate(180deg);
+		}
+
+		.side-panel-toggle-arrows-collapse {
+			display: none;
+		}
+
+		.side-panel-toggle-arrows-expand {
+			display: inline;
+		}
+	}
+}
+
+// === Animace sbalení / rozbalení (sideMenu.js) ===
+// .menu-toggling drží panel po dobu celé animace, .menu-toggle-out je fáze před sbalením
+// (zmizí nadpisy skupin), .menu-toggle-in náběh nového obsahu po přepnutí režimu. Šířku panelu
+// a výšku pásu s logem animuje sideMenu.js (Web Animations API), přechod by přepojení panelu zahodilo.
+@keyframes fa-side-menu-content-in {
+	from {
+		opacity: 0;
+		transform: translateX(-6px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+body.menu-wide .side-panel-wide.menu-toggling {
+	// Obsah menu má po celou animaci cílovou šířku a panel ho jen odkrývá / ořezává (menu-body je
+	// scrollovací, ořezává sám; patička overflow) - nic se nepřelamuje do mezišířek a dlaždice
+	// sbaleného menu necestují se středem zužujícího se panelu
+	.menu-body > *,
+	.side-panel-footer > * {
+		flex-shrink: 0;
+		width: calc(var(--side-panel-width) - 2 * var(--menu-wide-padding) - 1px);
+	}
+
+	.side-panel-footer {
+		overflow: hidden;
+	}
+
+	.group-heading {
+		max-height: 64px;
+		overflow: hidden;
+		transition: opacity var(--menu-wide-toggle-fade-out-duration) ease,
+			max-height var(--menu-wide-toggle-fade-out-duration) ease,
+			padding var(--menu-wide-toggle-fade-out-duration) ease;
+	}
+
+	&.menu-toggle-out .group-heading {
+		opacity: 0;
+		max-height: 0;
+		padding-top: 0;
+		padding-bottom: 0;
+	}
+
+	&.menu-toggle-in .menu-body > * {
+		animation: fa-side-menu-content-in var(--menu-wide-toggle-content-in-duration) ease var(--menu-wide-toggle-content-in-delay) backwards;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	body.menu-wide .side-panel-wide.menu-toggling.menu-toggle-in .menu-body > * {
+		animation: none;
 	}
 }
 
@@ -907,12 +1020,12 @@ body.menu-wide.menu-collapsed .side-panel-wide {
 body.menu-wide:has(.side-panel .menu) .container-main {
 	left: var(--side-panel-width);
 	width: calc(100% - var(--side-panel-width));
-	transition: left 180ms ease, width 180ms ease;
+	transition: left var(--menu-wide-toggle-duration, 180ms) var(--menu-wide-toggle-easing, ease), width var(--menu-wide-toggle-duration, 180ms) var(--menu-wide-toggle-easing, ease);
 }
 
 body.menu-wide .navbar {
 	left: var(--side-panel-width);
-	transition: left 180ms ease;
+	transition: left var(--menu-wide-toggle-duration, 180ms) var(--menu-wide-toggle-easing, ease);
 }
 
 // === User button dole v menu (trigger dropdownu) ===
@@ -1148,6 +1261,7 @@ body.menu-wide .user-dropdown {
 	box-shadow: 0 0 0 2px var(--bs-body-bg, #fff);
 	pointer-events: none;
 
+	// Tečka je kolečko napevno (jako avatary) - režim zaoblení ji nemění
 	&--dot {
 		top: -2px;
 		right: -3px;
@@ -1155,6 +1269,7 @@ body.menu-wide .user-dropdown {
 		width: 8px;
 		height: 8px;
 		padding: 0;
+		border-radius: 50%;
 	}
 }
 

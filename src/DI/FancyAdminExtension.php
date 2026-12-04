@@ -278,6 +278,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			'logoMenuCollapsedPath' => Expect::string()->nullable()->default(null),
 			// Tlačítko sbalení bočního menu: footer = řádek „Sbalit“ v patičce, edge = kulaté tlačítko na hraně menu u loga
 			'sideMenuToggle' => Expect::anyOf(...FancyAdmin::SIDE_MENU_TOGGLES)->default('footer'),
+			// Ikona tlačítka na hraně (edge): chevron = Font Awesome, arrows = SVG dvojitá šipka, levá průhlednější
+			'sideMenuToggleIcon' => Expect::anyOf(...FancyAdmin::SIDE_MENU_TOGGLE_ICONS)->default('chevron'),
 			'loginPageLogoPath' => Expect::string()->default(null),
 			'logoBitmapPublicPath' => Expect::string()->default(null),
 			'emailBackgroundColor' => Expect::string()->default(null),
@@ -551,6 +553,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 				'logoMenuPath' => $this->config->logoMenuPath,
 				'logoMenuCollapsedPath' => $this->config->logoMenuCollapsedPath,
 				'sideMenuToggle' => $this->config->sideMenuToggle,
+				'sideMenuToggleIcon' => $this->config->sideMenuToggleIcon,
 				'loginPageLogoPath' => $this->config->loginPageLogoPath,
 				'logoBitmapPublicPath' => $this->config->logoBitmapPublicPath,
 				'lostPasswordEnabled' => $this->config->lostPasswordEnabled,
