@@ -1,4 +1,4 @@
-// Ochrana proti dvojímu kliknutí (submitLock.js): tlačítko s běžícím požadavkem je disabled se spinnerem,
+// Ochrana proti dvojímu kliknutí (submitLock.js): tlačítko s běžícím požadavkem je disabled (bez spinneru),
 // druhý klik nic neodešle a po dokončení (200 i chyba) se tlačítko vrátí.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -48,8 +48,8 @@ describe('AJAX', () => {
 
 		expect(requests).toHaveLength(1);
 		expect(button.disabled).toBe(true);
-		expect(button.classList.contains('loading')).toBe(true);
-		expect(button.querySelector('.spinner-border')).not.toBeNull();
+		expect(button.textContent).toBe('Odeslat');
+		expect(button.querySelector('.spinner-border')).toBeNull();
 
 		button.click();
 		document.querySelector('#ajax').requestSubmit(button);
@@ -57,7 +57,6 @@ describe('AJAX', () => {
 
 		await respond();
 		expect(button.disabled).toBe(false);
-		expect(button.classList.contains('loading')).toBe(false);
 		expect(button.textContent).toBe('Odeslat');
 	});
 
@@ -88,11 +87,12 @@ describe('AJAX', () => {
 		link.click();
 
 		expect(requests).toHaveLength(1);
-		expect(link.classList.contains('loading')).toBe(true);
+		expect(link.classList.contains('disabled')).toBe(true);
 		expect(link.getAttribute('aria-disabled')).toBe('true');
+		expect(link.textContent).toBe('Spustit');
 
 		await respond();
-		expect(link.classList.contains('loading')).toBe(false);
+		expect(link.classList.contains('disabled')).toBe(false);
 		expect(link.hasAttribute('aria-disabled')).toBe(false);
 		expect(link.textContent).toBe('Spustit');
 	});
@@ -112,7 +112,7 @@ describe('AJAX', () => {
 		button.click();
 
 		expect(requests).toHaveLength(1);
-		expect(button.classList.contains('loading')).toBe(false);
+		expect(button.disabled).toBe(false);
 	});
 });
 
@@ -147,7 +147,7 @@ describe('nativní odeslání (noajax)', () => {
 
 		vi.advanceTimersByTime(0);
 		expect(button.disabled).toBe(true);
-		expect(button.classList.contains('loading')).toBe(true);
+		expect(button.textContent).toBe('Nahrát');
 
 		expect(submit(form, button).defaultPrevented).toBe(true);
 

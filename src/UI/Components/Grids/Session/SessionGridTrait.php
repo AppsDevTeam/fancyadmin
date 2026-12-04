@@ -65,7 +65,16 @@ trait SessionGridTrait
 
 	public function handleInvalidate(int $id): void
 	{
-		$this->_authenticator->clearSession($id);
+		// jen relace prihlaseneho uzivatele, ktere grid zobrazuje - id relace je sekvencni cislo
+		// a clearSession() vlastnika neoveruje, takze by kdokoli odhlasil kohokoli
+		$objectId = $this->getSecurityUser()->getIdentity()->getAuthObjectId();
+		foreach ($this->_authenticator->getActiveSessions($objectId) as $session) {
+			/** @var StorageEntity $session */
+			if ($session->getId() === $id) {
+				$this->_authenticator->clearSession($id);
+				break;
+			}
+		}
 		$this->redirect('this');
 	}
 
