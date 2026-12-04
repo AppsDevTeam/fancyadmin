@@ -344,7 +344,9 @@ trait AuthPresenterTrait
 		}
 
 		$file = $files['file'];
-		if (!$file->isOk() || $file->getSize() > FileUploadRules::MAX_FILE_SIZE || !in_array($file->getContentType(), FileUploadRules::ALLOWED_MIME_TYPES, true)) {
+		// pripona podle obsahu, ne podle jmena od uzivatele - viz FileUploadRules::EDITOR_EXTENSIONS
+		$extension = FileUploadRules::EDITOR_EXTENSIONS[(string) $file->getContentType()] ?? null;
+		if (!$file->isOk() || $file->getSize() > FileUploadRules::MAX_FILE_SIZE || $extension === null) {
 			$this->payload->status = false;
 			$this->sendPayload();
 		}
@@ -352,7 +354,7 @@ trait AuthPresenterTrait
 		$fileEntityClass = $this->_em->findEntityClassByInterface(File::class);
 		/** @var File $fileEntity */
 		$fileEntity = (new $fileEntityClass)
-			->setTemporaryFile($file->getTemporaryFile(), $file->getUntrustedName());
+			->setTemporaryFile($file->getTemporaryFile(), pathinfo($file->getSanitizedName(), PATHINFO_FILENAME) . '.' . $extension);
 
 		$this->_em->persist($fileEntity);
 		$this->_em->flush();
