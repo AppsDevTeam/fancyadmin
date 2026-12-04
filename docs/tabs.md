@@ -85,8 +85,10 @@ Podzáložky stojí jen v hlavičce karty, nikdy samostatně nad kartou ani jako
 
 Spojená obrysová tlačítka; velikost, písmo a odsazení jsou tlačítkové (`.btn-group-sm`
 = `btn-sm`), `.view-switch` jen plní aktivní položku primární barvou. V hlavičce stránky
-(`.header`) a v liště gridu dostanou stupeň sm samy (`$toolbar-contexts` v `_variables.scss`),
-`-sm` se tam nepíše. Bez JS: položky
+s gridem (`.header`, za kterou je celostránkový grid) a v liště gridu dostanou stupeň sm samy
+(`$toolbar-contexts` v `_variables.scss`), `-sm` se tam nepíše. Hlavička detailu (karta záznamu,
+jen malé gridy `datagrid-compact`) zůstává ve výchozím stupni; jiná stránka s lištou v hlavičce
+(kalendář) si sm zapne třídou `.header-sm`. Bez JS: položky
 jsou odkazy (`aria-current`) nebo tlačítka (`aria-pressed` si řeší projekt). Položka
 s ikonou má popisek ve `<span>`; pod 992 px zůstane jen ikona, proto `title`.
 
