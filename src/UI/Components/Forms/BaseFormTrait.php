@@ -53,7 +53,7 @@ trait BaseFormTrait
 
 				// Účet editovaného záznamu musí být v nabídce vždy, i když ho dotaz nevrátil.
 				// AccountQuery filtruje isActive, kdežto account filtr dotazů (DefaultFilters,
-				// `account = :account OR account.parent = :account`) ne - po deaktivaci podúčtu
+				// vybraný účet a jeho podúčty) ne - po deaktivaci podúčtu
 				// tak jeho záznamy grid dál nabízí k editaci, ale formulář by je nedokázal
 				// reprezentovat: pole by buď zmizelo úplně (zbyl by jediný účet) a nabídky
 				// stavěné z vybraného účtu by sáhly vedle, nebo by Nette při mapování entity

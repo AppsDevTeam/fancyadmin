@@ -50,7 +50,7 @@ test('vice tenantu: bez plneho pristupu se data omezi na ucty uzivatele', functi
 	[$query, $qb] = applyFilter(BaseQuery::SECURITY_FILTER, new TestSecurityUser(identity: new TestIdentity()));
 
 	Assert::same(['e.account'], $query->joins);
-	Assert::same('account IN (:securityAccounts) OR account.parent IN (:securityAccounts)', (string) $qb->getDQLPart('where'));
+	Assert::same('e.account IN (:securityAccounts)', (string) $qb->getDQLPart('where'));
 	Assert::notNull($qb->getParameter('securityAccounts'));
 });
 
@@ -131,16 +131,22 @@ test('vice tenantu: bezpecnostni a uctovy filtr v jednom dotazu si parametry nep
 	($query->filter[BaseQuery::ACCOUNT_FILTER])($qb);
 
 	Assert::same([$aktivni], $qb->getParameter('securityAccounts')->getValue());
-	Assert::same($vyrazen, $qb->getParameter('account')->getValue());
+	Assert::same([$vyrazen], $qb->getParameter('account')->getValue());
 });
 
 
 test('vice tenantu: uctovy filtr omezi data na vybrany ucet', function () {
-	$identity = new TestIdentity()->setSelectedAccount(new TestAccount('Firma'));
+	// prime podrizene ucty ano, jejich podrizene ne - jako `account = :account OR account.parent = :account`
+	$firma = new TestAccount('Firma');
+	$pobocka = new TestAccount('Pobocka');
+	$firma->addSubaccount($pobocka);
+	$pobocka->addSubaccount(new TestAccount('Poducet pobocky'));
+	$identity = new TestIdentity()->setSelectedAccount($firma);
 	[$query, $qb] = applyFilter(BaseQuery::ACCOUNT_FILTER, new TestSecurityUser(identity: $identity));
 
 	Assert::same(['e.account'], $query->joins);
-	Assert::same('account = :account OR account.parent = :account', (string) $qb->getDQLPart('where'));
+	Assert::same('e.account IN (:account)', (string) $qb->getDQLPart('where'));
+	Assert::same([$firma, $pobocka], $qb->getParameter('account')->getValue());
 });
 
 
