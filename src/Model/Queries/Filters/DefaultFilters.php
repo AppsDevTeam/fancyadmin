@@ -37,15 +37,16 @@ trait DefaultFilters
 					}
 					$this->innerJoin($qb, $this->getPrimaryEntityAlias() . '.account', 'account');
 
-					$qb->andWhere('account IN (:securityAccounts) OR account.parent IN (:securityAccounts)');
+					$qb->andWhere($this->getPrimaryEntityAlias() . '.account IN (:securityAccounts)');
 				} else {
-					$qb->andWhere('e IN (:securityAccounts) OR e.parent IN (:securityAccounts)');
+					$qb->andWhere('e IN (:securityAccounts)');
 				}
 				// Jen ucty s aktivnim profilem - deaktivovany profil k datum uctu nepousti
 				// ani v dotazech s vypnutym uctovym filtrem. Vlastni nazev parametru: uctovy filtr
 				// nastavuje `:account` a se stejnym nazvem by hodnotu bezpecnostniho filtru prepsal.
 				// Vcetne podrizenych uctu do libovolne hloubky: majitel holdingu otevre podrizeny ucet
 				// a uctovy filtr pak ukaze i jeho podrizene ucty - ty musi bezpecnostni filtr pustit taky.
+				// Seznam uz podrizene ucty obsahuje, takze staci IN nad vlastnim sloupcem, viz applyAccountFilter().
 				$qb->setParameter('securityAccounts', self::withSubaccounts($this->getSecurityUser()->getIdentity()->getActiveAccounts()));
 			}
 		}, BaseQuery::SECURITY_FILTER);
@@ -71,6 +72,12 @@ trait DefaultFilters
 		return array_values($result);
 	}
 
+	/**
+	 * Ucet a jeho prime podrizene ucty jako seznam, ne `account = :account OR account.parent = :account`.
+	 * Obe podminky vyberou totez, ale OR pres joinnutou tabulku databazi nepusti na index
+	 * `account_id` filtrovane entity: musi projit radky vsech uctu a filtrovat az potom.
+	 * Join na `account` zustava - na alias `account` se odkazuji filtry projektu.
+	 */
 	protected function applyAccountFilter(QueryBuilder $qb, Account $account): void
 	{
 		if ($this->getPrimaryEntityAlias()) {
@@ -79,11 +86,11 @@ trait DefaultFilters
 			}
 			$this->innerJoin($qb, $this->getPrimaryEntityAlias() . '.account', 'account');
 
-			$qb->andWhere('account = :account OR account.parent = :account');
+			$qb->andWhere($this->getPrimaryEntityAlias() . '.account IN (:account)');
 		} else {
-			$qb->andWhere('e = :account OR e.parent = :account');
+			$qb->andWhere('e IN (:account)');
 		}
-		$qb->setParameter('account', $account);
+		$qb->setParameter('account', [$account, ...$account->getSubaccounts()]);
 	}
 
 	public function byAccount(int|Account|array $account): static
