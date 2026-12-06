@@ -63,9 +63,6 @@ trait ProfileTrait
 		return $this;
 	}
 
-	/**
-	 * @return AclRole[]
-	 */
 	public function getRoles(): array
 	{
 		return $this->roles->toArray();

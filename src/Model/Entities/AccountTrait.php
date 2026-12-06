@@ -27,6 +27,7 @@ trait AccountTrait
 	#[Description('Name of the account (tenant) - usually the customer company or organisation.')]
 	protected string $name;
 
+	/** @var Collection<int, static> */
 	#[ORM\OneToMany(targetEntity: 'Account', mappedBy: 'parent')]
 	protected Collection $accounts;
 
@@ -39,6 +40,7 @@ trait AccountTrait
 
 	// inversedBy kvuli $accounts vyse - oba konce stromu uctu musi na sebe ukazovat,
 	// jinak je mapovani nekonzistentni.
+	/** @var static|null */
 	#[ORM\ManyToOne(targetEntity: 'Account', inversedBy: 'accounts')]
 	#[LoggableProperty]
 	#[AuditedValue]
@@ -66,17 +68,11 @@ trait AccountTrait
 		return $this;
 	}
 
-	/**
-	 * @return Account[]
-	 */
 	public function getSubaccounts(): array
 	{
 		return $this->accounts->toArray();
 	}
 
-	/**
-	 * @return Profile[]
-	 */
 	public function getProfiles(): array
 	{
 		return $this->profiles->toArray();

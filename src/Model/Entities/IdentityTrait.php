@@ -263,9 +263,6 @@ trait IdentityTrait
 	{
 	}
 
-	/**
-	 * @return Profile[]
-	 */
 	public function getProfiles(): array
 	{
 		return $this->profiles->toArray();
@@ -355,9 +352,6 @@ trait IdentityTrait
 		return 'https://www.gravatar.com/avatar/' . hash("sha256", strtolower(trim($this->getEmail()))) . '?s=90&d=' . urlencode($d);
 	}
 
-	/**
-	 * @return Account[]
-	 */
 	public function getAccounts(): array
 	{
 		$accounts = [];
@@ -367,9 +361,6 @@ trait IdentityTrait
 		return $accounts;
 	}
 
-	/**
-	 * @return Account[]
-	 */
 	public function getSubaccounts(): array
 	{
 		$subaccounts = [];
@@ -382,8 +373,6 @@ trait IdentityTrait
 	/**
 	 * Ucty, ke kterym ma identita aktivni profil. Na rozdil od getAccounts(), ktera vraci
 	 * ucty ze vsech profilu - i tech, ve kterych byl uzivatel deaktivovan.
-	 *
-	 * @return Account[]
 	 */
 	public function getActiveAccounts(): array
 	{
@@ -410,8 +399,6 @@ trait IdentityTrait
 
 	/**
 	 * Subucty uctu s aktivnim profilem - majitel holdingu ma profil jen na nadrazenem uctu.
-	 *
-	 * @return Account[]
 	 */
 	public function getActiveSubaccounts(): array
 	{
@@ -429,8 +416,6 @@ trait IdentityTrait
 	 *
 	 * Profil se bere z getProfile(), ktery si projekt muze prepsat (napr. profil podle
 	 * prihlaseneho zarizeni) - kontrola aktivity plati i pro nej.
-	 *
-	 * @return AclRole[]
 	 */
 	public function getRoles(): array
 	{

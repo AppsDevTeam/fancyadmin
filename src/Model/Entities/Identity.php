@@ -13,6 +13,15 @@ use DateTimeImmutable;
 use Nette\Security\Resource;
 
 // založení se loguje kvůli auditní stopě - viz ChangeLogAuditSubscriber
+/**
+ * Vazby vracejí entity projektu: projekt je určí u své entity přes `@implements`, např.
+ * `@implements \ADT\FancyAdmin\Model\Entities\Identity<Account, Profile, AclRole>`. Bez toho
+ * zůstanou typem rozhraní fancyadminu.
+ *
+ * @template TAccount of Account
+ * @template TProfile of Profile
+ * @template TAclRole of AclRole
+ */
 #[LoggableEntity(logCreate: true)]
 interface Identity extends DoctrineAuthenticatorIdentity, IsActiveInterface, Entity, HasIdentity
 {
@@ -57,6 +66,7 @@ interface Identity extends DoctrineAuthenticatorIdentity, IsActiveInterface, Ent
 	public function getPhoneNumber(): ?string;
 	public function setPhoneNumber(?string $phoneNumber): static;
 
+	/** @return TAccount|null */
 	public function getSelectedAccount(): ?Account;
 	public function setSelectedAccount(?Account $selectedAccount): static;
 
@@ -65,10 +75,18 @@ interface Identity extends DoctrineAuthenticatorIdentity, IsActiveInterface, Ent
 
 	public function getFullName(): string;
 	public function getGravatar(): string;
+	/** @return array<TAccount> */
 	public function getAccounts(): array;
+
+	/** @return array<TAccount> */
 	public function getSubaccounts(): array;
+
+	/** @return array<TAccount> */
 	public function getActiveAccounts(): array;
+
+	/** @return array<TAccount> */
 	public function getActiveSubaccounts(): array;
+
 	public function isProfileUsable(Profile $profile): bool;
 
 	// Auth
@@ -76,12 +94,16 @@ interface Identity extends DoctrineAuthenticatorIdentity, IsActiveInterface, Ent
 
 	public function isAdmin(): bool;
 	
+	/** @return array<TAclRole> */
+	public function getRoles(): array;
+
 	public function addRole(AclRole $role): static;
 
-	/**
-	 * @return Profile[]
-	 */
+	/** @return array<TProfile> */
 	public function getProfiles(): array;
+
+	/** @return TProfile|null */
+	public function getProfileForAccount(?Account $account): ?Profile;
 	public function addProfile(Profile $profile): static;
 
 	public function getLastLoginAt(): ?DateTimeImmutable;
