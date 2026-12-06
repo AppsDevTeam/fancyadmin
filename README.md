@@ -105,6 +105,8 @@ Fancyadmin vyžaduje 9 entit. Každá:
 - dědí z `BaseEntity`
 - implementuje interface z `ADT\FancyAdmin\Model\Entities`
 - používá odpovídající trait, který poskytuje sloupce, vztahy a metody
+- přes `@implements` určí entity svých vazeb, aby statická analýza znala metody projektu
+  (`Identity<Account, Profile, AclRole>`, `Profile<Identity, Account, AclRole>`, `Account<Profile>`)
 
 ### 3.1 Identity (hlavní uživatelská entita)
 
@@ -120,6 +122,7 @@ use ADT\FancyAdmin\Model\Entities\IdentityTrait;
 use App\Model\Entities\Abstract\BaseEntity;
 use Doctrine\ORM\Mapping as ORM;
 
+/** @implements \ADT\FancyAdmin\Model\Entities\Identity<Account, Profile, AclRole> */
 #[ORM\Entity]
 class Identity extends BaseEntity
     implements \ADT\FancyAdmin\Model\Entities\Identity,
@@ -156,6 +159,7 @@ use App\Model\Entities\Abstract\BaseEntity;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\Mapping as ORM;
 
+/** @implements \ADT\FancyAdmin\Model\Entities\Account<Profile> */
 #[ORM\Entity]
 class Account extends BaseEntity implements \ADT\FancyAdmin\Model\Entities\Account
 {
@@ -184,6 +188,7 @@ use ADT\FancyAdmin\Model\Entities\ProfileTrait;
 use App\Model\Entities\Abstract\BaseEntity;
 use Doctrine\ORM\Mapping as ORM;
 
+/** @implements \ADT\FancyAdmin\Model\Entities\Profile<Identity, Account, AclRole> */
 #[ORM\Entity]
 class Profile extends BaseEntity implements \ADT\FancyAdmin\Model\Entities\Profile
 {

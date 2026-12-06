@@ -37,8 +37,8 @@ trait IdentityProfileFormTrait
 	use ProfileQueryFactoryInject;
 	use FancyAdminInject;
 
-	abstract protected function addProfileFields(Form|Container $form, ?Profile $profile, array $roles): void;
-	abstract protected function addIdentityFields(Form|Container $form, ?Identity $identity, array $roles): void;
+	abstract protected function addProfileFields(Form|StaticContainer $form, ?Profile $profile, array $roles): void;
+	abstract protected function addIdentityFields(Form|StaticContainer $form, ?Identity $identity, array $roles): void;
 	abstract public function isAllowedToEdit(?Identity $identity): bool;
 
 	/**
