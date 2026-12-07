@@ -1,9 +1,12 @@
-// FontAwesome's own $fa-font-path default ("../webfonts") is used as-is; the build
+// FontAwesome's own $font-path default ("../webfonts") is used as-is; the build
 // copies the webfonts to that location relative to the emitted CSS.
+// Font Awesome 7 přejmenoval $fa-font-path na $font-path, navenek zůstává staré jméno.
 $fa-font-path: '../webfonts' !default;
 
-@use '@fortawesome/fontawesome-free/scss/fontawesome' with ($fa-font-path: $fa-font-path);
-@use '@fortawesome/fontawesome-free/scss/solid' with ($fa-font-path: $fa-font-path);
+// FA 7 si moduly načítá přes @use, nastavit jde jen modul variables, a to před ostatními.
+@use '@fortawesome/fontawesome-free/scss/variables' with ($font-path: $fa-font-path);
+@use '@fortawesome/fontawesome-free/scss/fontawesome';
+@use '@fortawesome/fontawesome-free/scss/solid';
 // Regular (nevyplněný obrys) má ve Free jen zlomek ikon - používá se jen tam, kde ho Free
 // má; ikony z projektu (menu, rychlá lišta, akce gridu) a ostatní jsou solid.
-@use '@fortawesome/fontawesome-free/scss/regular' with ($fa-font-path: $fa-font-path);
+@use '@fortawesome/fontawesome-free/scss/regular';

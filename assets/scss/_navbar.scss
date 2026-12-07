@@ -179,7 +179,7 @@ nav {
     &::before {
       content: '\f013';
       margin-right: 10px;
-      font-family: 'Font Awesome 6 Free';
+      font-family: var(--fa-family-classic, "Font Awesome 7 Free");
       font-weight: 900;
     }
   }
