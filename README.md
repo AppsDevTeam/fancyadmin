@@ -3650,6 +3650,9 @@ obnoví projekt voláním `refreshQuickbarChat()` (polling, push); zavřený cha
 - `chats.menu(chatId) → [{ id, icon, label, meta? }]` ukáže svislé tři tečky vpravo v hlavičce konverzace
   (u protějšku), klik pod nimi otevře nabídku (šipky, Esc). Položka volá `chats.menuAction(chatId, id)`, po jejím dokončení lišta
   zprávy načte znovu (téma se mohlo změnit).
+- `chats.messages()` může vrátit i `actions: [{ id, icon, label }]` - ikonová tlačítka v hlavičce konverzace
+  vedle tří teček (např. *Zavolat*), `label` je popisek pro čtečku a `title`. Klik volá `chats.menuAction(chatId, id)`
+  stejně jako položka nabídky; ve vlákně odpovědí a při výběru zpráv tlačítka nejsou.
 - `chats.selectionActions(chatId) → [{ id, icon?, label }]` přidá do nabídky *Vybrat zprávy*: zprávy
   s `id` jdou klikem (i mezerou) vybrat, místo pole zprávy je lišta s počtem, akcemi (první je
   hlavní) a *Zrušit*. Akce volá `chats.selectionAction(chatId, id, messageIds)`; vrácené `false`

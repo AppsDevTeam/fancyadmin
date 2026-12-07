@@ -23,6 +23,7 @@ function quickbarHtml() {
 					data-channel="Kanál" data-private-channel="Soukromý kanál" data-thread="Vlákno" data-thread-back="Zpět do konverzace"
 					data-follow="Sledovat" data-unfollow="Přestat sledovat"
 					data-members-one="%count% člen" data-members-few="%count% členové" data-members-many="%count% členů" data-muted="Ztlumeno"></div>
+				<div class="quickbar-chat-actions" data-quickbar-chat-actions hidden></div>
 				<button type="button" data-quickbar-chat-plus hidden></button>
 				<div class="quickbar-chat-menu" data-quickbar-chat-menu data-select="Vybrat zprávy" hidden></div>
 			</div>
@@ -210,6 +211,38 @@ describe('štítky a téma', () => {
 
 		expect(calls).toContainEqual(['clearTopic', 7]);
 		expect($('[data-quickbar-chat-topic]').hidden).toBe(true);
+	});
+});
+
+describe('tlačítka v hlavičce konverzace', () => {
+	it('bez actions ze zdroje nejsou', async () => {
+		await openThread();
+		expect($('[data-quickbar-chat-actions]').hidden).toBe(true);
+	});
+
+	it('ikona z actions je v hlavičce a klik zavolá menuAction', async () => {
+		setQuickbarSource({ chats: { ...source.chats, messages: () => ({ messages, actions: [{ id: 'call', icon: 'fa-solid fa-video', label: 'Zavolat' }] }), menuAction: (chatId, id) => calls.push(['menuAction', chatId, id]) } });
+		await openThread();
+
+		const button = $('.quickbar-chat-head [data-quickbar-chat-action="call"]');
+		expect($('[data-quickbar-chat-actions]').hidden).toBe(false);
+		expect(button.getAttribute('aria-label')).toBe('Zavolat');
+		expect(button.querySelector('i').className).toBe('fa-solid fa-video');
+
+		click(button);
+		await settle();
+		expect(calls).toContainEqual(['menuAction', 7, 'call']);
+	});
+
+	it('při výběru zpráv zmizí', async () => {
+		setQuickbarSource({ chats: { ...source.chats, messages: () => ({ messages, actions: [{ id: 'call', icon: 'fa-solid fa-video', label: 'Zavolat' }] }) } });
+		await openThread();
+		click('[data-quickbar-chat-plus]');
+		await settle();
+		click('[data-quickbar-chat-menu-item="__select"]');
+		await settle();
+
+		expect($('[data-quickbar-chat-actions]').hidden).toBe(true);
 	});
 });
 

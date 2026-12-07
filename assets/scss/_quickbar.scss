@@ -2042,6 +2042,18 @@ body {
 	color: var(--quickbar-text);
 }
 
+// Ikonová tlačítka konverzace od zdroje (zavolat …) vedle tří teček
+.quickbar-chat-actions {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
 // Tři tečky v hlavičce konverzace - s otevřenou nabídkou zvýrazněné
 .quickbar-chat-plus.active {
 	background: var(--quickbar-tint);
