@@ -445,8 +445,26 @@ form:has(> .table-responsive-wrapper) {
 	text-decoration: line-through;
 }
 
-.handle-sort.ui-sortable-handle {
+[data-sortable-url] .handle-sort {
 	padding: 0 !important;
+	cursor: grab;
+	// Tažení prstem nesmí posouvat stránku
+	touch-action: none;
+}
+
+body.sortable-active,
+body.sortable-active * {
+	cursor: grabbing !important;
+	user-select: none;
+}
+
+// Tažený řádek (sortable.js) visí nad tabulkou, buňky drží šířku z tabulky
+.datagrid tr.sortable-helper {
+	display: table;
+	table-layout: fixed;
+	background-color: var(--bs-body-bg);
+	box-shadow: 0 4px 12px rgba(0, 0, 0, .15);
+	opacity: .95;
 }
 .col-action a {
 	display: inline-flex;
@@ -490,8 +508,7 @@ form:has(> .table-responsive-wrapper) {
 	position: relative;
 }
 
-.datagrid .datagrid-tree .datagrid-tree-item.ui-sortable-placeholder {
-	visibility: visible !important;
+.datagrid .datagrid-tree .datagrid-tree-item.sortable-placeholder {
 	background-color: rgba(70, 83, 93, 0.1);
 }
 

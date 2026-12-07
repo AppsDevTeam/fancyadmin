@@ -225,7 +225,7 @@
 	vertical-align: middle
 }
 
-.datagrid table tbody tr.ui-sortable-helper {
+.datagrid table tbody tr.sortable-helper {
 	display: table
 }
 
@@ -318,8 +318,7 @@
 	position: relative
 }
 
-.datagrid .datagrid-tree .datagrid-tree-item.ui-sortable-placeholder {
-	visibility: visible !important;
+.datagrid .datagrid-tree .datagrid-tree-item.sortable-placeholder {
 	background-color: rgba(70, 83, 93, 0.1)
 }
 

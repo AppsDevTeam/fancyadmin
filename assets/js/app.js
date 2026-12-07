@@ -23,7 +23,6 @@ import '../scss/app.scss';
 //
 // Legacy non-modular jQuery plugins (rely on the global set above).
 //
-import 'jquery-ui-bundle';
 import '@regru/jquery-menu-aim';
 
 // import {Chart} from "chart.js/auto";
@@ -88,7 +87,7 @@ import './persistentNotice';
 import './tableActionsShadow';
 import './quickbar';
 // import './_datagrid';
-// Výběr období (daterangepicker) nad poli s data-adt-daterange, spouští se v háčku pro načtený obsah výš
+// Výběr období (flatpickr) nad poli s data-adt-daterange, spouští se v háčku pro načtený obsah výš
 import { initDateRange } from './dateRange';
 // import '../../../vendor/ublaboo/datagrid/assets/datagrid';
 // import './addToHomeScreen';

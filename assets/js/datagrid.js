@@ -1,70 +1,84 @@
 import { showSortableError } from './flashes';
 import { ajax, onContentLoaded } from './naja';
+import { sortable } from './sortable';
 
-// Explicit global: ublaboo renders inline scripts that call datagridSortable().
-// ESM modules are strict, so the previous implicit global assignment threw.
-window.datagridSortable = function($el) {
-    if (typeof $.fn.sortable === 'undefined') {
-        return;
-    }
-    return $el.find('.datagrid [data-sortable]').sortable({
-        handle: '.handle-sort',
-        items: 'tr',
-        axis: 'y',
-        update: function(event, ui) {
-            var component_prefix, data, item_id, next_id, prev_id, row, url;
-            row = ui.item.closest('tr[data-id]');
-            item_id = row.data('id');
-            prev_id = null;
-            next_id = null;
-            if (row.prev().length) {
-                prev_id = row.prev().data('id');
-            }
-            if (row.next().length) {
-                next_id = row.next().data('id');
-            }
-            url = $(this).data('sortable-url');
-            data = {};
-            component_prefix = row.closest('.datagrid').find('tbody').attr('data-sortable-parent-path');
-            data[(component_prefix + '-item_id').replace(/^-/, '')] = item_id;
-            if (prev_id !== null) {
-                data[(component_prefix + '-prev_id').replace(/^-/, '')] = prev_id;
-            }
-            if (next_id !== null) {
-                data[(component_prefix + '-next_id').replace(/^-/, '')] = next_id;
-            }
-            // chybu ohlásí sama, obecnou hlášku projektu vynechá
-            return ajax(url, data, { ownErrorHandler: true }).catch(showSortableError);
-        },
-        helper: function(e, ui) {
-            ui.children().each(function() {
-                return $(this).width($(this).width());
-            });
-            return ui;
-        }
-    });
-};
+/**
+ * Parametry signálu sortable gridu (item_id, prev_id, next_id, u stromu parent_id) s prefixem komponenty.
+ *
+ * @param {string|undefined} prefix data-sortable-parent-path
+ * @param {Object<string, string|null|undefined>} values
+ * @returns {Object<string, string|null>}
+ */
+function sortableParams(prefix, values) {
+	const data = {};
+	Object.entries(values).forEach(([key, value]) => {
+		if (value !== undefined) {
+			data[`${prefix ?? ''}-${key}`.replace(/^-/, '')] = value;
+		}
+	});
+	return data;
+}
 
-onContentLoaded(function (el) {
-    return datagridSortable(el);
+const siblingId = (sibling) => sibling?.dataset.id ?? undefined;
+
+// chybu ohlásí sama, obecnou hlášku projektu vynechá
+const saveOrder = (url, data) => ajax(url, data, { ownErrorHandler: true }).catch(showSortableError);
+
+// Řádky tabulky (ublaboo DataGrid.latte: tbody[data-sortable] s data-sortable-url a data-sortable-parent-path)
+sortable({
+	handle: '.handle-sort',
+	container: '.datagrid tbody[data-sortable]',
+	items: 'tr',
+	axis: 'y',
+	onUpdate: (row, tbody) => {
+		saveOrder(tbody.dataset.sortableUrl, sortableParams(tbody.dataset.sortableParentPath, {
+			item_id: row.dataset.id,
+			prev_id: siblingId(row.previousElementSibling),
+			next_id: siblingId(row.nextElementSibling),
+		}));
+	},
 });
 
 /**
- * Pri tazeni radku vlozi jQuery UI sortable na jeho misto placeholder s prazdnou bunkou na kazdy sloupec, ale bez trid
- * bunek. Skryty sloupec (d-none) se v nem ukazal, tabulka se rozsirila a cela poskocila. Bunky placeholderu proto
- * prebiraji tridy bunek tazeneho radku.
- *
- * Delegovane, ne v konfiguraci sortable: sortable gridu inicializuje i datagrid/datagrid.js (vlastni kopie
- * datagridSortable bez teto volby), takze takhle oprava plati at uz gridu nastavil sortable kdokoli.
+ * Položky stromu (DataGridTree.latte): řadí se v rámci úrovně i mezi úrovněmi téhož gridu. Kontejner dětí
+ * každé položky nese data-sortable-url, prefix parametrů má kořen .datagrid-tree.
  */
-$(document).on('sortstart', '.datagrid [data-sortable]', (e, ui) => {
-	const cells = ui.item.children();
-	ui.placeholder.children().each((index, cell) => {
-		const source = cells.get(index);
-		if (source) {
-			cell.className = source.className;
+const TREE_CHILDREN = '.datagrid-tree-item-children[data-sortable-url]';
+
+sortable({
+	handle: '.handle-sort',
+	container: TREE_CHILDREN,
+	items: '.datagrid-tree-item:not(.datagrid-tree-header)',
+	target: '.datagrid-tree-item-content',
+	accepts: (container, from) => container.closest('.datagrid') === from.closest('.datagrid'),
+	// Je-li položka jediným dítětem rodiče, šipka rozbalení rodiče po přesunu jinam zmizí
+	onStart: (item) => {
+		const parent = item.parentElement.closest('.datagrid-tree-item');
+		if (parent && parent.querySelectorAll('.datagrid-tree-item:not(.sortable-placeholder)').length === 1) {
+			parent.querySelector('[data-toggle-tree]')?.classList.add('toggle-tree-to-delete');
 		}
-	});
+	},
+	onUpdate: (item) => {
+		document.querySelectorAll('.toggle-tree-to-delete').forEach((toggle) => toggle.remove());
+
+		const container = item.parentElement;
+		const parent = container.closest('.datagrid-tree-item');
+		if (parent) {
+			parent.querySelector('.datagrid-tree-item-children').style.display = 'block';
+			parent.classList.add('has-children');
+			parent.querySelector('[data-toggle-tree]')?.classList.remove('hidden');
+		}
+
+		saveOrder(container.dataset.sortableUrl, sortableParams(item.closest('.datagrid-tree').dataset.sortableParentPath, {
+			item_id: item.dataset.id,
+			prev_id: siblingId(item.previousElementSibling),
+			next_id: siblingId(item.nextElementSibling),
+			parent_id: parent?.dataset.id ?? null,
+		}));
+	},
+	onEnd: () => {
+		document.querySelectorAll('.toggle-tree-to-delete').forEach((toggle) => toggle.classList.remove('toggle-tree-to-delete'));
+	},
 });
 
 /**

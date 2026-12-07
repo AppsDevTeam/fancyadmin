@@ -1,0 +1,139 @@
+@use 'variables' as *;
+
+// Výběr období nad poli s data-adt-daterange (dateRange.js). Vlevo předvolená období, vpravo
+// při vlastním rozsahu kalendář flatpickru (vzhled z _flatpickr.scss) s časem od a do.
+// Kalendáře jsou inline, plovoucí vrstvu (rámeček, stín) kreslí obal.
+
+.date-range-picker {
+	position: fixed;
+	top: var(--date-range-top, 0);
+	left: var(--date-range-left, 0);
+	// Nad bočním panelem i modalem, pod panelem se seznamem měsíce a času (ten je uvnitř)
+	z-index: 1070;
+	display: flex;
+	max-width: calc(100vw - 12px);
+	background: $background;
+	border: 1px solid $color-light-gray;
+	border-radius: var(--overlay-radius);
+	box-shadow: 0 12px 32px -12px var(--fa-shadow-color), 0 2px 6px -2px var(--fa-shadow-color);
+	font-size: 14px;
+	color: $black;
+
+	// Vstupy, nad kterými flatpickr staví inline kalendáře, jsou jen nosiče hodnoty
+	input.flatpickr-input {
+		display: none;
+	}
+
+	.flatpickr-calendar.inline {
+		border: 0;
+		padding: 0;
+		background: transparent;
+	}
+}
+
+.date-range-picker-ranges {
+	display: flex;
+	flex-direction: column;
+	min-width: 180px;
+	padding: 6px;
+	gap: 2px;
+}
+
+.date-range-picker-range {
+	padding: 9px 12px;
+	border: 0;
+	border-radius: var(--bs-border-radius-xs);
+	background: transparent;
+	color: inherit;
+	text-align: left;
+	white-space: nowrap;
+	transition: background-color .15s;
+
+	&:hover {
+		background-color: $secondary-dark;
+	}
+
+	&:focus-visible {
+		outline: 2px solid $primary;
+		outline-offset: -2px;
+	}
+
+	&.active {
+		background-color: $secondary;
+		color: $primary;
+		font-weight: 600;
+	}
+}
+
+.date-range-picker-custom {
+	display: none;
+	flex-direction: column;
+	gap: 8px;
+	padding: 8px;
+	border-left: 1px solid $color-light-gray;
+
+	.date-range-picker--custom & {
+		display: flex;
+	}
+}
+
+.date-range-picker-times {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	padding-top: 8px;
+	border-top: 1px solid $color-light-gray;
+}
+
+.date-range-picker-time {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+
+	[data-part='start-date'],
+	[data-part='end-date'] {
+		min-width: 80px;
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+
+	// Jen čas, bez kalendáře: pole bez vlastního rámečku a odsazení
+	.flatpickr-calendar.inline.noCalendar {
+		width: auto;
+
+		.flatpickr-time {
+			border: 0;
+			padding: 0;
+		}
+	}
+}
+
+.date-range-picker-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+// Telefon: seznam období nad kalendářem
+@include media-breakpoint-down(md) {
+	.date-range-picker {
+		flex-direction: column;
+		max-height: calc(100vh - 12px);
+		overflow-y: auto;
+	}
+
+	.date-range-picker-ranges {
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.date-range-picker-custom {
+		border-left: 0;
+		border-top: 1px solid $color-light-gray;
+	}
+
+	.date-range-picker-times {
+		flex-wrap: wrap;
+	}
+}

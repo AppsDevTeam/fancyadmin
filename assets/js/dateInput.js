@@ -118,21 +118,31 @@ export function initDateInput(defaults = {}) {
 			...options,
 		});
 
-		// Interní select měsíce nesmí dostat Tom Select (builtin Select z adt-js-components)
-		// - jeho seznam by se otvíral mimo kalendář; třídu přidáváme synchronně,
-		// MutationObserver komponenty běží až po dokončení initu.
-		instance.monthsDropdownContainer?.classList.add('select-default');
-
-		// Seznam měsíců kreslí stejný panel jako rok a čas (pluginy si ho napojují
-		// samy), jinak by jako jediný zůstal nativní
-		if (instance.monthsDropdownContainer) {
-			attachDropdown(instance.monthsDropdownContainer, instance.calendarContainer, { minWidth: 150 });
-		}
+		enhanceCalendar(instance);
 
 		labelAltInput(input, instance.altInput);
 
 		instances.push(instance);
 	});
+}
+
+/**
+ * Select měsíce v hlavičce kalendáře: mimo Tom Select a se stejným panelem jako rok a čas.
+ * Pro kalendáře, které vyrábí jiný kód než initDateInput (výběr období).
+ *
+ * @param {object} instance instance flatpickru
+ */
+export function enhanceCalendar(instance) {
+	// Interní select měsíce nesmí dostat Tom Select (builtin Select z adt-js-components)
+	// - jeho seznam by se otvíral mimo kalendář; třídu přidáváme synchronně,
+	// MutationObserver komponenty běží až po dokončení initu.
+	instance.monthsDropdownContainer?.classList.add('select-default');
+
+	// Seznam měsíců kreslí stejný panel jako rok a čas (pluginy si ho napojují
+	// samy), jinak by jako jediný zůstal nativní
+	if (instance.monthsDropdownContainer) {
+		attachDropdown(instance.monthsDropdownContainer, instance.calendarContainer, { minWidth: 150 });
+	}
 }
 
 // Původní input je s altInput skrytý, popisek (<label for>, aria-label) by jinak patřil
@@ -156,4 +166,4 @@ function labelAltInput(input, altInput) {
 	}
 }
 
-export default { initDateInput };
+export default { initDateInput, enhanceCalendar };
