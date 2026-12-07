@@ -572,6 +572,14 @@ class Authenticator extends OnetimeTokenAuthenticator
 
 `OnetimeTokenAuthenticator` rozšiřuje `DoctrineAuthenticator` a přidává OTP podporu. `AuthenticatorTrait` přidává `validateIdentity()` kontrolu ACL.
 
+**Zneplatnění ostatních kódů a odkazů** - jestli použitý jednorázový token (přihlášení odkazem, kód
+na e-mail, ověření kontaktu) zneplatní ostatní nepoužité tokeny téhož příjemce, řídí v Nastavení klíč
+`onetimeTokens` (JSON `{"invalidateOtherTokens": false}`, zakládá ho migrace balíčku, výchozí vypnuto).
+Fancyadmin ho předá `OnetimeTokenService::setInvalidateOtherTokensCallback()` (adt/doctrine-authenticator
+≥ 2.19) přes `OnetimeTokenSettings`. Zapnuté zmenšuje prostor pro hádání krátkého kódu, uživatel, který si
+odkaz nechal poslat dvakrát, ale po použití jednoho už nepoužije druhý. Projekt bez tabulky `configuration`
+ho dá napevno: `fancyadmin: onetimeTokens: [invalidateOtherTokens: true]`.
+
 Právo do portálu (customer nebo backoffice resource) posuzuje `FancyAdmin::canSignIn()` a volá ho
 každá cesta do portálu sama — heslo, druhý faktor, passkey i jednorázový token (`?token=`).
 Na `validateIdentity()` portál nestojí: projekt, který stejným autentizátorem přihlašuje i jinam

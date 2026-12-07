@@ -61,6 +61,7 @@ use ADT\FancyAdmin\Model\WebPush\WebPushSender;
 use ADT\FancyAdmin\Model\AiChat\AuditPiiCheckListener;
 use ADT\FancyAdmin\Model\Audit\AuditActor;
 use ADT\DoctrineAuthenticator\DoctrineAuthenticator;
+use ADT\DoctrineAuthenticator\OTP\OnetimeTokenService;
 use ADT\FancyAdmin\Model\Audit\AuditLogger;
 use ADT\FancyAdmin\Model\Audit\ChangeLogAuditSubscriber;
 use ADT\FancyAdmin\Model\Audit\AccessDeniedSubscriber;
@@ -79,6 +80,7 @@ use ADT\FancyAdmin\UI\Presenters\Defaults as DefaultPresenters;
 use ADT\FancyAdmin\Core\FancyAdminPresenterFactory;
 use ADT\FancyAdmin\Model\Queries\Factories\PasskeyQueryFactory;
 use ADT\FancyAdmin\Model\Quickbar\QuickbarSettings;
+use ADT\FancyAdmin\Model\Security\OnetimeTokenSettings;
 use ADT\FancyAdmin\Model\Security\Authenticator;
 use ADT\FancyAdmin\Model\Security\Keycloak\KeycloakManager;
 use ADT\FancyAdmin\Model\Push\NullPush;
@@ -343,6 +345,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			]),
 			// Rychlá lišta napevno místo klíče quickbar v tabulce configuration (QuickbarSettings::DEFAULTS)
 			'quickbar' => Expect::arrayOf('bool', 'string')->nullable()->default(null),
+			// Jednorázové kódy a odkazy napevno místo klíče onetimeTokens v tabulce configuration (OnetimeTokenSettings::DEFAULTS)
+			'onetimeTokens' => Expect::arrayOf('bool', 'string')->nullable()->default(null),
 			// Uložené sestavy a nastavení sloupců gridů (docs/datagrid-column-filters.md)
 			'datagrid' => Expect::structure([
 				// Entita uložených filtrů projektu (implements GridFilter, use GridFilterTrait) - zapíná sestavy
@@ -606,6 +610,9 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 
 		$builder->addDefinition($this->prefix('quickbarSettings'))
 			->setFactory(QuickbarSettings::class, ['fixedValues' => $this->config->quickbar]);
+
+		$builder->addDefinition($this->prefix('onetimeTokenSettings'))
+			->setFactory(OnetimeTokenSettings::class, ['fixedValues' => $this->config->onetimeTokens]);
 
 		$builder->addDefinition($this->prefix('passkeyService'))
 			->setFactory(PasskeyService::class);
@@ -1149,6 +1156,13 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		$authenticatorDef->addSetup('setAbsoluteExpirationCallback', [
 			new Statement('Closure::fromCallable', ['@fancyadmin.sessionMaxDurationCallback']),
 		]);
+
+		// Zneplatnění ostatních tokenů příjemce po použití tokenu řídí Nastavení (OnetimeTokenSettings)
+		foreach ($builder->findByType(OnetimeTokenService::class) as $_onetimeTokenServiceDef) {
+			$_onetimeTokenServiceDef->addSetup('setInvalidateOtherTokensCallback', [
+				new Statement('Closure::fromCallable', [$this->prefix('@onetimeTokenSettings')]),
+			]);
+		}
 
 		if ($this->config->auditAccessDenied) {
 			foreach ($builder->findByType(\Nette\Application\Application::class) as $_applicationDef) {
