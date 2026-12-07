@@ -230,6 +230,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 	public const array DEFAULT_PRESENTERS = [
 		'portal' => [
 			'Sign' => DefaultPresenters\Portal\SignPresenter::class,
+			'Manifest' => DefaultPresenters\Portal\ManifestPresenter::class,
 		],
 		'backoffice' => [
 			'Home' => DefaultPresenters\Backoffice\HomePresenter::class,

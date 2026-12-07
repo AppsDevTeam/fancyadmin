@@ -846,7 +846,7 @@ class RouterFactory
 
 > **Výchozí presentery.** Rozšíření vymění továrnu presenterů za `FancyAdminPresenterFactory`: presenter
 > projektu podle mapování (`application: mapping`) má přednost, a když neexistuje, použije se výchozí presenter
-> z `ADT\FancyAdmin\UI\Presenters\Defaults` (`FancyAdminExtension::DEFAULT_PRESENTERS`): v `Portal` `Sign`,
+> z `ADT\FancyAdmin\UI\Presenters\Defaults` (`FancyAdminExtension::DEFAULT_PRESENTERS`): v `Portal` `Sign` a `Manifest`,
 > v modulu z `defaultBackofficeRoute` `Home`, `Accounts`, `Acl`, `AclRoles`, `ChangeLogs`, `Identities`,
 > `Profile`, `Sso`, v modulu z `defaultCustomerRoute` `Home`, `Account`, `Profile`, `Profiles`. Ostatní presentery
 > (API klíče, AI, Keycloak, tablety, konfigurace, exporty, error presenter) píše projekt jako dosud. Vlastní

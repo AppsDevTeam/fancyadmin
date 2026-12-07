@@ -21,6 +21,8 @@ test('mapa výchozích presenterů bere moduly z výchozích rout', function () 
 	$map = FancyAdminExtension::defaultPresenterMap(':Admin:Home:', ':Client:Home:');
 
 	Assert::same(Defaults\Portal\SignPresenter::class, $map['Portal:Sign']);
+	// layout na manifest odkazuje vždy, bez výchozího presenteru vracel 404 každému projektu bez vlastního
+	Assert::same(Defaults\Portal\ManifestPresenter::class, $map['Portal:Manifest']);
 	Assert::same(Defaults\Backoffice\AccountsPresenter::class, $map['Admin:Accounts']);
 	Assert::same(Defaults\Customer\ProfilesPresenter::class, $map['Client:Profiles']);
 	Assert::false(isset($map['PortalBackoffice:Accounts']));
