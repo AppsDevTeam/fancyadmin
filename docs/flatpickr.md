@@ -3,9 +3,10 @@
 Pole pro datum a čas používají [flatpickr](https://github.com/flatpickr/flatpickr) místo
 nativních inputů, jejichž formát se řídí jazykem prohlížeče (anglický = `mm/dd/rrrr`, AM/PM).
 
-Balíček dodává **vzhled i chování**, ale sám se nikde nezapne: `flatpickr` není jeho
-závislost. Projekt si flatpickr nainstaluje a zapojí skin a init (jednou, viz workflow níž);
-od té chvíle picker naskakuje na datová pole sám a formulář nemusí dělat nic.
+Balíček dodává **vzhled i chování**. Flatpickr je jeho závislost: `app.js` ho potřebuje pro výběr
+období (`dateRange.js`) a `app.scss` přes `@use 'flatpickr'` nese vzhled kalendáře. Na datová pole
+formulářů se ale picker sám nezapne, to projekt zapojí jedním initem (viz workflow níž); od té chvíle
+picker naskakuje na datová pole sám a formulář nemusí dělat nic.
 
 ---
 
@@ -18,32 +19,25 @@ od té chvíle picker naskakuje na datová pole sám a formulář nemusí dělat
 | `assets/js/flatpickrYearSelect.js` | plugin: rok jako rozbalovací seznam |
 | `assets/js/flatpickrTimeSelect.js` | plugin: hodiny a minuty jako rozbalovací seznamy |
 | `assets/js/flatpickrDropdown.js` | panel se seznamem pro všechny tři selecty (měsíc, rok, čas) |
+| `assets/js/dateRange.js` | výběr období nad poli s `data-adt-daterange` (viz níž) |
+| `assets/scss/_dateRange.scss` | vzhled výběru období |
 
-Žádný z těch souborů se nenačítá sám od sebe: `app.scss` skin neimportuje a `app.js`
-`dateInput.js` taky ne. Projekt bez pickeru tak o flatpickru
-neví a nic z něj nenese — a projekt s pickerem si obojí zapojí sám (flatpickr potřebuje JS
-i build CSS). V `package.json` balíčku flatpickr není vůbec; standalone build balíčku na něj
-nesáhne, protože je nenačítá ani `app.scss`, ani `app.js`. Kdo by chtěl `_flatpickr.scss`
-přeložit přímo v repu fancyadminu, musí si flatpickr doinstalovat ručně.
+`app.scss` skin i výběr období importuje, `app.js` načítá `dateRange.js` (ten si flatpickr
+a pluginy natáhne sám). `dateInput.js` se na pole formulářů nasazuje až z projektu.
 
 ---
 
 ## Zapojení v projektu (jednorázově)
 
-**1. Závislost** — jediné místo, odkud se flatpickr stahuje:
+**1. Závislost** - flatpickr musí mít projekt v `package.json` (fancyadmin ho importuje z `app.js`):
 
 ```bash
 yarn add flatpickr
 ```
 
-**2. SCSS** — `@use` skinu do hlavního souboru projektu (v `app.scss` balíčku schválně
-není, aby ho projekt bez pickeru nemusel kompilovat):
-
-```scss
-@use '…/vendor/adt/fancyadmin/assets/scss/flatpickr';
-```
-
-Základní CSS flatpickru si partial natahuje sám na prvním řádku — v projektu ho neimportuj.
+**2. SCSS** - nic, skin je v `app.scss`. Projekt, který si ho dřív natahoval sám
+(`@use '…/vendor/adt/fancyadmin/assets/scss/flatpickr'`), ho může nechat i odebrat: jde o stejný
+soubor a Sass ho načte jednou.
 
 **3. JS** — init na DOM ready i po AJAXu:
 
@@ -145,5 +139,50 @@ u měsíce to dělá `dateInput.js`. Hlídá to `tests/js/flatpickrSelects.test.
 `--dropdown-top` / `--dropdown-left` (počítá ji JS z polohy pole v okně). Pod pole se vejde
 skoro vždy; nad něj se překlápí, jen když dole není místo a nahoře ano.
 
-**Projekt bez pickeru** nenese nic: bez `@use` skinu a bez importu `dateInput.js` se do
-svazku nedostane ani CSS, ani JS, a flatpickr nemusí být vůbec nainstalovaný.
+**Projekt bez pickeru na formulářích** (bez `initDateInput`) nese flatpickr stejně, kvůli výběru
+období v `app.js`.
+
+---
+
+## Výběr období (`data-adt-daterange`)
+
+Pole s atributem `data-adt-daterange` dostane výběr období: vlevo předvolená období, při vlastním
+rozsahu vpravo kalendář flatpickru (`mode: 'range'`, na širší obrazovce dva měsíce) a čas od a do
+(plugin `flatpickrTimeSelect`), dole Zrušit a Použít. Nahrazuje jQuery `daterangepicker`, atribut
+má stejný tvar, takže serverová strana (`FilterPeriod` z `adt/datagrid-components`, formuláře projektů)
+zůstává:
+
+```php
+$form->addText('dateRange')
+    ->setHtmlAttribute('readonly', 'readonly')
+    ->setHtmlAttribute('data-adt-daterange', [
+        'locale' => [
+            'format' => 'D.M.YYYY HH:mm',          // tokeny momentu: D, DD, M, MM, YYYY, H, HH, mm, ss
+            'applyLabel' => 'Použít',
+            'cancelLabel' => 'Zrušit',
+            'customRangeLabel' => 'Vlastní rozsah',
+        ],
+        'ranges' => [
+            'today' => ['label' => 'Dnes', 'range' => ['7.12.2026 0:00', '7.12.2026 23:59']],
+        ],
+        'timePickerIncrement' => 15,                // nepovinné, krok minut (výchozí 1)
+    ]);
+```
+
+- Hodnota pole je popisek předvolby, nebo vlastní rozsah `od - do` ve formátu `locale.format`.
+  Rozsah na celé dny (od 00:00 do 23:59) se píše bez času (`1.12.2026 - 5.12.2026`), server ho čte
+  jako od půlnoci do konce dne (`FilterPeriod`, `DateRangeFilterForm` v projektech to umí).
+- Hranice předvolby (`range`) jsou text ve formátu `locale.format`, nebo PHP `DateTime`
+  serializovaný do JSON (`{date: 'Y-m-d H:i:s.u'}`).
+- Po výběru dostane pole nativní `change` (bublá), takže funguje `data-autosubmit-change` i jQuery
+  handler `$(…).on('change')`.
+- Názvy dnů a měsíců a první den týdne bere z `Intl` podle `<html lang>`, projekt nic nenastavuje.
+- Esc picker zavře a do panelu ani modalu kolem pole se nedostane (`preventDefault`, viz `formFocus.js`).
+- Pole už inicializované (i vlastním kódem projektu, `input._dateRange`) se přeskakuje; init volá
+  `app.js` pro stránku i každý překreslený snippet.
+
+### Přechod z daterangepickeru
+
+Z `package.json` projektu pryč: `daterangepicker`, `moment` (pokud ho projekt nepoužívá sám)
+a `jquery-ui-bundle` (viz [datagrid-sortable.md](datagrid-sortable.md)), import `jquery-ui-bundle`
+z vlastního JS. Styly `.daterangepicker` v projektu už nic nestylují, vzhled má `.date-range-picker`.

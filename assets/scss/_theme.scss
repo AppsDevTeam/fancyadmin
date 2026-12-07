@@ -957,88 +957,6 @@ $bottomSubMenuHeight: 45px;
 	width: 310px;
 }
 
-.daterangepicker {
-	border-radius: var(--overlay-radius);
-	overflow: hidden;
-	box-shadow: 0 4px 4px 0 rgba(0, 0, 0, .15);
-	border: 0;
-	background-color: $background;
-	margin-top: 10px;
-	font-family: "Hanken Grotesk";
-
-	.drp-buttons .btn {
-		margin-left: 8px;
-		font-weight: bold;
-		padding: 4px 14px;
-		height: 30px;
-	}
-
-	select:focus {
-		outline: none;
-	}
-
-	td.available:not(.off) {
-		&:hover {
-			background-color: $secondary-darker;
-		}
-	}
-
-	td.in-range {
-		background-color: $secondary-dark;
-
-		&:hover {
-			background-color: $secondary-darker;
-		}
-	}
-
-	td.off.in-range, td.off.start-date, td.off.end-date {
-		background-color: $secondary;
-
-		&:hover {
-			background-color: $secondary-darker;
-		}
-	}
-
-	.calendar-table {
-		background-color: $background;
-		border: 0;
-	}
-
-	&:before, &:after {
-		display: none;
-	}
-
-	.ranges {
-		margin-top: 0 !important;
-
-		li {
-			padding: 15px;
-			font-size: 14px;
-
-			&:hover {
-				background-color: $secondary-dark;
-			}
-
-			&.active {
-				background-color: $secondary;
-				color: $primary;
-
-				&:hover {
-					background-color: $secondary-dark;
-				}
-			}
-		}
-	}
-
-	td.active {
-		background-color: $primary;
-
-		&:hover {
-			background-color: $primary;
-		}
-	}
-}
-
 .chart-legend {
 	display: flex;
 	flex-direction: row;
@@ -1209,12 +1127,6 @@ body:not(:has(.navbar)) #snippet--container {
 		background-color: transparent;
 	}
 }
-@media (min-width: 564px) {
-	.daterangepicker .ranges ul {
-		width: auto !important;
-	}
-}
-
 // Rozměry má z velikostní škály v _buttons.scss; barvy přes proměnné, aby je varianta (.btn-outline-*) přebila
 .btn-icon {
 	--bs-btn-border-color: #{$secondary-darker};

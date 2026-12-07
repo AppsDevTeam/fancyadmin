@@ -1360,6 +1360,18 @@ a klávesovou zkratkou (`kbd`). Stačí `data-bs-toggle="tooltip"` a `data-bs-ti
 zavře ho i Esc, na dotyku se neukazuje.
 Návod v `docs/tooltip.md`.
 
+### Řazení řádků gridu tažením (`sortable.js`)
+
+Grid se `setSortable()` (tabulka i strom) se řadí tažením za úchyt `.handle-sort` bez jQuery UI.
+Nic se neinicializuje, řazení je delegované na `document`, takže funguje i v obsahu z AJAXu. Po přesunu
+jde ajaxem signál `getSortableHandler()` s `item_id`, `prev_id`, `next_id` (u stromu i `parent_id`).
+Návod v `docs/datagrid-sortable.md`.
+
+### Výběr období (`data-adt-daterange`, `dateRange.js`)
+
+Pole s `data-adt-daterange` (filtr `FilterPeriod`, formuláře projektů) má výběr období nad flatpickrem
+místo jQuery daterangepickeru, atribut i hodnota pole zůstávají. Návod v `docs/flatpickr.md`.
+
 ### Widgety (`WidgetGridControl`, trait `Dashboard`)
 
 Mřížka widgetů - velké číslo (`addStat`), řada dlaždic (`addTiles`), tabulka (`addTable`), graf Chart.js
@@ -1443,8 +1455,8 @@ abstract class AuthPresenter extends BasePresenter implements \ADT\FancyAdmin\UI
     pokaždé novou instanci.
   - Nezměněný panel se nepřekresluje schválně. Některé částečné odpovědi nejsou stránka:
     strom gridu vloží každý snippet odpovědi `getChildren` mezi řádky jako položku stromu.
-    Panel by se tam objevil jako falešná položka a jQuery UI sortable by pak ve stromu
-    spadlo, takže by podkategorie nešly přetahovat.
+    Panel by se tam objevil jako falešná položka a řazení tažením (`sortable.js`) by ji
+    bralo jako položku stromu bez id.
   - Funguje to jen tehdy, když běží `afterRender()` i `processSignal()` z traitu. Projekt,
     který je přepisuje, je musí zavolat.
 - **Platnost** (`expiresAt`, nepovinná): okamžik, kdy panel přestane platit. Na otevřené
