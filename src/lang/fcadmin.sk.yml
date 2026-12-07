@@ -741,11 +741,13 @@ forms:
     passwordRequireDigit: Vyžadovať číslicu
     passwordRequireSpecialChar: Vyžadovať špeciálny znak
     sessionExpirationMinutes: Expirácia session (minúty)
+    sessionMaxDurationMinutes: Maximálna dĺžka prihlásenia (minúty)
     submit: Odoslať
     errors:
       nameAlreadyExists: Rola s týmto názvom už existuje
       passwordMinLength: Minimálna dĺžka hesla musí byť aspoň %d
       sessionExpirationMinutes: Expirácia session musí byť aspoň %d minúta
+      sessionMaxDurationMinutes: Maximálna dĺžka prihlásenia musí byť aspoň %d minúta
       notAllowed: Rolu s oprávneniami, ktoré sami nemáte, nemôžete upravovať
 
   systemSelectCompany:

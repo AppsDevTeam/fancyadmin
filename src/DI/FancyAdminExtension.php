@@ -1126,6 +1126,9 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		$authenticatorDef->addSetup('setExpirationCallback', [
 			new Statement('Closure::fromCallable', ['@fancyadmin.sessionExpirationCallback']),
 		]);
+		$authenticatorDef->addSetup('setAbsoluteExpirationCallback', [
+			new Statement('Closure::fromCallable', ['@fancyadmin.sessionMaxDurationCallback']),
+		]);
 
 		if ($this->config->keycloakEnabled) {
 			$fancyAdminDef = $builder->getDefinition($this->prefix('administration'));
