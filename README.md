@@ -1682,9 +1682,12 @@ z `adt-js-components` podle atributu `data-adt-errors-for`. Projekt musí volat 
 `style-src: "'self' 'nonce'"`. Prohlížeč pak zahodí každý atribut `style` z HTML (šablony, `innerHTML`,
 `setAttribute('style', …)`) i `<style>` bez nonce nebo z AJAX snippetu - v projektu je nahraďte třídou, dynamickou
 hodnotu nastavte přes CSSOM (`el.style.…`, `setProperty()`), to CSP neblokuje. Zbývají místa v jiných balíčcích:
-skrytá pole v `adt/nette-forms-components` (`StaticContainer`) a `adt/datagrid-components` (filtr gridu), komponenty
-Recaptcha, Map a GLightbox z `adt-js-components`, nástroje barvy a písma Summernote (fancyadmin je nezapíná)
-a Vite dev server (styly vkládá jako `<style>`, potřebuje `html.cspNonce`).
+komponenty Recaptcha, Map a GLightbox z `adt-js-components` a nástroje barvy a písma Summernote (fancyadmin je
+nezapíná).
+
+Vite dev server vkládá CSS jako `<style>` s nonce z `<meta property="csp-nonce">`, který layout fancyadminu
+vykresluje - lokálně s HMR tedy stačí do `style-src` přidat adresu dev serveru, `'unsafe-inline'` není potřeba.
+Vlastní layout projektu (web mimo administraci) potřebuje stejný `<meta property="csp-nonce" n:nonce>` před `{asset}`.
 
 Zdroje, které projekt potřebuje navíc (HMR dev server, Keycloak, mapy, …), doplň v konfiguraci projektu.
 
