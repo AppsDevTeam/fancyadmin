@@ -3,6 +3,7 @@
 namespace ADT\FancyAdmin\UI\Components\Forms;
 
 use ADT\DoctrineForms\Form;
+use ADT\FancyAdmin\DI\Injects\AccessDeniedSubscriberInject;
 use ADT\FancyAdmin\DI\Injects\AccountQueryFactoryInject;
 use ADT\FancyAdmin\DI\Injects\EntityManagerInject;
 use ADT\FancyAdmin\DI\Injects\SecurityUserInject;
@@ -19,6 +20,7 @@ trait BaseFormTrait
 	use TranslatorInject;
 	use AccountQueryFactoryInject;
 	use SecurityUserInject;
+	use AccessDeniedSubscriberInject;
 
 	protected bool $disableAccountInput = false;
 	protected bool $csrfProtection = true;
@@ -152,6 +154,11 @@ trait BaseFormTrait
 		}
 
 		$form->addProtection('fcadmin.forms.errors.csrf');
+		$form->onError[] = function (Form $form): void {
+			if ($form->getComponent(Form::ProtectorId)->hasErrors()) {
+				$this->_accessDeniedSubscriber->denied('Neplatny CSRF token formulare.', ['form' => (string) $form->lookupPath(throw: false)]);
+			}
+		};
 	}
 
 	public function getSidePanelSize(): SidePanelSize

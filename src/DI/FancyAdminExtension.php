@@ -63,6 +63,7 @@ use ADT\FancyAdmin\Model\Audit\AuditActor;
 use ADT\DoctrineAuthenticator\DoctrineAuthenticator;
 use ADT\FancyAdmin\Model\Audit\AuditLogger;
 use ADT\FancyAdmin\Model\Audit\ChangeLogAuditSubscriber;
+use ADT\FancyAdmin\Model\Audit\AccessDeniedSubscriber;
 use ADT\FancyAdmin\Model\Entities\Enums\AclResourceNameEnum;
 use ADT\FancyAdmin\Model\Entities\Identity;
 use ADT\FancyAdmin\Model\Entities\Traits\HasPasskeys;
@@ -314,6 +315,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			// Vypnutí validace TLS certifikátu Keycloak serveru — POUZE pro lokální vývoj (self-signed cert)
 			'keycloakVerifySsl' => Expect::bool()->default(true),
 			'passkeyEnabled' => Expect::bool()->default(false),
+			// Zamítnutý přístup (403, neplatný CSRF token) do audit_log - projekt musí mít entitu AuditLog (README 21)
+			'auditAccessDenied' => Expect::bool()->default(false),
 			// Záchranná cesta při vynuceném 2FA: jednorázový kód na e-mail místo tvrdé zdi (README 19.9)
 			'passkeyEmailOtpEnabled' => Expect::bool()->default(true),
 			// Zamknout uživatele přihlášeného jednorázovým kódem na Profil, dokud si nepřidá klíč
@@ -705,6 +708,9 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		//   doctrineLoggable: onLogEntry: [[@fancyAdmin.changeLogAuditSubscriber, logEntry]]
 		$builder->addDefinition($this->prefix('changeLogAuditSubscriber'))
 			->setFactory(ChangeLogAuditSubscriber::class);
+
+		$builder->addDefinition($this->prefix('accessDeniedSubscriber'))
+			->setFactory(AccessDeniedSubscriber::class, ['enabled' => $this->config->auditAccessDenied]);
 
 		// Razitko posledniho prihlaseni na identite - navesuje se samo, viz beforeCompile.
 		// Prepinac k tomu zadny neni zamerne: sloupec `last_login_at` je soucast
@@ -1136,6 +1142,12 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		$authenticatorDef->addSetup('setAbsoluteExpirationCallback', [
 			new Statement('Closure::fromCallable', ['@fancyadmin.sessionMaxDurationCallback']),
 		]);
+
+		if ($this->config->auditAccessDenied) {
+			foreach ($builder->findByType(\Nette\Application\Application::class) as $_applicationDef) {
+				$_applicationDef->addSetup('$onError[]', [[$this->prefix('@accessDeniedSubscriber'), 'onError']]);
+			}
+		}
 
 		if ($this->config->keycloakEnabled) {
 			$fancyAdminDef = $builder->getDefinition($this->prefix('administration'));
