@@ -63,6 +63,9 @@ interface AclRole extends Role, Entity
 	public function getSessionExpirationMinutes(): ?int;
 	public function setSessionExpirationMinutes(?int $sessionExpirationMinutes): static;
 
+	public function getSessionMaxDurationMinutes(): ?int;
+	public function setSessionMaxDurationMinutes(?int $sessionMaxDurationMinutes): static;
+
 	// Zdroje
 	/**
 	 * @return AclResource[]

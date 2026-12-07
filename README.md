@@ -2970,7 +2970,7 @@ sanitizací jako ostatní logy.
 Traity fancyadminu nesou `#[AuditedValue]` na vlastnostech, které vypovídají o identitě
 a oprávněních — `IdentityTrait` (email, username, roles, sso, ssoSub, anonymizedAt,
 anonymizedBy, isActive), `AclRoleTrait` (name, acls, isAdmin, needsSso, needs2fa,
-sessionExpirationMinutes), `AclTrait`, `SsoTrait`, `ProfileTrait`, `PasskeyTrait`.
+sessionExpirationMinutes, sessionMaxDurationMinutes), `AclTrait`, `SsoTrait`, `ProfileTrait`, `PasskeyTrait`.
 Jméno, příjmení, telefon a detaily heslové politiky zůstávají jen v change_logu.
 `ConfigurationTrait` hodnotu do auditu nepouští vůbec — do sloupce se vejde cokoliv
 včetně tajemství a která konfigurace se změnila, řekne identifikace záznamu.
@@ -3404,6 +3404,7 @@ knihovna mezeru má.
 | **8.2.1** jedinečná identita | `Identity`, `ssoSub` je unikátní | Unikátní index na `email`/`username` (trait ho nemá), žádné sdílené účty (organizačně) |
 | **8.2.6** neaktivní účty do 90 dní | `Identity::$lastLoginAt` (sekce 24, razítko posledního přihlášení) | Cron, který účty bez přihlášení 90 dní deaktivuje (`isActive = false`) — knihovna nic nevypíná |
 | **8.2.8** odhlášení po 15 min nečinnosti | Klouzavá expirace session, `AclRole::$sessionExpirationMinutes` | Výchozí `expiration` authenticatoru na `'15 minutes'`, **nebo** `sessionExpirationMinutes = 15` na rolích — pozor, to platí jen u role se zapnutou heslovou politikou (`passwordPolicyEnabled`), jinak se tiše ignoruje |
+| (nad rámec) absolutní délka přihlášení | `AclRole::$sessionMaxDurationMinutes` přes `setAbsoluteExpirationCallback()` z adt/doctrine-authenticator — od přihlášení, aktivita ji neprodlužuje; z více rolí platí nejkratší, nezávisí na heslové politice | Nepovinné: vyplnit na rolích, kde má přihlášení skončit nejpozději po N minutách |
 | **8.3.4** zamčení po max. 10 pokusech na ≥ 30 min | `setLoginAttemptProtection()` z adt/doctrine-authenticator | Zapnout (výchozí je vypnuto) s oknem aspoň `'-30 minutes'`, viz níže mezery |
 | **8.3.6** heslo min. 12 znaků, písmena i číslice | `PasswordPolicy` na roli (délka, třídy znaků), `BreachedPasswordChecker` | Na všech rolích zapnout `passwordPolicyEnabled`, `passwordMinLength = 12`, vyžadovat číslici a písmeno (výchozí minimum je 8) |
 | **8.4.1 / 8.4.2** MFA pro administraci | `needs2fa` (passkey, sekce 19.8), `needsSso` (Keycloak, sekce 18) | `passkeyEnabled: true` a `needs2fa` na všech rolích s přístupem do backoffice; zvážit `passkeyEmailOtpEnabled: false` (kód na e-mail 2FA oslabuje, sekce 19.9) a `passkeyEnrollmentRequired: true`. U SSO je MFA na straně Keycloaku |

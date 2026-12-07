@@ -11,6 +11,7 @@ services:
 	- ADT\DoctrineAuthenticator\OTP\OnetimeTokenService
 	- ADT\FancyAdmin\Model\Security\BreachedPasswordChecker
 	fancyadmin.sessionExpirationCallback: ADT\FancyAdmin\Model\Security\SessionExpirationCallback
+	fancyadmin.sessionMaxDurationCallback: ADT\FancyAdmin\Model\Security\SessionMaxDurationCallback
 
 session:
 	autoStart: false

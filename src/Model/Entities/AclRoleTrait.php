@@ -89,6 +89,12 @@ trait AclRoleTrait
 	#[AuditedValue]
 	protected ?int $sessionExpirationMinutes = null;
 
+	/** Nejdelší přihlášení od jeho vzniku bez ohledu na aktivitu, viz SessionMaxDurationCallback */
+	#[ORM\Column(nullable: true)]
+	#[LoggableProperty]
+	#[AuditedValue]
+	protected ?int $sessionMaxDurationMinutes = null;
+
 	public function __construct()
 	{
 		$this->acls = new ArrayCollection();
@@ -248,6 +254,17 @@ trait AclRoleTrait
 	public function setSessionExpirationMinutes(?int $sessionExpirationMinutes): static
 	{
 		$this->sessionExpirationMinutes = $sessionExpirationMinutes;
+		return $this;
+	}
+
+	public function getSessionMaxDurationMinutes(): ?int
+	{
+		return $this->sessionMaxDurationMinutes;
+	}
+
+	public function setSessionMaxDurationMinutes(?int $sessionMaxDurationMinutes): static
+	{
+		$this->sessionMaxDurationMinutes = $sessionMaxDurationMinutes;
 		return $this;
 	}
 

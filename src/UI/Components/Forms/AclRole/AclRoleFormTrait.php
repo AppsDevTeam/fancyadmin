@@ -68,6 +68,10 @@ trait AclRoleFormTrait
 			->setNullable()
 			->addRule($form::Min, 'fcadmin.forms.aclRole.errors.sessionExpirationMinutes', 1);
 
+		$form->addInteger('sessionMaxDurationMinutes', 'fcadmin.forms.aclRole.sessionMaxDurationMinutes')
+			->setNullable()
+			->addRule($form::Min, 'fcadmin.forms.aclRole.errors.sessionMaxDurationMinutes', 1);
+
 		$form->addSubmit('submit', 'fcadmin.forms.aclRole.submit');
 	}
 
