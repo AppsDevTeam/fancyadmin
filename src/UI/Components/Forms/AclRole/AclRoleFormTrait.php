@@ -5,8 +5,10 @@ namespace ADT\FancyAdmin\UI\Components\Forms\AclRole;
 use ADT\FancyAdmin\DI\Injects\EntityManagerInject;
 use ADT\FancyAdmin\DI\Injects\AclRoleQueryFactoryInject;
 use ADT\FancyAdmin\DI\Injects\FancyAdminInject;
+use ADT\FancyAdmin\DI\Injects\SecurityUserInject;
 use ADT\FancyAdmin\Model\Entities\AclRole;
 use ADT\FancyAdmin\Model\Entities\Enums\AclRoleTypeEnum;
+use ADT\FancyAdmin\Model\Security\PrivilegeCeiling;
 use ADT\Forms\Form;
 use Exception;
 
@@ -18,6 +20,7 @@ trait AclRoleFormTrait
 	use EntityManagerInject;
 	use AclRoleQueryFactoryInject;
 	use FancyAdminInject;
+	use SecurityUserInject;
 	
 	/**
 	 * @throws Exception
@@ -34,7 +37,10 @@ trait AclRoleFormTrait
 			->setPrompt('---')
 			->setRequired();
 
-		$form->addCheckbox('isAdmin', 'fcadmin.forms.aclRole.isAdmin');
+		// Bez pole se příznak při uložení nemění - administrátorskou roli smí založit jen administrátor
+		if ($this->_securityUser->isAdmin()) {
+			$form->addCheckbox('isAdmin', 'fcadmin.forms.aclRole.isAdmin');
+		}
 
 		if ($this->_fancyAdmin->isPasskeyEnabled()) {
 			$form->addCheckbox('needs2fa', 'fcadmin.forms.aclRole.needs2fa');
@@ -72,6 +78,13 @@ trait AclRoleFormTrait
 
 	public function validateForm(?AclRole $entity, array $inputs, Form $form): void
 	{
+		// Roli s oprávněními, která volající sám nemá, nesmí měnit (oslabit 2FA nebo politiku hesel
+		// administrátorské role, přejmenovat ji)
+		if ($entity && !$entity->isNew() && !new PrivilegeCeiling($this->_securityUser, $this->_fancyAdmin)->canGrantRole($entity)) {
+			$form->addError('fcadmin.forms.aclRole.errors.notAllowed');
+			return;
+		}
+
 		$query = $this->_aclRoleQueryFactory->create()
 			->disableSecurityFilter()
 			->byName($inputs['name']);

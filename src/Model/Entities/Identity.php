@@ -97,6 +97,13 @@ interface Identity extends DoctrineAuthenticatorIdentity, IsActiveInterface, Ent
 	/** @return array<TAclRole> */
 	public function getRoles(): array;
 
+	/**
+	 * Role přidělené přímo identitě, bez rolí profilů.
+	 *
+	 * @return array<TAclRole>
+	 */
+	public function getOwnRoles(): array;
+
 	public function addRole(AclRole $role): static;
 
 	/** @return array<TProfile> */

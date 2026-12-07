@@ -44,7 +44,8 @@
   },
   "require-dev": {
     "nette/tester": "^2.5",
-    "guzzlehttp/guzzle": "^7.0 || ^8.0.1"
+    "guzzlehttp/guzzle": "^7.0 || ^8.0.1",
+    "firebase/php-jwt": "^6.10 || ^7.0"
   },
   "scripts": {
     "test": "tester -C tests"

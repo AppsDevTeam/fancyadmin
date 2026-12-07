@@ -44,12 +44,13 @@ final class PasskeyLoginHost extends Control
 }
 
 
-function identity(string $email, ?string $context, ?string $ssoSub = null): TestIdentity
+function identity(string $email, ?string $context, ?string $ssoSub = null, ?TestSso $sso = null): TestIdentity
 {
 	return new TestIdentity()
 		->setEmail($email)
 		->setContext($context)
-		->setSsoSub($ssoSub);
+		->setSsoSub($ssoSub)
+		->setSso($sso);
 }
 
 function createKeycloak(array $identities, string $context, TestEntityManager $em): Keycloak
@@ -70,7 +71,16 @@ function createKeycloak(array $identities, string $context, TestEntityManager $e
 
 function authentication(string $email, string $sub = 'sub-novy'): KeycloakAuthentication
 {
-	return new KeycloakAuthentication('access', 'refresh', 300, 1800, ['sub' => $sub, 'email' => $email]);
+	return new KeycloakAuthentication('access', 'refresh', 300, 1800, ['sub' => $sub, 'email' => $email, 'email_verified' => true]);
+}
+
+/** SSO instance Keycloaku z KeycloakFactory (instance 'default') v repozitari entity manageru */
+function sso(TestEntityManager $em): TestSso
+{
+	$sso = new TestSso()->setId(1);
+	$em->getRepository(TestSso::class)->entities[] = $sso;
+
+	return $sso;
 }
 
 
@@ -97,8 +107,9 @@ test('identita z ciziho kontextu se pri kontrole SSO nenajde', function () {
 
 test('Keycloak paruje e-mailem jen identitu ze sveho kontextu', function () {
 	$em = new TestEntityManager([TestIdentity::class, TestSso::class]);
-	$paydroid = identity('jan@example.com', 'paydroid');
-	$cashdesk = identity('jan@example.com', 'cashdesk');
+	$sso = sso($em);
+	$paydroid = identity('jan@example.com', 'paydroid', sso: $sso);
+	$cashdesk = identity('jan@example.com', 'cashdesk', sso: $sso);
 
 	createKeycloak([$paydroid, $cashdesk], 'cashdesk', $em)->loginUser(authentication('jan@example.com'));
 
@@ -109,7 +120,7 @@ test('Keycloak paruje e-mailem jen identitu ze sveho kontextu', function () {
 
 test('Keycloak nezalozi identitu do ciziho kontextu, ani kdyz e-mail existuje jinde', function () {
 	$em = new TestEntityManager([TestIdentity::class, TestSso::class]);
-	$paydroid = identity('jan@example.com', 'paydroid');
+	$paydroid = identity('jan@example.com', 'paydroid', sso: sso($em));
 
 	Assert::exception(
 		fn() => createKeycloak([$paydroid], 'cashdesk', $em)->loginUser(authentication('jan@example.com')),
@@ -121,6 +132,7 @@ test('Keycloak nezalozi identitu do ciziho kontextu, ani kdyz e-mail existuje ji
 
 test('automaticky zalozena identita dostane kontext aplikace', function () {
 	$em = new TestEntityManager([TestIdentity::class, TestSso::class]);
+	sso($em);
 
 	createKeycloak([], 'cashdesk', $em)->loginUser(authentication('jan@example.com'), autoRegister: true);
 

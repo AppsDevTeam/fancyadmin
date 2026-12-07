@@ -217,3 +217,15 @@ test('parametry zkusebniho pruchodu', function () {
 	Assert::same('ssoTest', Keycloak::SSO_TEST_PARAM);
 	Assert::same('ok', Keycloak::SSO_TEST_OK);
 });
+
+
+test('nonce se uklada ke state a posila v prihlasovaci URL', function () {
+	$session = new TestSession();
+	$keycloak = KeycloakFactory::create($session);
+
+	parse_str((string) parse_url($keycloak->getLoginUrl('/objednavky'), PHP_URL_QUERY), $query);
+
+	$entry = authStates($session)[$query['state']];
+	Assert::match('#^[A-Za-z0-9_-]{16,}$#', $entry['nonce']);
+	Assert::same($entry['nonce'], $query['nonce']);
+});

@@ -11,6 +11,8 @@ use ADT\FancyAdmin\Model\FancyAdmin;
 use ADT\FancyAdmin\Model\Queries\Factories\AclRoleQueryFactory;
 use ADT\FancyAdmin\Model\Queries\Factories\IdentityQueryFactory;
 use ADT\FancyAdmin\Model\Security\SecurityUser;
+use Firebase\JWT\BeforeValidException;
+use Firebase\JWT\ExpiredException;
 use Firebase\JWT\JWK;
 use Firebase\JWT\JWT;
 use GuzzleHttp\Client;
@@ -148,10 +150,11 @@ class Keycloak
 	 */
 	private function getAuthorizationUrl(?string $backRedirect, ?string $loginHint, array $extraParameters): string
 	{
-		[$state, $codeChallenge] = $this->createAuthState($backRedirect);
+		[$state, $codeChallenge, $nonce] = $this->createAuthState($backRedirect);
 
 		$parameters = [
 			'state' => $state,
+			'nonce' => $nonce,
 			'client_id' => $this->clientId,
 			'response_type' => 'code',
 			'redirect_uri' => $this->getAuthRedirectUri(),
@@ -303,6 +306,8 @@ class Keycloak
 	{
 		$state = bin2hex(random_bytes(16));
 		$codeVerifier = self::base64UrlEncode(random_bytes(32));
+		// Váže id_token na tento request - jinak by šel podstrčit token z jiného přihlášení
+		$nonce = self::base64UrlEncode(random_bytes(16));
 
 		$section = $this->session->getSection(KeycloakSessionSection::SECTION_NAME);
 		$states = $section->get(KeycloakSessionSection::AUTH_STATES) ?? [];
@@ -313,6 +318,7 @@ class Keycloak
 
 		$states[$state] = [
 			'verifier' => $codeVerifier,
+			'nonce' => $nonce,
 			'backRedirect' => $backRedirect,
 			'instance' => $this->instanceName,
 			'time' => time(),
@@ -322,7 +328,7 @@ class Keycloak
 		];
 		$section->set(KeycloakSessionSection::AUTH_STATES, $states);
 
-		return [$state, self::base64UrlEncode(hash('sha256', $codeVerifier, true))];
+		return [$state, self::base64UrlEncode(hash('sha256', $codeVerifier, true)), $nonce];
 	}
 
 	/**
@@ -423,7 +429,7 @@ class Keycloak
 	 * $codeVerifier musí odpovídat code_challenge z autorizačního requestu
 	 * (viz createAuthState/consumeAuthState).
 	 */
-	public function checkSessionValidity(string $code, ?string $redirectUri = null, ?string $codeVerifier = null): ?KeycloakAuthentication
+	public function checkSessionValidity(string $code, ?string $redirectUri = null, ?string $codeVerifier = null, ?string $nonce = null): ?KeycloakAuthentication
 	{
 		$redirectUri ??= $this->getAuthRedirectUri();
 
@@ -447,13 +453,17 @@ class Keycloak
 				]
 			);
 
-			return $this->processAuthResponse($response);
+			return $this->processAuthResponse($response, $nonce);
 		} catch (RequestException $e) {
 			return null;
 		}
 	}
 
-	private function processAuthResponse(ResponseInterface $response): ?KeycloakAuthentication
+	/**
+	 * $nonce jen u výměny authorization code (nonce autorizačního requestu); refresh token nonce
+	 * neověřuje.
+	 */
+	private function processAuthResponse(ResponseInterface $response, ?string $nonce = null): ?KeycloakAuthentication
 	{
 		$body = (string) $response->getBody();
 
@@ -463,14 +473,24 @@ class Keycloak
 			return null;
 		}
 
-		$userInfo = $this->getUserInfo($data['access_token']);
-
-		// Fallback: pokud getUserInfo HTTP call selhal, zkusíme dekódovat id_token
-		if (empty($userInfo) && !empty($data['id_token'])) {
-			$userInfo = $this->decodeIdToken($data['id_token']);
+		// id_token se bez ověření nepoužije nikdy (SEC-007). Neplatný = podvržená odpověď token
+		// endpointu, přihlášení se odmítne. Bez firebase/php-jwt ověřit nejde, zbývá userinfo.
+		$idTokenClaims = null;
+		if (!empty($data['id_token']) && class_exists(JWT::class)) {
+			$idTokenClaims = $this->verifyIdToken($data['id_token'], $nonce);
+			if ($idTokenClaims === null) {
+				return null;
+			}
 		}
 
+		$userInfo = $this->getUserInfo($data['access_token']) ?: $idTokenClaims;
+
 		if (empty($userInfo)) {
+			return null;
+		}
+
+		// userinfo musí patřit stejnému uživateli jako id_token (OIDC Core 5.3.2)
+		if ($idTokenClaims !== null && ($userInfo['sub'] ?? null) !== ($idTokenClaims['sub'] ?? null)) {
 			return null;
 		}
 
@@ -485,48 +505,74 @@ class Keycloak
 	}
 
 	/**
-	 * Dekóduje payload z JWT id_token jako fallback pro getUserInfo.
-	 * Nevaliduje podpis – slouží pouze pro extrakci user claims v případě,
-	 * kdy /userinfo endpoint není dostupný.
+	 * Ověří id_token podle OIDC Core 3.1.3.7: podpis proti JWKS realmu, exp/iat (JWT::decode),
+	 * iss, aud (a azp u více audiencí) a nonce autorizačního requestu. Vrací claims, nebo null.
 	 */
-	private function decodeIdToken(string $idToken): ?array
+	private function verifyIdToken(string $idToken, ?string $nonce): ?array
 	{
-		try {
-			$parts = explode('.', $idToken);
-			if (count($parts) !== 3) {
-				return null;
-			}
-
-			$payload = base64_decode(strtr($parts[1], '-_', '+/'));
-
-			return Json::decode($payload, true);
-		} catch (\Exception $e) {
+		$claims = $this->decodeAndVerifySignature($idToken, leeway: 60);
+		if ($claims === null) {
 			return null;
 		}
+
+		if (!in_array($claims['iss'] ?? null, $this->getAllowedIssuers(), true)) {
+			return null;
+		}
+
+		$audience = (array) ($claims['aud'] ?? []);
+		if (!in_array($this->clientId, $audience, true)) {
+			return null;
+		}
+		if (count($audience) > 1 && ($claims['azp'] ?? null) !== $this->clientId) {
+			return null;
+		}
+
+		if ($nonce !== null && !hash_equals($nonce, (string) ($claims['nonce'] ?? ''))) {
+			return null;
+		}
+
+		return $claims;
+	}
+
+	/**
+	 * Issuer realmu - token může nést veřejnou (hostUrl) i interní (baseUrl) variantu.
+	 *
+	 * @return list<string>
+	 */
+	private function getAllowedIssuers(): array
+	{
+		return [
+			rtrim($this->hostUrl, '/') . "/realms/$this->realm",
+			rtrim($this->baseUrl, '/') . "/realms/$this->realm",
+		];
 	}
 
 	/**
 	 * Přihlásí uživatele na základě Keycloak autentizace.
-	 * Uživatel musí již existovat v lokální databázi.
-	 */
-	/**
-	 * Uživatele hledá **přednostně podle claimu `sub`**, teprve pak podle e-mailu.
 	 *
-	 * `sub` je u poskytovatele identity stabilní, kdežto e-mail je měnitelný na obou stranách
-	 * — jakmile se rozejdou, uživatel se nepřihlásí. Dokud ale `ssoSub` u identity nemáme
-	 * (uživatelé založení před jeho zavedením nebo mimo SSO), je e-mail jediné, podle čeho
-	 * jde spárovat. Po takovém přihlášení si `sub` rovnou uložíme, takže každá identita
-	 * přejde na stabilní párování při svém prvním přihlášení a e-mailová větev postupně
-	 * přestane být potřeba.
+	 * Párovat se smí jen identita, která se přihlašuje přes tuto SSO instanci (identity.sso) -
+	 * jinak by se kdokoli s účtem v jakémkoli realmu zapojené instance přihlásil za heslového
+	 * uživatele nebo administrátora se stejným e-mailem (SEC-001).
+	 *
+	 * Přednostně podle claimu `sub`, který je u poskytovatele identity stabilní. E-mail jen pro
+	 * identitu, která `sub` ještě nemá (uživatelé založení před jeho zavedením nebo mimo SSO), a jen
+	 * ověřený poskytovatelem (`email_verified`) - neověřený e-mail si může v realmu nastavit kdokoli.
+	 * Po takovém přihlášení se `sub` uloží a příští přihlášení jde stabilní cestou.
 	 */
 	public function loginUser(KeycloakAuthentication $keycloakAuthentication, bool $autoRegister = false): void
 	{
 		$userInfo = $keycloakAuthentication->getUserInfo();
 		$ssoSub = $userInfo['sub'] ?? null;
 		$email = $userInfo['email'] ?? null;
+		$emailVerified = ($userInfo['email_verified'] ?? false) === true;
+
+		$sso = $this->findSsoEntity();
+		if ($sso === null) {
+			throw new \Nette\Security\AuthenticationException('SSO instance not found.');
+		}
 
 		$identity = $ssoSub
-			? $this->identityQueryFactory->create()->bySsoSub($ssoSub)->fetchOneOrNull()
+			? $this->identityQueryFactory->create()->disableSecurityFilter()->disableAccountFilter()->bySsoSub($ssoSub)->fetchOneOrNull()
 			: null;
 
 		if ($identity === null) {
@@ -534,20 +580,31 @@ class Keycloak
 				throw new \Nette\Security\AuthenticationException('Keycloak user has neither a known sub nor an email.');
 			}
 
+			if (!$emailVerified) {
+				throw new \Nette\Security\AuthenticationException('Keycloak email is not verified.');
+			}
+
 			$identity = $this->identityQueryFactory->create()
+				->disableSecurityFilter()
+				->disableAccountFilter()
 				->byEmail($email)
 				->byContext($this->fancyAdmin->getContext())
 				->fetchOneOrNull();
+
+			// Identita už spárovaná s jiným uživatelem poskytovatele
+			if ($identity !== null && $identity->getSsoSub() !== null && $identity->getSsoSub() !== $ssoSub) {
+				throw new \Nette\Security\AuthenticationException('Identity is paired with another SSO user.');
+			}
 		}
 
 		if ($identity === null) {
-            if ($autoRegister) {
-                $identity = $this->createIdentity($userInfo);
-            } else {
-			    throw new \Nette\Security\AuthenticationException('User not found in application.');
-            }
+			if (!$autoRegister) {
+				throw new \Nette\Security\AuthenticationException('User not found in application.');
+			}
+			$identity = $this->createIdentity($userInfo);
+		} elseif ($identity->getSso()?->getId() !== $sso->getId()) {
+			throw new \Nette\Security\AuthenticationException('Identity does not sign in through this SSO instance.');
 		} elseif ($ssoSub && $identity->getSsoSub() === null) {
-			// Spárováno e-mailem - `sub` doplníme, ať příští přihlášení jde stabilní cestou.
 			$identity->setSsoSub($ssoSub);
 			$this->em->flush();
 		}
@@ -787,11 +844,7 @@ class Keycloak
 		}
 
 		// iss — issuer realmu; token může nést public (hostUrl) i interní (baseUrl) variantu
-		$allowedIssuers = [
-			rtrim($this->hostUrl, '/') . "/realms/$this->realm",
-			rtrim($this->baseUrl, '/') . "/realms/$this->realm",
-		];
-		if (!in_array($claims['iss'] ?? null, $allowedIssuers, true)) {
+		if (!in_array($claims['iss'] ?? null, $this->getAllowedIssuers(), true)) {
 			return null;
 		}
 
@@ -829,7 +882,20 @@ class Keycloak
 	 * Ověří podpis JWT proti JWKS realmu a vrátí claims jako pole.
 	 * Při selhání (např. rotace podpisových klíčů v KC) jednou obnoví JWKS cache a zkusí znovu.
 	 */
-	private function decodeAndVerifySignature(string $jwt, ?string &$typHeader = null): ?array
+	private function decodeAndVerifySignature(string $jwt, ?string &$typHeader = null, int $leeway = 0): ?array
+	{
+		// Leeway je v knihovně statický - nastaví se jen na dobu dekódování, ať nezmění jiné použití
+		$previousLeeway = JWT::$leeway;
+		JWT::$leeway = max($previousLeeway, $leeway);
+
+		try {
+			return $this->decodeAndVerifySignatureWithRetry($jwt, $typHeader);
+		} finally {
+			JWT::$leeway = $previousLeeway;
+		}
+	}
+
+	private function decodeAndVerifySignatureWithRetry(string $jwt, ?string &$typHeader): ?array
 	{
 		foreach ([false, true] as $forceRefresh) {
 			try {
@@ -843,6 +909,9 @@ class Keycloak
 
 				// převod vnořených stdClass (events apod.) na pole
 				return Json::decode(Json::encode($decoded), true);
+			} catch (ExpiredException | BeforeValidException) {
+				// Platnost tokenu nové klíče nezmění - jinak by každý prošlý token stahoval JWKS znovu
+				return null;
 			} catch (\Throwable $e) {
 				if ($forceRefresh) {
 					return null;

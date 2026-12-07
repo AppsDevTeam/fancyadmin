@@ -9,11 +9,13 @@ use ADT\FancyAdmin\DI\Injects\FancyAdminInject;
 use ADT\FancyAdmin\DI\Injects\IdentityQueryFactoryInject;
 use ADT\FancyAdmin\DI\Injects\MailerInject;
 use ADT\FancyAdmin\DI\Injects\ProfileQueryFactoryInject;
+use ADT\FancyAdmin\DI\Injects\SecurityUserInject;
 use ADT\FancyAdmin\Model\Entities\AclRole;
 use ADT\FancyAdmin\Model\Entities\Enums\AclRoleTypeEnum;
 use ADT\FancyAdmin\Model\Entities\Identity;
 use ADT\FancyAdmin\Model\Entities\Profile;
 use ADT\FancyAdmin\Model\Entities\Sso;
+use ADT\FancyAdmin\Model\Security\PrivilegeCeiling;
 use ADT\Forms\DynamicContainer;
 use ADT\Forms\Form;
 use ADT\Forms\Section;
@@ -36,6 +38,10 @@ trait IdentityProfileFormTrait
 	use IsActiveFormField;
 	use ProfileQueryFactoryInject;
 	use FancyAdminInject;
+	use SecurityUserInject;
+
+	/** @var array<int, AclRole> role nabízené ve formuláři podle id, viz addRoles() */
+	private array $offeredRoles = [];
 
 	abstract protected function addProfileFields(Form|StaticContainer $form, ?Profile $profile, array $roles): void;
 	abstract protected function addIdentityFields(Form|StaticContainer $form, ?Identity $identity, array $roles): void;
@@ -56,7 +62,7 @@ trait IdentityProfileFormTrait
 					$this->addBasicIdentityFields($container, $isEdit);
 				});
 			} else {
-				$this->addBasicIdentityFields($form, $isEdit);
+				$this->addBasicIdentityFields($form, $isEdit, isProfile: false);
 			}
 
 			if ($isEdit || $primaryEl['email']->getValue()) {
@@ -153,7 +159,7 @@ trait IdentityProfileFormTrait
 		});
 	}
 
-	protected function addBasicIdentityFields(Container $container, bool $isEdit): void
+	protected function addBasicIdentityFields(Container $container, bool $isEdit, bool $isProfile = true): void
 	{
 		$container->addEmail('email', 'fcadmin.forms.user.labels.email')
 			->setRequired(true);
@@ -164,7 +170,14 @@ trait IdentityProfileFormTrait
 				$this->redrawControl($this->getName());
 			};
 
-		if (!$isEdit && $this->_identityQueryFactory->create()->byEmail($container['email']->getValue())->byContext($this->_fancyAdmin->getContext())->fetchOneOrNull()) {
+		// Identita je globální: v backoffice se hledá i mimo to, co volající vidí, jinak by vznikla druhá
+		// identita se stejným e-mailem a přihlášení obou by padalo (SEC-008). Profil existující identitu
+		// připojí (ProfileFormTrait::initEntity()), tam je chyba jen pro identitu už v účtu.
+		$existingQuery = $this->_identityQueryFactory->create();
+		if (!$isProfile) {
+			$existingQuery->disableSecurityFilter()->disableAccountFilter();
+		}
+		if (!$isEdit && $existingQuery->byEmail($container['email']->getValue())->byContext($this->_fancyAdmin->getContext())->fetchOneOrNull()) {
 			$container['email']->addError('fcadmin.forms.user.errors.userAlreadyExists');
 		}
 
@@ -202,8 +215,15 @@ trait IdentityProfileFormTrait
 	 */
 	protected function addRoles(Container $container, array $roles, bool $required): void
 	{
+		// Nabízí se, co volající smí přidělit, a co už upravovaná entita má - jinak by formulář
+		// s vyšší rolí nešel ani otevřít; změnu takové role odmítne validateRoleChanges()
+		$assigned = $this->getAssignedRoleIds();
+		$ceiling = $this->getPrivilegeCeiling();
+		$roles = array_filter($roles, fn(AclRole $role): bool => isset($assigned[$role->getId()]) || $ceiling->canGrantRole($role));
+
 		$rolePairs = [];
 		foreach ($roles as $_aclRole) {
+			$this->offeredRoles[$_aclRole->getId()] = $_aclRole;
 			$rolePairs[$_aclRole->getId()] = $_aclRole->getName();
 		}
 		$container->addMultiSelect('roles', 'fcadmin.forms.user.labels.role', $rolePairs)
@@ -257,6 +277,28 @@ trait IdentityProfileFormTrait
 
 	protected function validateForm(Form $form): void
 	{
+		$entity = $this->getEntity();
+		$identity = $entity instanceof Profile ? $entity->getIdentity() : $entity;
+
+		if ($identity instanceof Identity && !$identity->isNew()) {
+			// Uživatele s oprávněními, která volající sám nemá, nesmí měnit vůbec - ani jméno, aktivitu
+			// nebo SSO (SEC-002)
+			if (!$this->getPrivilegeCeiling()->canActAs($identity)) {
+				$form->addError('fcadmin.forms.user.errors.notAllowed');
+				return;
+			}
+
+			// E-mail je přihlašovací identifikátor: jeho změnou by správce převzal účet přes obnovu
+			// hesla (SEC-003). Pole je jen readonly, server proto hodnotu kontroluje sám.
+			$emailControl = $entity instanceof Profile ? $form['identity']['email'] : $form['email'];
+			if ($emailControl->getValue() !== $identity->getEmail()) {
+				$emailControl->addError('fcadmin.forms.user.errors.emailChange');
+				return;
+			}
+		}
+
+		$this->validateRoleChanges($form, $entity);
+
 		if (!isset($form['profiles'])) {
 			return;
 		}
@@ -265,6 +307,76 @@ trait IdentityProfileFormTrait
 		if (!$hasProfiles && !$form['roles']->getValue()) {
 			$form['roles']->addError('Role je povinná, pokud není přidaný žádný profil.');
 		}
+	}
+
+	/**
+	 * Přidat i odebrat smí volající jen role, které sám smí přidělit - i při smazání celého profilu.
+	 */
+	private function validateRoleChanges(Form $form, Identity|Profile|null $entity): void
+	{
+		$changes = [];
+		if (isset($form['roles'])) {
+			$oldRoles = match (true) {
+				$entity instanceof Identity => $entity->getOwnRoles(),
+				$entity instanceof Profile => $entity->getRoles(),
+				default => [],
+			};
+			$changes[] = [$form['roles'], $oldRoles, $form['roles']->getValue()];
+		}
+
+		if (isset($form['profiles']) && $entity instanceof Identity) {
+			$profiles = $entity->getProfiles();
+			foreach ($form['profiles']->getContainers() as $name => $container) {
+				$changes[] = [$container['roles'], isset($profiles[$name]) ? $profiles[$name]->getRoles() : [], $container['roles']->getValue()];
+				unset($profiles[$name]);
+			}
+			foreach ($profiles as $removedProfile) {
+				$changes[] = [$form, $removedProfile->getRoles(), []];
+			}
+		}
+
+		$ceiling = $this->getPrivilegeCeiling();
+		foreach ($changes as [$control, $oldRoles, $newRoleIds]) {
+			$known = $this->offeredRoles;
+			foreach ($oldRoles as $role) {
+				$known[$role->getId()] = $role;
+			}
+			$oldRoleIds = array_map(fn(AclRole $role): int => $role->getId(), $oldRoles);
+			$changedIds = array_merge(array_diff($newRoleIds, $oldRoleIds), array_diff($oldRoleIds, $newRoleIds));
+
+			foreach ($changedIds as $roleId) {
+				// Role mimo nabídku formulář nepřijme - kdyby přece, bere se jako nepřidělitelná
+				if (!isset($known[$roleId]) || !$ceiling->canGrantRole($known[$roleId])) {
+					$control->addError('fcadmin.forms.user.errors.roleNotAllowed');
+					break;
+				}
+			}
+		}
+	}
+
+	/**
+	 * @return array<int, true> role upravované identity (i ze všech jejích profilů) nebo profilu
+	 */
+	private function getAssignedRoleIds(): array
+	{
+		$entity = $this->getEntity();
+		$roles = match (true) {
+			$entity instanceof Identity => PrivilegeCeiling::getAllRoles($entity),
+			$entity instanceof Profile => $entity->getRoles(),
+			default => [],
+		};
+
+		$ids = [];
+		foreach ($roles as $role) {
+			$ids[$role->getId()] = true;
+		}
+
+		return $ids;
+	}
+
+	private function getPrivilegeCeiling(): PrivilegeCeiling
+	{
+		return new PrivilegeCeiling($this->_securityUser, $this->_fancyAdmin);
 	}
 
 	protected function getIdentityRoles(?string $context): array

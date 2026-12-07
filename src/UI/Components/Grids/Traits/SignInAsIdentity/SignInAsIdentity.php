@@ -3,12 +3,13 @@
 namespace ADT\FancyAdmin\UI\Components\Grids\Traits\SignInAsIdentity;
 
 use ADT\DoctrineAuthenticator\OTP\OnetimeTokenService;
+use ADT\FancyAdmin\DI\Injects\FancyAdminInject;
 use ADT\FancyAdmin\DI\Injects\OnetimeTokenServiceInject;
 use ADT\FancyAdmin\DI\Injects\SecurityUserInject;
-use ADT\FancyAdmin\Model\Entities\AclRole;
 use ADT\FancyAdmin\Model\Entities\Enums\AclResourceNameEnum;
 use ADT\FancyAdmin\Model\Entities\Identity;
 use ADT\FancyAdmin\Model\Entities\Traits\HasIdentity;
+use ADT\FancyAdmin\Model\Security\PrivilegeCeiling;
 use ADT\FancyAdmin\Model\Services\OnetimeTokenTypeEnum;
 use ADT\FancyAdmin\UI\Components\ControlTrait;
 use Nette\Http\IResponse;
@@ -17,6 +18,7 @@ use Nette\Utils\Html;
 trait SignInAsIdentity
 {
 	use ControlTrait;
+	use FancyAdminInject;
 	use OnetimeTokenServiceInject;
 	use SecurityUserInject;
 
@@ -57,24 +59,11 @@ trait SignInAsIdentity
 			$this->error();
 		}
 		// Pravo signAs muze mit i role bez is_admin (podpora, ktera se prihlasuje jako zakaznik) -
-		// prihlaseni za administratora by z ni udelalo administratora
-		if ($this->hasAdminRole($hasIdentity->getIdentity()) && !$this->_securityUser->isAdmin()) {
+		// prihlaseni za identitu s opravnenimi, ktera sama nema, by ji o ne rozsirilo
+		if (!new PrivilegeCeiling($this->_securityUser, $this->_fancyAdmin)->canActAs($hasIdentity->getIdentity())) {
 			$this->error(httpCode: IResponse::S403_Forbidden);
 		}
 		$this->createSignAsIdentityLink($hasIdentity->getIdentity());
-	}
-
-	/**
-	 * Role identity i ze vsech jejich profilu, ne jen z aktualniho jako Identity::getRoles().
-	 */
-	private function hasAdminRole(Identity $identity): bool
-	{
-		$roles = $identity->getRoles();
-		foreach ($identity->getProfiles() as $profile) {
-			$roles = array_merge($roles, $profile->getRoles());
-		}
-
-		return array_any($roles, fn(AclRole $role): bool => $role->getIsAdmin());
 	}
 
 	protected function createSignAsIdentityLink(Identity $identity): never
