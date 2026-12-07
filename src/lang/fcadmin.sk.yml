@@ -547,6 +547,7 @@ presenters:
       todo: Úlohy
       notifications: Notifikácie
       chat: Chat
+      invalidateOtherTokens: Po použití kódu alebo odkazu zneplatniť ostatné kódy a odkazy používateľa
 
   apiKeys:
     title: API kľúče
