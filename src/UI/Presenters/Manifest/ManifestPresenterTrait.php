@@ -3,8 +3,8 @@
 namespace ADT\FancyAdmin\UI\Presenters\Manifest;
 
 use ADT\FancyAdmin\DI\Injects\FancyAdminInject;
-use Contributte\Application\Response\StringResponse;
 use JetBrains\PhpStorm\NoReturn;
+use Nette\Application\Responses\TextResponse;
 use Nette\Utils\Json;
 
 /**
@@ -19,10 +19,7 @@ trait ManifestPresenterTrait
 	#[NoReturn]
 	public function actionDefault(): void
 	{
-		$this->sendResponse(new StringResponse(
-			Json::encode($this->_fancyAdmin->createWebManifest(), pretty: true),
-			'manifest.webmanifest',
-			'application/manifest+json',
-		));
+		$this->getHttpResponse()->setContentType('application/manifest+json', 'utf-8');
+		$this->sendResponse(new TextResponse(Json::encode($this->_fancyAdmin->createWebManifest(), pretty: true)));
 	}
 }
