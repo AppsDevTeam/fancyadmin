@@ -30,7 +30,7 @@
     "adt/doctrine-loggable": "^4.4",
     "adt/log-sanitizer": "^1.2",
     "lbuchs/webauthn": "^2.2",
-    "adt/doctrine-anonymization": "^0.3 || ^0.4",
+    "adt/doctrine-anonymization": "^0.3 || ^0.4 || ^0.5",
     "adt/ai-chat": "^1.1"
   },
   "suggest": {
