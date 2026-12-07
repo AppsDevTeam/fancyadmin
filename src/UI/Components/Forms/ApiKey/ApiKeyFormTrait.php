@@ -90,7 +90,8 @@ trait ApiKeyFormTrait
 		if ($rawKey !== null) {
 			// klíč jde uživateli ukázat jen teď, v databázi zůstává pouze otisk
 			$this->getPresenter()->flashMessageInfo(
-				$this->getTranslator()->translate('fcadmin.presenters.apiKeys.messages.created', ['key' => $rawKey])
+				'fcadmin.presenters.apiKeys.messages.created',
+				parameters: ['key' => $rawKey]
 			);
 		}
 	}

@@ -63,7 +63,8 @@ trait AiMcpTokenFormTrait
 		if ($rawToken !== null) {
 			// token jde uživateli ukázat jen teď, v databázi zůstává pouze otisk
 			$this->getPresenter()->flashMessageInfo(
-				$this->getTranslator()->translate('fcadmin.presenters.aiMcpTokens.messages.created', ['token' => $rawToken])
+				'fcadmin.presenters.aiMcpTokens.messages.created',
+				parameters: ['token' => $rawToken]
 			);
 		}
 	}

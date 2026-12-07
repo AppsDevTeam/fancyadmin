@@ -63,3 +63,23 @@ test('parametr z Nette\Utils\Html projde beze zmeny, cislo zustane cislem', func
 	Assert::same('Token byl vytvořen:<br><code><b>x</b></code>', $html);
 	Assert::same('Test SSO selhal: 3', (string) FlashMessageHtml::create($translator, 'fcadmin.sso.testFailed', ['error' => 3]));
 });
+
+
+test('flash z prekladu s HTML dostane klic, ne hotovy text (jinak by se znacky vypsaly jako text)', function () {
+	$translations = Symfony\Component\Yaml\Yaml::parseFile(__DIR__ . '/../src/lang/fcadmin.cs.yml');
+	$offending = [];
+	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../src', FilesystemIterator::SKIP_DOTS));
+	foreach ($files as $file) {
+		if ($file->getExtension() !== 'php') {
+			continue;
+		}
+		preg_match_all('#flashMessage\w*\(\s*\$this->(?:getTranslator\(\)|_translator)->translate\(\s*\'fcadmin\.([\w.]+)\'#', file_get_contents((string) $file), $matches);
+		foreach ($matches[1] as $key) {
+			$translation = array_reduce(explode('.', $key), fn($node, $part) => is_array($node) ? ($node[$part] ?? null) : null, $translations);
+			if (is_string($translation) && str_contains($translation, '<')) {
+				$offending[] = basename((string) $file) . ': fcadmin.' . $key;
+			}
+		}
+	}
+	Assert::same([], $offending);
+});
