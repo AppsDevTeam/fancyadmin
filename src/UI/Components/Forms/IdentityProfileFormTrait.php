@@ -4,12 +4,14 @@ namespace ADT\FancyAdmin\UI\Components\Forms;
 
 use ADT\DoctrineAuthenticator\OTP\OnetimeToken;
 use ADT\FancyAdmin\DI\Injects\AclRoleQueryFactoryInject;
+use ADT\FancyAdmin\DI\Injects\AdminActionAuditInject;
 use ADT\FancyAdmin\DI\Injects\EntityManagerInject;
 use ADT\FancyAdmin\DI\Injects\FancyAdminInject;
 use ADT\FancyAdmin\DI\Injects\IdentityQueryFactoryInject;
 use ADT\FancyAdmin\DI\Injects\MailerInject;
 use ADT\FancyAdmin\DI\Injects\ProfileQueryFactoryInject;
 use ADT\FancyAdmin\DI\Injects\SecurityUserInject;
+use ADT\FancyAdmin\Model\Audit\AdminActionAudit;
 use ADT\FancyAdmin\Model\Entities\AclRole;
 use ADT\FancyAdmin\Model\Entities\Enums\AclRoleTypeEnum;
 use ADT\FancyAdmin\Model\Entities\Identity;
@@ -39,6 +41,7 @@ trait IdentityProfileFormTrait
 	use ProfileQueryFactoryInject;
 	use FancyAdminInject;
 	use SecurityUserInject;
+	use AdminActionAuditInject;
 
 	/** @var array<int, AclRole> role nabízené ve formuláři podle id, viz addRoles() */
 	private array $offeredRoles = [];
@@ -250,6 +253,7 @@ trait IdentityProfileFormTrait
 		// úpravě. Jakmile se mu SSO vypne, e-mail dostane, jinak by se nepřihlásil vůbec.
 		if (!$identity->getPassword() && !$this->getIdentityUsesSso($identity)) {
 			$this->_mailer->sendPasswordRecoveryMail($identity, OnetimeToken::PASSWORD_CREATION_VALID_FOR, checkLimit: false);
+			$this->_adminActionAudit->passwordReset($identity, AdminActionAudit::METHOD_EMAIL_LINK, AdminActionAudit::SOURCE_IDENTITY_FORM);
 			$this->getPresenter()->flashMessageSuccess('fcadmin.forms.user.messages.passwordMailSent', parameters: ['email' => $identity->getEmail()]);
 		}
 	}
