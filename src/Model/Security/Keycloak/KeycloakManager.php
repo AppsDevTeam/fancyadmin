@@ -10,6 +10,7 @@ use ADT\FancyAdmin\Model\Entities\Sso;
 use ADT\FancyAdmin\Model\FancyAdmin;
 use ADT\FancyAdmin\Model\Queries\Factories\AclRoleQueryFactory;
 use ADT\FancyAdmin\Model\Queries\Factories\IdentityQueryFactory;
+use ADT\FancyAdmin\Model\Security\SecretCipher;
 use ADT\FancyAdmin\Model\Security\SecurityUser;
 use Nette\Application\LinkGenerator;
 use Nette\Caching\Storage;
@@ -34,6 +35,7 @@ class KeycloakManager
 		private readonly Session $session,
 		private readonly Storage $storage,
 		private readonly bool $verifySsl = true,
+		private readonly ?SecretCipher $secretCipher = null,
 	) {}
 
 	/**
@@ -201,12 +203,24 @@ class KeycloakManager
 			return null;
 		}
 
+		$clientSecret = $sso->getClientSecret();
+		if (SecretCipher::isEncrypted($clientSecret)) {
+			try {
+				$clientSecret = $this->secretCipher?->decrypt($clientSecret)
+					?? throw new \RuntimeException('SecretCipher není k dispozici.');
+			} catch (\RuntimeException $e) {
+				Debugger::log('Keycloak: client secret SSO instance "' . $sso->getName() . '" nejde dešifrovat (' . $e->getMessage() . '), nepoužívá se.', ILogger::CRITICAL);
+
+				return null;
+			}
+		}
+
 		$instance = new Keycloak(
 			realm: $sso->getRealm(),
 			baseUrl: $sso->getBaseUrl(),
 			hostUrl: $sso->getHostUrl(),
 			clientId: $sso->getClientId(),
-			clientSecret: $sso->getClientSecret(),
+			clientSecret: $clientSecret,
 			frontendClientId: $sso->getFrontendClientId(),
 			em: $this->em,
 			linkGenerator: $this->linkGenerator,

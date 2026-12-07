@@ -7,8 +7,10 @@ namespace ADT\FancyAdmin\UI\Components\Forms\Sso;
 use ADT\FancyAdmin\DI\Injects\AclRoleQueryFactoryInject;
 use ADT\FancyAdmin\DI\Injects\EntityManagerInject;
 use ADT\FancyAdmin\DI\Injects\FancyAdminInject;
+use ADT\FancyAdmin\DI\Injects\SecretCipherInject;
 use ADT\FancyAdmin\DI\Injects\SsoQueryFactoryInject;
 use ADT\FancyAdmin\Model\Entities\Sso;
+use ADT\FancyAdmin\Model\Security\SecretCipher;
 use ADT\FancyAdmin\UI\Components\Forms\IsActiveFormField;
 use ADT\Forms\Form;
 use Nette\Forms\Controls\TextInput;
@@ -24,6 +26,7 @@ trait SsoFormTrait
 	use IsActiveFormField;
 	// Kvůli kontrole unikátnosti názvu ve validateForm().
 	use SsoQueryFactoryInject;
+	use SecretCipherInject;
 
 	public function initForm(Form $form): void
 	{
@@ -113,6 +116,12 @@ trait SsoFormTrait
 		if (!$entity->isNew() && trim($entity->getClientSecret()) === '') {
 			$original = $this->_em->getUnitOfWork()->getOriginalEntityData($entity);
 			$entity->setClientSecret($original['clientSecret'] ?? '');
+		}
+
+		// Secret dává admin přístup ke Keycloak realmu - v DB (zálohy, change_log, relay se sdílenou DB)
+		// jen zašifrovaný, když má projekt klíč fancyadmin.secretKey (SEC-017)
+		if ($this->secretCipher->isConfigured() && !SecretCipher::isEncrypted($entity->getClientSecret())) {
+			$entity->setClientSecret($this->secretCipher->encrypt($entity->getClientSecret()));
 		}
 
 		$this->_em->flush();
