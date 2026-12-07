@@ -2999,6 +2999,29 @@ celý, s `payload.supersedesPrevious`.
 
 ---
 
+### Zamítnutý přístup
+
+```neon
+fancyadmin:
+	auditAccessDenied: true
+```
+
+Zapíše do `audit_log` akci `access` s výsledkem `failure` a v `payload` adresu a důvod:
+
+- 403 z ACL presenterů i neplatný CSRF token signálu (`Application::$onError`, navěsí extension),
+- neplatný CSRF token formuláře (`BaseFormTrait`, v `payload.form` cesta formuláře).
+
+404 ani interní chyby se nezapisují, boti a staré odkazy by audit zaplavili. Zamítnutí, které se
+navenek maskuje jako 404 (cizí objekt, API), ohlásí projekt sám:
+
+```php
+$this->accessDeniedSubscriber->denied('cizi objekt', ['objectClass' => Device::class, 'objectId' => (string) $id]);
+```
+
+Zapisuje se vlastním spojením, takže záznam přežije rollback transakce, ve které k zamítnutí došlo.
+
+---
+
 ### Události AI asistenta
 
 Mimo změny entit zapisuje fancyadmin do `audit_log` i kontrolu osobních údajů ve zprávě pro
@@ -3422,7 +3445,7 @@ knihovna mezeru má.
 | **8.4.1 / 8.4.2** MFA pro administraci | `needs2fa` (passkey, sekce 19.8), `needsSso` (Keycloak, sekce 18) | `passkeyEnabled: true` a `needs2fa` na všech rolích s přístupem do backoffice; zvážit `passkeyEmailOtpEnabled: false` (kód na e-mail 2FA oslabuje, sekce 19.9) a `passkeyEnrollmentRequired: true`. U SSO je MFA na straně Keycloaku |
 | **8.6.x** systémové účty (API klíče) | Hashované klíče (SHA-256), zobrazené jen jednou (sekce 20) | Rotace (smazat a založit nový) — expiraci ani evidenci použití knihovna nemá |
 | **10.2.1.2 / 10.2.1.5** akce adminů, změny účtů | `ChangeLogAuditSubscriber` → `audit_log` (založení, změna, smazání identit, rolí, oprávnění, účtů, konfigurace) | Navěsit subscriber ze sekce 21; vlastní entity označit `#[Audited]` a `#[LoggableEntity(logCreate: true)]` |
-| **10.2.1.4** neúspěšné pokusy o přístup | — (doctrine-authenticator jen ohlašuje `$onAuthEvent`, 403 knihovna nezapisuje) | Vlastní subscriber `$onAuthEvent` → `AuditLogger::log()` (přihlášení, odhlášení, neúspěch, blokace) a zápis zamítnutých přístupů (403) |
+| **10.2.1.4** neúspěšné pokusy o přístup | `auditAccessDenied` (403, neplatný CSRF token, sekce 21); doctrine-authenticator jen ohlašuje `$onAuthEvent` | Zapnout `auditAccessDenied`, vlastní subscriber `$onAuthEvent` → `AuditLogger::log()` (přihlášení, odhlášení, neúspěch, blokace), zamítnutí maskovaná jako 404 hlásit přes `AccessDeniedSubscriber::denied()` |
 | **10.2.1.1** přístup k datům držitelů karet | — | Audit exportů a výdejů souborů (adt/exporter jen ohlašuje `onExport`/`onDownload`) a čtení citlivých dat dle projektu |
 | **10.2.1.3** přístup k auditním logům | `audit_log` se v administraci nezobrazuje | Řízení a logování přístupu k DB a centrálnímu úložišti auditu (infrastruktura) |
 | **10.2.2** obsah záznamu | `audit_log`: kdo, co, kdy (UTC), výsledek, IP, User-Agent, dotčený objekt | — |

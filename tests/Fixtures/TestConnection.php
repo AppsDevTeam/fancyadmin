@@ -18,9 +18,13 @@ final class TestConnection extends Connection
 	/** @var list<string> průběh transakcí: begin, commit, rollBack */
 	public array $transactions = [];
 
+	/** @var list<self> každé vzniklé spojení, i to, které si otevře AuditLogger pro detached zápis */
+	public static array $created = [];
+
 	/** @noinspection PhpMissingParentConstructorInspection */
 	public function __construct()
 	{
+		self::$created[] = $this;
 	}
 
 	public function beginTransaction(): void
@@ -54,7 +58,7 @@ final class TestConnection extends Connection
 
 	public function getParams(): array
 	{
-		return ['driver' => 'pdo_sqlite', 'memory' => true];
+		return ['driver' => 'pdo_sqlite', 'memory' => true, 'wrapperClass' => self::class];
 	}
 
 	/** @return array{table: string, data: array, types: array}|null */
