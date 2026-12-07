@@ -16,16 +16,16 @@
 <div class="overflow-visible">
 	<div class="table-responsive-wrapper">
 		<div class="table-responsive">
-			<table class="table text-center mb-0" style="table-layout: fixed">
+			<table class="table text-center mb-0 fa-acl-table">
 				<thead>
 					<tr>
-						<th scope="col" style="text-align: left; width: 150px;">{_fcadmin.presenters.permissions.table.title}</th>
+						<th scope="col" class="text-start">{_fcadmin.presenters.permissions.table.title}</th>
 						<th scope="col" class="text-center" n:foreach="$roles as $_roleName">{$_roleName}</th>
 					</tr>
 				</thead>
 				{foreach $resources as $_resource}
 					<tr>
-						<td scope="row" class="text-break" style="text-align: left; font-weight: 500 !important;">{_$_resource->getTitle()}</td>
+						<td scope="row" class="text-break text-start fw-medium">{_$_resource->getTitle()}</td>
 						{foreach $roles as $_roleId => $_roleName}
 							{var $permissionExists = false}
 							{foreach $rolesResources as $_roleResource}
@@ -43,13 +43,3 @@
 		</div>
 	</div>
 </div>
-
-<style>
-	thead th {
-		width: 100px;
-	}
-
-	tbody tr > td:first-child {
-		width: 100px !important;
-	}
-</style>

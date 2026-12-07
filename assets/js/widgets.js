@@ -3,12 +3,22 @@
 // history.replaceState, takže obnovení stránky i sdílený odkaz drží zvolená období. Bez JS odešle
 // formulář tlačítko v <noscript>. Graf v překresleném widgetu se nevymění, jen dostane nová data.
 import AdtJsComponents from 'adt-js-components';
-import naja, { ajax } from './naja';
+import naja, { ajax, onContentLoaded } from './naja';
 import { fancyadminTheme } from './widgetsTheme';
 
 AdtJsComponents.registerChartPlugins({ fancyadminTheme });
 
 const SELECT = 'select[data-widget-period]';
+
+// Obrázek hlavičky (setHeaderImage) do proměnné přes CSSOM - atribut style ze šablony by CSP bez 'unsafe-inline'
+// ve style-src zablokovala
+export function applyHeaderImages(root) {
+	root.querySelectorAll('[data-widget-header-image]').forEach((header) => {
+		header.style.setProperty('--fa-widgets-header-image', `url("${header.dataset.widgetHeaderImage.replace(/["\\]/g, '\\$&')}")`);
+	});
+}
+
+onContentLoaded(($root) => applyHeaderImages($root[0]));
 
 /** Adresa stránky se zvoleným obdobím a adresa požadavku, která navíc žádá překreslení widgetu. */
 export function periodUrls(select, location = window.location) {

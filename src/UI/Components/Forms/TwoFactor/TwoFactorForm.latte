@@ -10,7 +10,7 @@
 		data-passkey-error-failed="{_fcadmin.passkeys.errors.loginFailed}"
 	>
 		<button type="button" class="btn btn-primary w-100" data-passkey-login-button>
-			<i class="fa-solid fa-fingerprint" style="margin-right: 20px"></i>
+			<i class="fa-solid fa-fingerprint me-3"></i>
 			{_fcadmin.passkeys.loginButton}
 		</button>
 		<div class="alert alert-danger mt-2 d-none" data-passkey-error></div>
@@ -18,7 +18,7 @@
 	{/if}
 
 	<a href="{link sendCode!}" class="btn btn-primary w-100">
-		<i class="fa-solid fa-envelope" style="margin-right: 20px"></i>
+		<i class="fa-solid fa-envelope me-3"></i>
 		{_fcadmin.passkeys.twoFactor.loginWithCode}
 	</a>
 {/define}

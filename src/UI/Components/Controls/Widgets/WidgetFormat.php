@@ -20,6 +20,15 @@ final class WidgetFormat
 		return number_format($value, $decimals, ',', "\u{a0}");
 	}
 
+	/**
+	 * Podíl 0–1 jako celé procento pro třídy fa-widgets-width-* a fa-widgets-grow-* (atribut style by CSP
+	 * bez 'unsafe-inline' ve style-src zablokovala). Nenulový podíl dá aspoň 1, aby úplně nezmizel.
+	 */
+	public static function percent(float $ratio): int
+	{
+		return $ratio > 0 ? max(1, min(100, (int) round($ratio * 100))) : 0;
+	}
+
 	/** Ikona Font Awesome: holé jméno dostane `fa-solid`, plné třídy (`fa-regular fa-box`) zůstanou. */
 	public static function icon(string $icon): string
 	{

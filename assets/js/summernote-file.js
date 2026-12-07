@@ -123,7 +123,7 @@
                     ' type="file" name="files" accept="*/*">',
                     '</div>',
                     fileLimitation,
-                    '<div class="form-group note-group-image-url" style="overflow:auto;">',
+                    '<div class="form-group note-group-image-url overflow-auto">',
                     '<label class="note-form-label">' + lang.file.url + '</label>',
                     '<input class="note-file-url form-control note-form-control note-input ',
                     ' col-md-12" type="text">',

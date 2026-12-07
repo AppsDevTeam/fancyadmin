@@ -728,3 +728,42 @@ span.empty {
   font-style: italic;
   color: $text-muted;
 }
+.fa-page-nav {
+  height: 70px;
+}
+
+.fa-page-nav-account {
+  min-width: 100%;
+}
+
+.fa-profile-avatar {
+  width: 40px;
+}
+
+.fa-bool-icon-null {
+  color: #999999;
+}
+
+.fa-bool-icon-true {
+  color: #28C885;
+}
+
+.fa-bool-icon-false {
+  color: #FF4242;
+}
+
+.fa-acl-table {
+  table-layout: fixed;
+
+  thead th {
+    width: 100px;
+  }
+
+  thead th:first-child {
+    width: 150px;
+  }
+
+  tbody tr > td:first-child {
+    width: 100px !important;
+  }
+}
