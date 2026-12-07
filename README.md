@@ -1846,7 +1846,7 @@ Po vytvoření entity spusťte migraci.
 | `baseUrl` | string | Interní URL pro API volání (např. `http://keycloak:8080`) |
 | `hostUrl` | string | Veřejná URL pro redirect uživatele (např. `https://auth.muj-projekt.cz`) |
 | `clientId` | string | Confidential client ID |
-| `clientSecret` | string | Client secret |
+| `clientSecret` | string | Client secret - s `fancyadmin.secretKey` se ukládá zašifrovaný (`SecretCipher`), dosavadní nešifrovaná hodnota se zašifruje při dalším uložení instance |
 | `frontendClientId` | string | Public client ID pro keycloak-js adapter |
 | `defaultRole` | AclRole (nullable) | Role, která se přiřadí novému uživateli při SSO registraci — relace na entitu `AclRole` (v DB sloupec `default_role_id`) |
 | `isActive` | bool | Zapojuje se instance do přihlašování? Default `true` (v DB sloupec `is_active`) |

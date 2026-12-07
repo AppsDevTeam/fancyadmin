@@ -249,3 +249,36 @@ test('bez SSO zaznamu se SSO nenabizi', function () {
 	Assert::same([], $manager->getInstanceNames());
 	Assert::null($manager->getInstance('cokoliv'));
 });
+
+
+test('zasifrovany client secret se pri slozeni instance rozsifruje (SEC-017)', function () {
+	$cipher = new ADT\FancyAdmin\Model\Security\SecretCipher('klic-projektu');
+	$sso = new TestSso('produkce');
+	$sso->setClientSecret($cipher->encrypt('tajny-secret'));
+	[$manager] = createManager([$sso]);
+	new ReflectionProperty(KeycloakManager::class, 'secretCipher')->setValue($manager, $cipher);
+
+	$keycloak = $manager->getInstance('produkce');
+
+	Assert::same('tajny-secret', new ReflectionProperty(Keycloak::class, 'clientSecret')->getValue($keycloak));
+});
+
+
+test('secret zasifrovany jinym klicem instanci vyradi', function () {
+	createLogDir('secret-jiny-klic');
+	$sso = new TestSso('produkce');
+	$sso->setClientSecret(new ADT\FancyAdmin\Model\Security\SecretCipher('stary-klic')->encrypt('tajny-secret'));
+	[$manager] = createManager([$sso]);
+	new ReflectionProperty(KeycloakManager::class, 'secretCipher')->setValue($manager, new ADT\FancyAdmin\Model\Security\SecretCipher('novy-klic'));
+
+	Assert::null($manager->getInstance('produkce'));
+});
+
+
+test('nezasifrovany secret funguje dal', function () {
+	$sso = new TestSso('produkce');
+	[$manager] = createManager([$sso]);
+	new ReflectionProperty(KeycloakManager::class, 'secretCipher')->setValue($manager, null);
+
+	Assert::same('secret', new ReflectionProperty(Keycloak::class, 'clientSecret')->getValue($manager->getInstance('produkce')));
+});
