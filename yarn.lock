@@ -896,7 +896,7 @@ __metadata:
     codemirror: ^5
     fabric: ^6.5.3
     flatpickr: ^4.6.13
-    jquery: ^3.7.1
+    jquery: ^4.0.0
     jsdom: ^26.1.0
     naja: ^3.3.3
     postcss: ^8.4.47
@@ -2139,10 +2139,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jquery@npm:^3.7.1":
-  version: 3.7.1
-  resolution: "jquery@npm:3.7.1"
-  checksum: 808cfbfb758438560224bf26e17fcd5afc7419170230c810dd11f5c1792e2263e2970cca8d659eb84fcd9acc301edb6d310096e450277d54be4f57071b0c82d9
+"jquery@npm:^4.0.0":
+  version: 4.1.0
+  resolution: "jquery@npm:4.1.0"
+  checksum: e4fff455c4f604b64594e14b75ceeb89647bdcc79def4cbaa1d6089d9ae81bdcef6f4dab5a795a196939926e2b81e3fb0a7cd762c736ab4aaddaa308ed6a99d6
   languageName: node
   linkType: hard
 
