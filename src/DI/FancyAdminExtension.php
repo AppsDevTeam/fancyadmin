@@ -86,6 +86,7 @@ use ADT\FancyAdmin\Model\Security\Passkey\PasskeyService;
 use ADT\FancyAdmin\Model\Security\ReturnPath;
 use ADT\FancyAdmin\Model\Security\SecretCipher;
 use ADT\FancyAdmin\Model\Security\SecurityUser;
+use ADT\FancyAdmin\Model\Security\SessionMaxDurationCallback;
 use ADT\FancyAdmin\Model\Services\JsComponents;
 use ADT\FancyAdmin\UI\Components\Controls\Widgets\WidgetGridControl;
 use ADT\FancyAdmin\UI\Components\Controls\Widgets\WidgetGridControlFactory;
@@ -542,6 +543,12 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 
 		$builder->addDefinition($this->prefix('fancyAdminRouter'))
 			->setFactory(FancyAdminRouter::class);
+
+		// Projekty bez config/common.neon fancyadminu by jinak po aktualizaci nesestavily kontejner
+		if (!$builder->hasDefinition($this->prefix('sessionMaxDurationCallback'))) {
+			$builder->addDefinition($this->prefix('sessionMaxDurationCallback'))
+				->setFactory(SessionMaxDurationCallback::class);
+		}
 
 		$builder->addDefinition($this->prefix('administration'))
 			->setFactory(FancyAdmin::class, [
