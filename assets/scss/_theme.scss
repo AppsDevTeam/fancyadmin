@@ -363,7 +363,7 @@ input[type="color"]::-webkit-color-swatch {
 			left: 0;
 			position: absolute;
 			content: "";
-			font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
+			font-family: var(--fa-family-classic, "Font Awesome 7 Free");
 			font-weight: 900;
 			color: white;
 			width: 20px;
@@ -412,7 +412,7 @@ input[type="color"]::-webkit-color-swatch {
 		// fa-magnifying-glass. Zapsáno escapem, ne literálním znakem ze soukromé
 		// zóny Unicode — ten se odsud už jednou poztrácel a lupa pak byla neviditelná.
 		content: "\f002";
-		font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
+		font-family: var(--fa-family-classic, "Font Awesome 7 Free");
 		font-weight: 900;
 		position: absolute;
 		top: 50%;
@@ -793,7 +793,7 @@ $bottomSubMenuHeight: 45px;
 	gap: 8px;
 
 	&:before {
-		font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
+		font-family: var(--fa-family-classic, "Font Awesome 7 Free");
 		font-weight: 400;
 		font-size: calc(var(--control-height, #{$control-height}) * 0.4);
 		content: "+";
@@ -826,7 +826,7 @@ $bottomSubMenuHeight: 45px;
 	}
 
 	&:before {
-		font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
+		font-family: var(--fa-family-classic, "Font Awesome 7 Free");
 		font-weight: 900;
 		content: "";
 		margin-right: 10px;
@@ -1090,7 +1090,7 @@ label:has(input[name="dateRange"]) {
 		left: 30px;
 		display: block;
 		content: "";
-		font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
+		font-family: var(--fa-family-classic, "Font Awesome 7 Free");
 		font-size: 15px;
 		pointer-events: none;
 		color: $primary;
@@ -1163,7 +1163,7 @@ body:not(:has(.navbar)) #snippet--container {
 		content: "";
 		@include control-square;
 		display: flex;
-		font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
+		font-family: var(--fa-family-classic, "Font Awesome 7 Free");
 		align-items: center;
 		justify-content: center;
 		border-radius: var(--control-radius, #{$control-radius});

@@ -2911,7 +2911,7 @@ ověření dopsat do `key` hodnotu `ApiKeyHasher::hash($rawKey)` — od té chv�
 ## 21. Auditní stopa změn entit (volitelné)
 
 `audit_log` je jeden append-only stream bezpečnostních událostí (přihlášení, zamítnutý
-přístup, export, výdej souboru). Změny entit do něj neputují samy — `change_log`
+přístup, zásahy správce do cizí identity, export, výdej souboru). Změny entit do něj neputují samy — `change_log`
 z `adt/doctrine-loggable` je provozní historie a je hustá, auditní stopa se naproti tomu
 dlouhodobě archivuje a čte ji auditor.
 
@@ -3028,6 +3028,33 @@ $this->accessDeniedSubscriber->denied('cizi objekt', ['objectClass' => Device::c
 ```
 
 Zapisuje se vlastním spojením, takže záznam přežije rollback transakce, ve které k zamítnutí došlo.
+
+---
+
+### Zásahy správce do cizí identity
+
+```neon
+fancyadmin:
+	auditAdminActions: true
+```
+
+Přihlášení za jinou identitu ani odeslání odkazu na heslo na identitě nic nezmění, change_log je
+tedy nezachytí. S tímhle přepínačem jdou do `audit_log` samy; aktérem je správce, cílová identita
+je v `payload` (`targetId`, `targetLabel`, `targetEmail`):
+
+| `action` | Kdy | `payload` navíc |
+|---|---|---|
+| `impersonation` | „Přihlásit se jako" (`SignInAsIdentity`) vydal přihlašovací odkaz | `linkExpiresAt` (UTC) |
+| `password_reset` | správce poslal odkaz na nastavení hesla - akce „Nové heslo" v gridu (`source: reset_action`) nebo uložení identity bez hesla (`source: identity_form`) | `method` (`email_link`, `sso` = reset e-mailem z Keycloaku), `source`, u `failure` `reason` |
+
+Správce se při „Přihlásit se jako" neodhlašuje, odkaz otevře v anonymním okně a cílová identita
+se tam přihlásí běžně - v auditu je pak jako `login` (`$onAuthEvent`) do 15 minut po
+záznamu `impersonation`. Návrat k původní identitě proto žádný není. Odkaz ani token se do
+auditu nezapisují. Heslo, které si pak uživatel odkazem nastaví, je změna identity
+(`identity_change`), stejně jako změna hesla v profilu - tu dělá uživatel sám, takže
+`password_reset` nevzniká.
+
+Zapisuje se vlastním spojením - odkaz už odešel, záznam musí přežít případný rollback.
 
 ---
 
@@ -3453,7 +3480,7 @@ knihovna mezeru má.
 | **8.3.6** heslo min. 12 znaků, písmena i číslice | `PasswordPolicy` na roli (délka, třídy znaků), `BreachedPasswordChecker` | Na všech rolích zapnout `passwordPolicyEnabled`, `passwordMinLength = 12`, vyžadovat číslici a písmeno (výchozí minimum je 8) |
 | **8.4.1 / 8.4.2** MFA pro administraci | `needs2fa` (passkey, sekce 19.8), `needsSso` (Keycloak, sekce 18) | `passkeyEnabled: true` a `needs2fa` na všech rolích s přístupem do backoffice; zvážit `passkeyEmailOtpEnabled: false` (kód na e-mail 2FA oslabuje, sekce 19.9) a `passkeyEnrollmentRequired: true`. U SSO je MFA na straně Keycloaku |
 | **8.6.x** systémové účty (API klíče) | Hashované klíče (SHA-256), zobrazené jen jednou (sekce 20) | Rotace (smazat a založit nový) — expiraci ani evidenci použití knihovna nemá |
-| **10.2.1.2 / 10.2.1.5** akce adminů, změny účtů | `ChangeLogAuditSubscriber` → `audit_log` (založení, změna, smazání identit, rolí, oprávnění, účtů, konfigurace) | Navěsit subscriber ze sekce 21; vlastní entity označit `#[Audited]` a `#[LoggableEntity(logCreate: true)]` |
+| **10.2.1.2 / 10.2.1.5** akce adminů, změny účtů | `ChangeLogAuditSubscriber` → `audit_log` (založení, změna, smazání identit, rolí, oprávnění, účtů, konfigurace); `auditAdminActions` (přihlášení za jinou identitu, odkaz na heslo poslaný správcem, sekce 21) | Navěsit subscriber ze sekce 21 a zapnout `auditAdminActions`; vlastní entity označit `#[Audited]` a `#[LoggableEntity(logCreate: true)]` |
 | **10.2.1.4** neúspěšné pokusy o přístup | `auditAccessDenied` (403, neplatný CSRF token, sekce 21); doctrine-authenticator jen ohlašuje `$onAuthEvent` | Zapnout `auditAccessDenied`, vlastní subscriber `$onAuthEvent` → `AuditLogger::log()` (přihlášení, odhlášení, neúspěch, blokace), zamítnutí maskovaná jako 404 hlásit přes `AccessDeniedSubscriber::denied()` |
 | **10.2.1.1** přístup k datům držitelů karet | — | Audit exportů a výdejů souborů (adt/exporter jen ohlašuje `onExport`/`onDownload`) a čtení citlivých dat dle projektu |
 | **10.2.1.3** přístup k auditním logům | `audit_log` se v administraci nezobrazuje | Řízení a logování přístupu k DB a centrálnímu úložišti auditu (infrastruktura) |
@@ -4401,45 +4428,68 @@ projektu.
 
 ## 31. Font Awesome
 
-Fancyadmin používá **Font Awesome Free** (`@fortawesome/fontawesome-free`, styly *solid*
-a *regular*) — není potřeba žádný token ani placená licence. Regular má ve Free jen zlomek
+Fancyadmin používá **Font Awesome 7 Free** (`@fortawesome/fontawesome-free`, styly *solid*
+a *regular*) - není potřeba žádný token ani placená licence. Regular má ve Free jen zlomek
 ikon, takže ikony z projektu (menu, rychlá lišta, akce a řazení gridu) se kreslí jako
 *solid* a regular je jen tam, kde ho Free má. Projekt, který bunduluje
 assety fancyadminu ze zdrojáků přes vlastní Vite, si balíček nainstaluje sám:
 
 ```bash
-yarn add @fortawesome/fontawesome-free@^6.7.2
+yarn add @fortawesome/fontawesome-free@^7.3.1
 ```
 
 a zajistí zkopírování webfontů tak, aby ležely na `../webfonts` relativně k výslednému
 CSS (stejně jako to dělá `vite.config.mjs` fancyadminu). Cestu k fontům jde přenastavit
-proměnnou `$fa-font-path` (má `!default`) při `@use` souboru `_fontawesome.scss`.
+proměnnou `$fa-font-path` (má `!default`) při `@use` souboru `_fontawesome.scss`; jméno
+zůstalo z verze 6, fancyadmin ji předá proměnné `$font-path` Font Awesome 7.
+
+Co přinesla verze 7 (proti 6):
+
+- **Ikony mají pevnou šířku** (`1.25em`, dřív jen s `fa-fw`), takže ikony pod sebou
+  v menu a seznamech lícují samy. Přirozenou šířku glyfu vrátí třída `fa-width-auto`.
+- Písmo se jmenuje `Font Awesome 7 Free`. Ikona kreslená v SCSS přes `::before`
+  s `content: "\f…"` bere písmo z `var(--fa-family-classic, "Font Awesome 7 Free")`
+  (vlastní vlastnost Font Awesome, projekt s Pro ji přepne na svoje písmo). Starší
+  `--fa-style-family-classic` je v 7 jen kvůli zpětné kompatibilitě, nepoužívat.
+- Ikona dostane kódový bod z vlastnosti `--fa` (`content: var(--fa)`), nastavit ji jde
+  i ve vlastním CSS (`.moje-ikona { --fa: "\f00d"; }` na prvku s `fa-solid`).
+- Z Free zmizely jen `fa-vector-square` a třídy `fa-sr-only` (místo nich `visually-hidden`
+  Bootstrapu); `user-large`, `headphones-simple` a `handshake-simple` jsou teď jen
+  aliasy `user`, `headphones` a `handshake`.
 
 ### Placené styly (sharp apod.) v projektu
 
 Kódové body ikon jsou napříč styly Font Awesome stejné a prohlížeč stahuje jen fonty,
 na které se CSS reálně odkazuje. Projekt s licencí Pro proto může **všechny** ikony
-fancyadminu (včetně těch napevno v šablonách, např. `fa-solid fa-xmark`) přepnout na
-jiný styl jedním pravidlem — bez zásahu do šablon:
+fancyadminu (včetně těch napevno v šablonách, např. `fa-solid fa-xmark`, i ikon kreslených
+v SCSS) přepnout na jiný styl pár pravidly - bez zásahu do šablon:
 
 ```bash
-yarn add @fortawesome/fontawesome-pro@^6.7.2
+yarn add @fortawesome/fontawesome-pro@^7
 ```
 
 ```scss
 // za importem SCSS fancyadminu
-@use '@fortawesome/fontawesome-pro/scss/sharp-solid' with ($fa-font-path: '../webfonts');
+@use '@fortawesome/fontawesome-pro/scss/variables' with ($font-path: '../webfonts');
+@use '@fortawesome/fontawesome-pro/scss/sharp-solid';
+
+:root {
+	--fa-family-classic: 'Font Awesome 7 Sharp';
+}
 
 .fa-solid {
-	font-family: 'Font Awesome 6 Sharp';
+	font-family: 'Font Awesome 7 Sharp';
 }
 ```
 
 Free webfont se pak vůbec nestáhne (jeho `@font-face` zůstane v CSS nevyužitá). Pro
-styly s jinou tloušťkou (light, thin…) je potřeba přepsat i `font-weight` — obrysový
-vzhled všech ikon dá např. Pro *regular* s `.fa-solid { font-family: 'Font Awesome 6 Pro'; font-weight: 400; }`. Pozor jen
+styly s jinou tloušťkou (light, thin…) je potřeba přepsat i tloušťku - obrysový
+vzhled všech ikon dá např. Pro *regular* s `.fa-solid { font-family: 'Font Awesome 7 Pro'; --fa-style: 400; }`
+(Font Awesome 7 bere `font-weight` z vlastnosti `--fa-style`). Pozor jen
 na to, že Pro balíček vyžaduje token pro registr `npm.fontawesome.com` v `.yarnrc.yml`
-projektu.
+projektu. Projekt s licencí Pro 6 může zůstat na ní: fancyadmin kreslí třídy a kódové
+body z Free 7, písmo Pro 6 se přepne stejně (`'Font Awesome 6 Pro'`, modul Pro 6 se
+nastavuje ještě přes `$fa-font-path`); ikony přidané až v 7 v něm ale nejsou.
 
 ## Vývoj fancyadminu: testy
 
