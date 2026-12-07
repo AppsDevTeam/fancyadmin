@@ -197,6 +197,8 @@ test('rozšíření: výchozí třídy a presentery jsou v kontejneru už po loa
 
 	Assert::true($builder->hasDefinition('fancyadmin.defaultComponent.changeLogGrid'));
 	Assert::true($builder->hasDefinition('fancyadmin.defaultQuery.changeLogQuery'));
+	// beforeCompile na ni odkazuje z authenticatoru, i když projekt nenačítá config/common.neon
+	Assert::true($builder->hasDefinition('fancyadmin.sessionMaxDurationCallback'));
 	// presentery najde Nette jen se scanComposer, projekty ho mívají vypnutý
 	Assert::same(
 		\ADT\FancyAdmin\UI\Presenters\Defaults\Portal\SignPresenter::class,
