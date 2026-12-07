@@ -22,7 +22,7 @@ $grid-row-expander-offset: $grid-row-expander-size + $paddingTableRowX;
 		// fa-chevron-right; na divu, ne na buňce — ta je podle režimu sticky i statická
 		&::before {
 			content: "\f054";
-			font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
+			font-family: var(--fa-family-classic, "Font Awesome 7 Free");
 			font-weight: 900;
 			position: absolute;
 			top: 50%;

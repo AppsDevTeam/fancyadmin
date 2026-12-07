@@ -4392,45 +4392,68 @@ projektu.
 
 ## 31. Font Awesome
 
-Fancyadmin používá **Font Awesome Free** (`@fortawesome/fontawesome-free`, styly *solid*
-a *regular*) — není potřeba žádný token ani placená licence. Regular má ve Free jen zlomek
+Fancyadmin používá **Font Awesome 7 Free** (`@fortawesome/fontawesome-free`, styly *solid*
+a *regular*) - není potřeba žádný token ani placená licence. Regular má ve Free jen zlomek
 ikon, takže ikony z projektu (menu, rychlá lišta, akce a řazení gridu) se kreslí jako
 *solid* a regular je jen tam, kde ho Free má. Projekt, který bunduluje
 assety fancyadminu ze zdrojáků přes vlastní Vite, si balíček nainstaluje sám:
 
 ```bash
-yarn add @fortawesome/fontawesome-free@^6.7.2
+yarn add @fortawesome/fontawesome-free@^7.3.1
 ```
 
 a zajistí zkopírování webfontů tak, aby ležely na `../webfonts` relativně k výslednému
 CSS (stejně jako to dělá `vite.config.mjs` fancyadminu). Cestu k fontům jde přenastavit
-proměnnou `$fa-font-path` (má `!default`) při `@use` souboru `_fontawesome.scss`.
+proměnnou `$fa-font-path` (má `!default`) při `@use` souboru `_fontawesome.scss`; jméno
+zůstalo z verze 6, fancyadmin ji předá proměnné `$font-path` Font Awesome 7.
+
+Co přinesla verze 7 (proti 6):
+
+- **Ikony mají pevnou šířku** (`1.25em`, dřív jen s `fa-fw`), takže ikony pod sebou
+  v menu a seznamech lícují samy. Přirozenou šířku glyfu vrátí třída `fa-width-auto`.
+- Písmo se jmenuje `Font Awesome 7 Free`. Ikona kreslená v SCSS přes `::before`
+  s `content: "\f…"` bere písmo z `var(--fa-family-classic, "Font Awesome 7 Free")`
+  (vlastní vlastnost Font Awesome, projekt s Pro ji přepne na svoje písmo). Starší
+  `--fa-style-family-classic` je v 7 jen kvůli zpětné kompatibilitě, nepoužívat.
+- Ikona dostane kódový bod z vlastnosti `--fa` (`content: var(--fa)`), nastavit ji jde
+  i ve vlastním CSS (`.moje-ikona { --fa: "\f00d"; }` na prvku s `fa-solid`).
+- Z Free zmizely jen `fa-vector-square` a třídy `fa-sr-only` (místo nich `visually-hidden`
+  Bootstrapu); `user-large`, `headphones-simple` a `handshake-simple` jsou teď jen
+  aliasy `user`, `headphones` a `handshake`.
 
 ### Placené styly (sharp apod.) v projektu
 
 Kódové body ikon jsou napříč styly Font Awesome stejné a prohlížeč stahuje jen fonty,
 na které se CSS reálně odkazuje. Projekt s licencí Pro proto může **všechny** ikony
-fancyadminu (včetně těch napevno v šablonách, např. `fa-solid fa-xmark`) přepnout na
-jiný styl jedním pravidlem — bez zásahu do šablon:
+fancyadminu (včetně těch napevno v šablonách, např. `fa-solid fa-xmark`, i ikon kreslených
+v SCSS) přepnout na jiný styl pár pravidly - bez zásahu do šablon:
 
 ```bash
-yarn add @fortawesome/fontawesome-pro@^6.7.2
+yarn add @fortawesome/fontawesome-pro@^7
 ```
 
 ```scss
 // za importem SCSS fancyadminu
-@use '@fortawesome/fontawesome-pro/scss/sharp-solid' with ($fa-font-path: '../webfonts');
+@use '@fortawesome/fontawesome-pro/scss/variables' with ($font-path: '../webfonts');
+@use '@fortawesome/fontawesome-pro/scss/sharp-solid';
+
+:root {
+	--fa-family-classic: 'Font Awesome 7 Sharp';
+}
 
 .fa-solid {
-	font-family: 'Font Awesome 6 Sharp';
+	font-family: 'Font Awesome 7 Sharp';
 }
 ```
 
 Free webfont se pak vůbec nestáhne (jeho `@font-face` zůstane v CSS nevyužitá). Pro
-styly s jinou tloušťkou (light, thin…) je potřeba přepsat i `font-weight` — obrysový
-vzhled všech ikon dá např. Pro *regular* s `.fa-solid { font-family: 'Font Awesome 6 Pro'; font-weight: 400; }`. Pozor jen
+styly s jinou tloušťkou (light, thin…) je potřeba přepsat i tloušťku - obrysový
+vzhled všech ikon dá např. Pro *regular* s `.fa-solid { font-family: 'Font Awesome 7 Pro'; --fa-style: 400; }`
+(Font Awesome 7 bere `font-weight` z vlastnosti `--fa-style`). Pozor jen
 na to, že Pro balíček vyžaduje token pro registr `npm.fontawesome.com` v `.yarnrc.yml`
-projektu.
+projektu. Projekt s licencí Pro 6 může zůstat na ní: fancyadmin kreslí třídy a kódové
+body z Free 7, písmo Pro 6 se přepne stejně (`'Font Awesome 6 Pro'`, modul Pro 6 se
+nastavuje ještě přes `$fa-font-path`); ikony přidané až v 7 v něm ale nejsou.
 
 ## Vývoj fancyadminu: testy
 
