@@ -11,7 +11,7 @@
     "codemirror": "^5",
     "fabric": "^6.5.3",
     "flatpickr": "^4.6.13",
-    "jquery": "^3.7.1",
+    "jquery": "^4.0.0",
     "naja": "^3.3.3",
     "postcss": "^8.4.47",
     "sass": "^1.79.4",
