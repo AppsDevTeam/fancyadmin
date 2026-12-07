@@ -3,6 +3,7 @@
 namespace ADT\FancyAdmin\UI\Components\Grids\Traits\SignInAsIdentity;
 
 use ADT\DoctrineAuthenticator\OTP\OnetimeTokenService;
+use ADT\FancyAdmin\DI\Injects\AdminActionAuditInject;
 use ADT\FancyAdmin\DI\Injects\FancyAdminInject;
 use ADT\FancyAdmin\DI\Injects\OnetimeTokenServiceInject;
 use ADT\FancyAdmin\DI\Injects\SecurityUserInject;
@@ -18,6 +19,7 @@ use Nette\Utils\Html;
 trait SignInAsIdentity
 {
 	use ControlTrait;
+	use AdminActionAuditInject;
 	use FancyAdminInject;
 	use OnetimeTokenServiceInject;
 	use SecurityUserInject;
@@ -68,7 +70,12 @@ trait SignInAsIdentity
 
 	protected function createSignAsIdentityLink(Identity $identity): never
 	{
-		$token = $this->_onetimeTokenService->saveToken(\ADT\DoctrineAuthenticator\OTP\OnetimeTokenTypeEnum::LOGIN, new \DateTimeImmutable('+15 minutes'), $identity, checkLimit: false);
+		$expiresAt = new \DateTimeImmutable('+15 minutes');
+		$token = $this->_onetimeTokenService->saveToken(\ADT\DoctrineAuthenticator\OTP\OnetimeTokenTypeEnum::LOGIN, $expiresAt, $identity, checkLimit: false);
+
+		// Správce zůstává přihlášený sám za sebe, cílová identita se přihlásí odkazem v jiném okně
+		// a v auditu je pak jen jako `login` - kdo ji tam poslal, ví jen tenhle záznam
+		$this->_adminActionAudit->impersonation($identity, $expiresAt);
 
 		$this->getPresenter()->payload->signAsIdentityLink = $this->getPresenter()->link('//Home:', [
 			'token' => $token,

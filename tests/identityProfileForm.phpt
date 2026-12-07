@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use ADT\FancyAdmin\Model\Audit\AdminActionAudit;
 use ADT\FancyAdmin\Model\Entities\Identity;
 use ADT\FancyAdmin\Model\Entities\Profile;
 use ADT\FancyAdmin\Model\FancyAdmin;
@@ -9,6 +10,7 @@ use ADT\FancyAdmin\Model\Mailer\Mailer;
 use ADT\FancyAdmin\Model\Security\Keycloak\Keycloak;
 use ADT\FancyAdmin\Model\Security\Keycloak\KeycloakManager;
 use ADT\FancyAdmin\Tests\Fixtures\FancyAdminFactory;
+use ADT\FancyAdmin\Tests\Fixtures\TestAdminActionAudit;
 use ADT\FancyAdmin\Tests\Fixtures\TestEntityManager;
 use ADT\FancyAdmin\Tests\Fixtures\TestIdentity;
 use ADT\FancyAdmin\Tests\Fixtures\TestIdentityQueryFactory;
@@ -73,11 +75,12 @@ class IdentityProfileFormHost
 
 	public readonly FlashRecordingPresenter $presenter;
 
-	public function __construct(TestEntityManager $em, Mailer $mailer, FancyAdmin $fancyAdmin)
+	public function __construct(TestEntityManager $em, Mailer $mailer, FancyAdmin $fancyAdmin, ?AdminActionAudit $audit = null)
 	{
 		$this->_em = $em;
 		$this->_mailer = $mailer;
 		$this->_fancyAdmin = $fancyAdmin;
+		$this->_adminActionAudit = $audit ?? TestAdminActionAudit::create(enabled: false);
 		$this->presenter = new FlashRecordingPresenter();
 	}
 
@@ -183,6 +186,26 @@ test('identite bez hesla odejde e-mail na nastaveni hesla', function () {
 	Assert::same(
 		[['message' => 'fcadmin.forms.user.messages.passwordMailSent', 'parameters' => ['email' => 'jan@example.com']]],
 		$host->presenter->successMessages,
+	);
+});
+
+
+test('odeslany e-mail na nastaveni hesla jde do auditu se spravcem jako akterem', function () {
+	[$em, $mailer] = createDependencies();
+	$admin = new TestIdentity()->setId(1)->setEmail('admin@example.com');
+	$host = new IdentityProfileFormHost($em, $mailer, FancyAdminFactory::create(), TestAdminActionAudit::create(admin: $admin));
+
+	$inserts = TestAdminActionAudit::inserts(function () use ($host) {
+		$host->processUserForm(new TestIdentity()->setId(42)->setEmail('jan@example.com'));
+		$host->processUserForm(new TestIdentity()->setId(43)->setRawPassword('hash'));
+	});
+
+	Assert::count(1, $inserts);
+	Assert::same('password_reset', $inserts[0]['data']['action']);
+	Assert::same('1', $inserts[0]['data']['createdById']);
+	Assert::same(
+		['targetId' => '42', 'targetLabel' => 'jan@example.com', 'targetEmail' => 'jan@example.com', 'method' => 'email_link', 'source' => 'identity_form'],
+		$inserts[0]['data']['payload'],
 	);
 });
 

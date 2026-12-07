@@ -2902,7 +2902,7 @@ ověření dopsat do `key` hodnotu `ApiKeyHasher::hash($rawKey)` — od té chv�
 ## 21. Auditní stopa změn entit (volitelné)
 
 `audit_log` je jeden append-only stream bezpečnostních událostí (přihlášení, zamítnutý
-přístup, export, výdej souboru). Změny entit do něj neputují samy — `change_log`
+přístup, zásahy správce do cizí identity, export, výdej souboru). Změny entit do něj neputují samy — `change_log`
 z `adt/doctrine-loggable` je provozní historie a je hustá, auditní stopa se naproti tomu
 dlouhodobě archivuje a čte ji auditor.
 
@@ -3019,6 +3019,33 @@ $this->accessDeniedSubscriber->denied('cizi objekt', ['objectClass' => Device::c
 ```
 
 Zapisuje se vlastním spojením, takže záznam přežije rollback transakce, ve které k zamítnutí došlo.
+
+---
+
+### Zásahy správce do cizí identity
+
+```neon
+fancyadmin:
+	auditAdminActions: true
+```
+
+Přihlášení za jinou identitu ani odeslání odkazu na heslo na identitě nic nezmění, change_log je
+tedy nezachytí. S tímhle přepínačem jdou do `audit_log` samy; aktérem je správce, cílová identita
+je v `payload` (`targetId`, `targetLabel`, `targetEmail`):
+
+| `action` | Kdy | `payload` navíc |
+|---|---|---|
+| `impersonation` | „Přihlásit se jako" (`SignInAsIdentity`) vydal přihlašovací odkaz | `linkExpiresAt` (UTC) |
+| `password_reset` | správce poslal odkaz na nastavení hesla - akce „Nové heslo" v gridu (`source: reset_action`) nebo uložení identity bez hesla (`source: identity_form`) | `method` (`email_link`, `sso` = reset e-mailem z Keycloaku), `source`, u `failure` `reason` |
+
+Správce se při „Přihlásit se jako" neodhlašuje, odkaz otevře v anonymním okně a cílová identita
+se tam přihlásí běžně - v auditu je pak jako `login` (`$onAuthEvent`) do 15 minut po
+záznamu `impersonation`. Návrat k původní identitě proto žádný není. Odkaz ani token se do
+auditu nezapisují. Heslo, které si pak uživatel odkazem nastaví, je změna identity
+(`identity_change`), stejně jako změna hesla v profilu - tu dělá uživatel sám, takže
+`password_reset` nevzniká.
+
+Zapisuje se vlastním spojením - odkaz už odešel, záznam musí přežít případný rollback.
 
 ---
 
@@ -3444,7 +3471,7 @@ knihovna mezeru má.
 | **8.3.6** heslo min. 12 znaků, písmena i číslice | `PasswordPolicy` na roli (délka, třídy znaků), `BreachedPasswordChecker` | Na všech rolích zapnout `passwordPolicyEnabled`, `passwordMinLength = 12`, vyžadovat číslici a písmeno (výchozí minimum je 8) |
 | **8.4.1 / 8.4.2** MFA pro administraci | `needs2fa` (passkey, sekce 19.8), `needsSso` (Keycloak, sekce 18) | `passkeyEnabled: true` a `needs2fa` na všech rolích s přístupem do backoffice; zvážit `passkeyEmailOtpEnabled: false` (kód na e-mail 2FA oslabuje, sekce 19.9) a `passkeyEnrollmentRequired: true`. U SSO je MFA na straně Keycloaku |
 | **8.6.x** systémové účty (API klíče) | Hashované klíče (SHA-256), zobrazené jen jednou (sekce 20) | Rotace (smazat a založit nový) — expiraci ani evidenci použití knihovna nemá |
-| **10.2.1.2 / 10.2.1.5** akce adminů, změny účtů | `ChangeLogAuditSubscriber` → `audit_log` (založení, změna, smazání identit, rolí, oprávnění, účtů, konfigurace) | Navěsit subscriber ze sekce 21; vlastní entity označit `#[Audited]` a `#[LoggableEntity(logCreate: true)]` |
+| **10.2.1.2 / 10.2.1.5** akce adminů, změny účtů | `ChangeLogAuditSubscriber` → `audit_log` (založení, změna, smazání identit, rolí, oprávnění, účtů, konfigurace); `auditAdminActions` (přihlášení za jinou identitu, odkaz na heslo poslaný správcem, sekce 21) | Navěsit subscriber ze sekce 21 a zapnout `auditAdminActions`; vlastní entity označit `#[Audited]` a `#[LoggableEntity(logCreate: true)]` |
 | **10.2.1.4** neúspěšné pokusy o přístup | `auditAccessDenied` (403, neplatný CSRF token, sekce 21); doctrine-authenticator jen ohlašuje `$onAuthEvent` | Zapnout `auditAccessDenied`, vlastní subscriber `$onAuthEvent` → `AuditLogger::log()` (přihlášení, odhlášení, neúspěch, blokace), zamítnutí maskovaná jako 404 hlásit přes `AccessDeniedSubscriber::denied()` |
 | **10.2.1.1** přístup k datům držitelů karet | — | Audit exportů a výdejů souborů (adt/exporter jen ohlašuje `onExport`/`onDownload`) a čtení citlivých dat dle projektu |
 | **10.2.1.3** přístup k auditním logům | `audit_log` se v administraci nezobrazuje | Řízení a logování přístupu k DB a centrálnímu úložišti auditu (infrastruktura) |

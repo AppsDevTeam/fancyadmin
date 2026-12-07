@@ -64,6 +64,7 @@ use ADT\DoctrineAuthenticator\DoctrineAuthenticator;
 use ADT\FancyAdmin\Model\Audit\AuditLogger;
 use ADT\FancyAdmin\Model\Audit\ChangeLogAuditSubscriber;
 use ADT\FancyAdmin\Model\Audit\AccessDeniedSubscriber;
+use ADT\FancyAdmin\Model\Audit\AdminActionAudit;
 use ADT\FancyAdmin\Model\Entities\Enums\AclResourceNameEnum;
 use ADT\FancyAdmin\Model\Entities\Identity;
 use ADT\FancyAdmin\Model\Entities\Traits\HasPasskeys;
@@ -317,6 +318,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			'passkeyEnabled' => Expect::bool()->default(false),
 			// Zamítnutý přístup (403, neplatný CSRF token) do audit_log - projekt musí mít entitu AuditLog (README 21)
 			'auditAccessDenied' => Expect::bool()->default(false),
+			// Přihlášení za jinou identitu a odeslání odkazu na heslo správcem do audit_log - projekt musí mít entitu AuditLog (README 21)
+			'auditAdminActions' => Expect::bool()->default(false),
 			// Záchranná cesta při vynuceném 2FA: jednorázový kód na e-mail místo tvrdé zdi (README 19.9)
 			'passkeyEmailOtpEnabled' => Expect::bool()->default(true),
 			// Zamknout uživatele přihlášeného jednorázovým kódem na Profil, dokud si nepřidá klíč
@@ -711,6 +714,9 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 
 		$builder->addDefinition($this->prefix('accessDeniedSubscriber'))
 			->setFactory(AccessDeniedSubscriber::class, ['enabled' => $this->config->auditAccessDenied]);
+
+		$builder->addDefinition($this->prefix('adminActionAudit'))
+			->setFactory(AdminActionAudit::class, ['enabled' => $this->config->auditAdminActions]);
 
 		// Razitko posledniho prihlaseni na identite - navesuje se samo, viz beforeCompile.
 		// Prepinac k tomu zadny neni zamerne: sloupec `last_login_at` je soucast

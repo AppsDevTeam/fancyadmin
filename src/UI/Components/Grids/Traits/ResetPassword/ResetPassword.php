@@ -4,8 +4,10 @@ namespace ADT\FancyAdmin\UI\Components\Grids\Traits\ResetPassword;
 
 use ADT\DoctrineAuthenticator\OTP\OnetimeToken;
 use ADT\DoctrineComponents\QueryObject\QueryObject;
+use ADT\FancyAdmin\DI\Injects\AdminActionAuditInject;
 use ADT\FancyAdmin\DI\Injects\FancyAdminInject;
 use ADT\FancyAdmin\DI\Injects\MailerInject;
+use ADT\FancyAdmin\Model\Audit\AdminActionAudit;
 use ADT\FancyAdmin\Model\Entities\Traits\HasIdentity;
 use ADT\FancyAdmin\Model\Security\Keycloak\PasswordResetEmailException;
 use Contributte\Datagrid\Column\Action\Confirmation\StringConfirmation;
@@ -19,6 +21,7 @@ trait ResetPassword
 {
 	use MailerInject;
 	use FancyAdminInject;
+	use AdminActionAuditInject;
 
 	abstract protected function createQueryObject(): QueryObject;
 
@@ -66,8 +69,10 @@ trait ResetPassword
 			if ($keycloak !== null) {
 				try {
 					$keycloak->sendPasswordResetEmailOrFail($identity, $this->getPresenter()->link('//:Portal:Sign:in'));
+					$this->_adminActionAudit->passwordReset($identity, AdminActionAudit::METHOD_SSO, AdminActionAudit::SOURCE_RESET_ACTION);
 					$this->getPresenter()->flashMessageSuccess('fcadmin.grids.user.messages.mailSuccess');
 				} catch (PasswordResetEmailException $e) {
+					$this->_adminActionAudit->passwordReset($identity, AdminActionAudit::METHOD_SSO, AdminActionAudit::SOURCE_RESET_ACTION, failureReason: $e->reason);
 					$this->getPresenter()->flashMessageError(
 						'fcadmin.grids.user.messages.mailErrorSso.' . $e->reason,
 						parameters: ['instance' => $e->instanceName, 'detail' => (string) $e->detail],
@@ -80,6 +85,7 @@ trait ResetPassword
 		// Akci spouští přihlášený admin nad cizím účtem, tokeny tak vznikají hromadně z jedné IP
 		// (např. při zakládání desítek účtů). Rate limit podle IP tady nic nechrání, jen brání práci.
 		$this->_mailer->sendPasswordRecoveryMail($identity, OnetimeToken::PASSWORD_RECOVERY_VALID_FOR, checkLimit: false);
+		$this->_adminActionAudit->passwordReset($identity, AdminActionAudit::METHOD_EMAIL_LINK, AdminActionAudit::SOURCE_RESET_ACTION);
 
 		$this->getPresenter()->flashMessageSuccess('fcadmin.grids.user.messages.mailSuccess');
 	}
