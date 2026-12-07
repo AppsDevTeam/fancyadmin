@@ -411,6 +411,21 @@ public function actionExport(): void {}
 
 ---
 
+
+### Strop oprávnění delegované správy
+
+Kdo spravuje uživatele, role nebo ACL, nesmí přidělit víc, než sám má (`Model\Security\PrivilegeCeiling`):
+administrátorskou roli (`isAdmin`) jen administrátor a **privilegovaná** oprávnění - resources Backoffice
+(prefix backoffice resource, např. `portalBackoffice.`) a plná data - jen ten, kdo je má. Platí pro výběr
+rolí ve formuláři identity a profilu (změnit jde jen role v mezích volajícího, uživatele s vyššími
+oprávněními neupraví vůbec), matici ACL, formulář role (pole `isAdmin` vidí jen administrátor) a přihlášení
+za jinou identitu. Oprávnění zákaznické zóny platí jen v rámci účtu a přiděluje je dál každý správce
+uživatelů - podpora zakládá zákazníky a přihlašuje se za ně, aniž by jejich oprávnění sama měla.
+
+V zákaznické zóně jméno a telefon sdílené identity mění správce účtu jen tehdy, když identita nemá
+vlastní role a všechny profily má v jeho účtech (`ProfileFormTrait::isAllowedToEdit()`). E-mail upravované
+identity nejde změnit (přihlašovací identifikátor - jeho změnou by šlo převzít účet přes obnovu hesla).
+
 ## 5. Query třídy
 
 > **Výchozí query (bez kódu v projektu).** Pro každou query z tabulky `FancyAdminExtension::DEFAULT_QUERIES`

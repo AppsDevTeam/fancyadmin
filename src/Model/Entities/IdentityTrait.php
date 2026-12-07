@@ -424,6 +424,11 @@ trait IdentityTrait
 		return array_merge($this->roles->toArray(), $profile && $this->isProfileUsable($profile) ? $profile->getRoles() : []);
 	}
 
+	public function getOwnRoles(): array
+	{
+		return $this->roles->toArray();
+	}
+
 	/**
 	 * Role ze všech profilů, ne jen z aktuálního jako getRoles().
 	 */

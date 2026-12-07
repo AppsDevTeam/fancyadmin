@@ -6,16 +6,22 @@ namespace ADT\FancyAdmin\UI\Presenters\Acl;
 
 use ADT\FancyAdmin\DI\Injects\AclRoleQueryFactoryInject;
 use ADT\FancyAdmin\DI\Injects\EntityManagerInject;
+use ADT\FancyAdmin\DI\Injects\FancyAdminInject;
+use ADT\FancyAdmin\DI\Injects\SecurityUserInject;
+use ADT\FancyAdmin\Model\Security\PrivilegeCeiling;
 use ADT\FancyAdmin\UI\Presenters\PresenterTrait;
 use ADT\FancyAdmin\Model\Entities\Acl;
 use ADT\FancyAdmin\Model\Entities\AclResource;
 use ADT\FancyAdmin\Model\Entities\AclRole;
+use Nette\Http\IResponse;
 
 trait AclPresenterTrait
 {
 	use PresenterTrait;
 	use EntityManagerInject;
 	use AclRoleQueryFactoryInject;
+	use FancyAdminInject;
+	use SecurityUserInject;
 
 	private string $aclEntityClass;
 	private string $aclRoleEntityClass;
@@ -65,6 +71,13 @@ trait AclPresenterTrait
 
 		if (!$aclRole || !$aclResource) {
 			$this->error();
+		}
+
+		// Přidat i odebrat smí jen ten, kdo sám má roli i resource (jinak by si správce ACL
+		// přidal vlastní roli libovolné oprávnění)
+		$ceiling = new PrivilegeCeiling($this->_securityUser, $this->_fancyAdmin);
+		if (!$ceiling->canGrantRole($aclRole) || !$ceiling->canGrantResource($aclResource)) {
+			$this->error(httpCode: IResponse::S403_Forbidden);
 		}
 
 		/** @var Acl|null $acl */

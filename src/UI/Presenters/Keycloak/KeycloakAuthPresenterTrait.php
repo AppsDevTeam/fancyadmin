@@ -271,7 +271,7 @@ trait KeycloakAuthPresenterTrait
 		// jinak Keycloak výměnu code za token odmítne.
 		$redirectUri = $keycloak->getAuthRedirectUri();
 
-		$keycloakAuthentication = $keycloak->checkSessionValidity($code, $redirectUri, $authState['verifier']);
+		$keycloakAuthentication = $keycloak->checkSessionValidity($code, $redirectUri, $authState['verifier'], $authState['nonce'] ?? null);
 
 		if ($keycloakAuthentication === null) {
 			$this->redirect(':Portal:Sign:in');

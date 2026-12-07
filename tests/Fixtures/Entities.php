@@ -284,6 +284,12 @@ final class TestSso implements Sso
 		$this->frontendClientId = 'frontend';
 		$this->isActive = $isActive;
 	}
+
+	public function setId(?int $id): static
+	{
+		$this->id = $id;
+		return $this;
+	}
 }
 
 final class TestAuditLog implements AuditLog

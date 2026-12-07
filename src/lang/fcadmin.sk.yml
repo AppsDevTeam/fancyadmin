@@ -678,6 +678,9 @@ forms:
       requiredBranch: "Je nutné vyplniť pobočku"
       ssoRequired: "SSO inštancia je povinná pre vybranú rolu"
       userAlreadyExists: "Používateľ už vo vybranom účte existuje."
+      notAllowed: "Používateľa s oprávneniami, ktoré sami nemáte, nemôžete upravovať."
+      roleNotAllowed: "Rolu s oprávneniami, ktoré sami nemáte, nemôžete prideliť ani odobrať."
+      emailChange: "E-mail používateľa nie je možné zmeniť."
     messages:
       passwordMailSent: "Na e-mail %email% bol odoslaný odkaz na nastavenie hesla."
 
@@ -743,6 +746,7 @@ forms:
       nameAlreadyExists: Rola s týmto názvom už existuje
       passwordMinLength: Minimálna dĺžka hesla musí byť aspoň %d
       sessionExpirationMinutes: Expirácia session musí byť aspoň %d minúta
+      notAllowed: Rolu s oprávneniami, ktoré sami nemáte, nemôžete upravovať
 
   systemSelectCompany:
     options:

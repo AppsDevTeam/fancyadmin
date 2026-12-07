@@ -65,8 +65,26 @@ trait ProfileFormTrait
 		$entity->setIdentity($identity);
 	}
 
+	/**
+	 * Identita je globální a může mít profily v dalších účtech nebo role v Backoffice. Její jméno
+	 * a telefon smí správce účtu měnit jen u identity, která je celá jeho - jinak by přepisoval
+	 * údaje uživatele jiného tenantu (SEC-003).
+	 */
 	public function isAllowedToEdit(?Identity $identity): bool
 	{
-		return true;
+		if ($identity === null || $this->_securityUser->isAdmin()) {
+			return true;
+		}
+
+		if ($identity->getOwnRoles()) {
+			return false;
+		}
+
+		$accountIds = array_map(fn($account) => $account->getId(), $this->_securityUser->getIdentity()->getAccounts());
+
+		return array_all(
+			$identity->getProfiles(),
+			fn(Profile $profile): bool => in_array($profile->getAccount()->getId(), $accountIds, true),
+		);
 	}
 }

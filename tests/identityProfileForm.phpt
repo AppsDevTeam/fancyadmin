@@ -276,3 +276,163 @@ test('identita v jinem kontextu zalozeni nebrani', function () {
 		new TestIdentity()->setEmail('jan@example.com')->setContext('paydroid'),
 	], 'cashdesk'));
 });
+
+
+/** Formulář upravující danou entitu, přihlášený volající s danými oprávněními (SEC-002, SEC-003) */
+final class CeilingFormHost extends IdentityProfileFormHost
+{
+	public function __construct(private readonly Identity|Profile|null $entity, array $allowed, bool $isAdmin = false)
+	{
+		[$em, $mailer] = createDependencies();
+		parent::__construct($em, $mailer, FancyAdminFactory::create());
+		$this->_securityUser = new ADT\FancyAdmin\Tests\Fixtures\TestSecurityUser($allowed, isAdmin: $isAdmin);
+	}
+
+	protected function getEntity(): Identity|Profile|null
+	{
+		return $this->entity;
+	}
+
+	public ?SubmittedForm $form = null;
+
+	/** @return list<string> chyby formuláře i polí */
+	public function validate(array $roles, array $data): array
+	{
+		$form = $this->form = new SubmittedForm($data);
+		$form->addText('email');
+		$this->addRoles($form, $roles, required: false);
+		$this->validateForm($form);
+
+		return [...$form->getOwnErrors(), ...$form['email']->getErrors(), ...$form['roles']->getErrors()];
+	}
+
+	/** @return list<string> */
+	public function offered(array $roles): array
+	{
+		$form = new SubmittedForm([]);
+		$this->addRoles($form, $roles, required: false);
+
+		return array_values($form['roles']->getItems());
+	}
+}
+
+function aclRole(int $id, string $name, array $resources, bool $isAdmin = false): ADT\FancyAdmin\Tests\Fixtures\TestAclRole
+{
+	$role = new ADT\FancyAdmin\Tests\Fixtures\TestAclRole($name, $isAdmin)->setId($id);
+	foreach ($resources as $resource) {
+		$role->allowResource(new ADT\FancyAdmin\Tests\Fixtures\TestAclResource($resource));
+	}
+
+	return $role;
+}
+
+const SUPPORT_RESOURCES = ['portalBackoffice.dashboard', 'portalBackoffice.identities'];
+
+
+test('formular nabizi role, ktere volajici smi pridelit, a role upravovane identity', function () {
+	$admin = aclRole(1, 'admin', [], isAdmin: true);
+	$acl = aclRole(2, 'acl', ['portalBackoffice.acl']);
+	$zakaznik = aclRole(3, 'zakaznik', ['customer.dashboard']);
+	$identity = new TestIdentity()->setId(42)->setEmail('jan@example.com')->addRole($zakaznik);
+
+	Assert::same(['zakaznik'], new CeilingFormHost($identity, SUPPORT_RESOURCES)->offered([$admin, $acl, $zakaznik]));
+	Assert::same(['admin', 'acl', 'zakaznik'], new CeilingFormHost($identity, [], isAdmin: true)->offered([$admin, $acl, $zakaznik]));
+});
+
+
+test('podpora si neprideli administratorskou ani Backoffice roli', function () {
+	$admin = aclRole(1, 'admin', [], isAdmin: true);
+	$acl = aclRole(2, 'acl', ['portalBackoffice.acl']);
+	$zakaznik = aclRole(3, 'zakaznik', ['customer.dashboard']);
+	$identity = new TestIdentity()->setId(42)->setEmail('jan@example.com')->addRole($zakaznik);
+	$host = new CeilingFormHost($identity, SUPPORT_RESOURCES);
+
+	// role mimo nabídku formulář zahodí, podvržené id proto neprojde ani do validace
+	Assert::same([], $host->validate([$admin, $acl, $zakaznik], ['email' => 'jan@example.com', 'roles' => [1, 2, 3]]));
+	Assert::same([3], $host->form['roles']->getValue());
+});
+
+
+test('zmena role v mezich volajiciho projde', function () {
+	$zakaznik = aclRole(3, 'zakaznik', ['customer.dashboard']);
+	$spravce = aclRole(4, 'spravce', ['customer.dashboard', 'portalCustomer.apiKeys']);
+	$identity = new TestIdentity()->setId(42)->setEmail('jan@example.com')->addRole($zakaznik);
+
+	Assert::same([], new CeilingFormHost($identity, SUPPORT_RESOURCES)->validate([$zakaznik, $spravce], ['email' => 'jan@example.com', 'roles' => [4]]));
+});
+
+
+test('uzivatele s vyssimi opravnenimi volajici neupravi', function () {
+	$acl = aclRole(2, 'acl', ['portalBackoffice.acl']);
+	$spravceAcl = new TestIdentity()->setId(43)->setEmail('acl@example.com')->addRole($acl);
+
+	Assert::same(
+		['fcadmin.forms.user.errors.notAllowed'],
+		new CeilingFormHost($spravceAcl, SUPPORT_RESOURCES)->validate([$acl], ['email' => 'acl@example.com', 'roles' => []]),
+	);
+	Assert::same([], new CeilingFormHost($spravceAcl, [...SUPPORT_RESOURCES, 'portalBackoffice.acl'])->validate([$acl], ['email' => 'acl@example.com', 'roles' => [2]]));
+});
+
+
+test('e-mail upravovane identity nejde zmenit', function () {
+	$zakaznik = aclRole(3, 'zakaznik', ['customer.dashboard']);
+	$identity = new TestIdentity()->setId(42)->setEmail('obet@example.com')->addRole($zakaznik);
+
+	Assert::same(
+		['fcadmin.forms.user.errors.emailChange'],
+		new CeilingFormHost($identity, [], isAdmin: true)->validate([$zakaznik], ['email' => 'utocnik@example.com', 'roles' => [3]]),
+	);
+});
+
+
+final class ProfileFormHost
+{
+	use ADT\FancyAdmin\UI\Components\Forms\Profile\ProfileFormTrait;
+
+	public function __construct(Identity $caller)
+	{
+		$this->_securityUser = new ADT\FancyAdmin\Tests\Fixtures\TestSecurityUser(identity: $caller);
+	}
+
+	public function getTemplate(): Template
+	{
+		throw new LogicException('Nepouziva se.');
+	}
+
+	public function getPresenter(): ?Presenter
+	{
+		return null;
+	}
+
+	protected function addProfileFields(ADT\Forms\Form|Container $form, ?Profile $profile, array $roles): void
+	{
+	}
+
+	protected function addIdentityFields(ADT\Forms\Form|Container $form, ?Identity $identity, array $roles): void
+	{
+	}
+}
+
+
+test('spravce uctu meni udaje jen identity, ktera je cela v jeho uctech', function () {
+	$ucet = new ADT\FancyAdmin\Tests\Fixtures\TestAccount()->setId(12);
+	$cizi = new ADT\FancyAdmin\Tests\Fixtures\TestAccount()->setId(13);
+	$spravce = new TestIdentity()->setId(1);
+	new ADT\FancyAdmin\Tests\Fixtures\TestProfile($spravce, $ucet);
+	$host = new ProfileFormHost($spravce);
+
+	$jenVUctu = new TestIdentity()->setId(2);
+	new ADT\FancyAdmin\Tests\Fixtures\TestProfile($jenVUctu, $ucet);
+
+	$sdilena = new TestIdentity()->setId(3);
+	new ADT\FancyAdmin\Tests\Fixtures\TestProfile($sdilena, $ucet);
+	new ADT\FancyAdmin\Tests\Fixtures\TestProfile($sdilena, $cizi);
+
+	$sBackofficeRoli = new TestIdentity()->setId(4)->addRole(aclRole(2, 'podpora', SUPPORT_RESOURCES));
+	new ADT\FancyAdmin\Tests\Fixtures\TestProfile($sBackofficeRoli, $ucet);
+
+	Assert::true($host->isAllowedToEdit(null));
+	Assert::true($host->isAllowedToEdit($jenVUctu));
+	Assert::false($host->isAllowedToEdit($sdilena));
+	Assert::false($host->isAllowedToEdit($sBackofficeRoli));
+});
