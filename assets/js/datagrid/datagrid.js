@@ -1,5 +1,5 @@
 import { showSortableError } from '../flashes';
-// nastaví window.naja dřív, než se níž rozhodne mezi Naja a nette.ajax
+// nastaví window.naja dřív, než ho datagrid níž použije
 import '../naja';
 import { confirmClick, isConfirmed } from '../dialog';
 
@@ -99,21 +99,8 @@ if (typeof naja !== "undefined") {
 	dataGridSubmitForm = function (form) {
 		return naja.uiHandler.submitForm(form.get(0));
 	};
-} else if ($.nette) {
-	dataGridRegisterExtension = function (name, extension) {
-		$.nette.ext(name, extension);
-	};
-	dataGridRegisterAjaxCall = function (params) {
-		$.nette.ajax(params);
-	};
-	dataGridLoad = function () {
-		$.nette.load();
-	};
-	dataGridSubmitForm = function (form) {
-		return form.submit();
-	};
 } else {
-	throw new Error("Include Naja.js or nette.ajax for datagrids to work!")
+	throw new Error("Include Naja.js for datagrids to work!")
 }
 
 
@@ -136,19 +123,11 @@ var datagridConfirm = function(settings) {
 	return true;
 };
 
-if (typeof naja !== "undefined") {
-	dataGridRegisterExtension('datagrid.confirm', {
-		interaction: function(settings) {
-			return datagridConfirm(settings);
-		}
-	});
-} else {
-	dataGridRegisterExtension('datagrid.confirm', {
-		before: function(xhr, settings) {
-			return datagridConfirm(settings);
-		}
-	});
-}
+dataGridRegisterExtension('datagrid.confirm', {
+	interaction: function(settings) {
+		return datagridConfirm(settings);
+	}
+});
 
 
 $(document).on('change', 'select[data-autosubmit-per-page]', function() {

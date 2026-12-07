@@ -148,7 +148,7 @@ test('datagrid potvrzuje pres dialog i ajaxove pozadavky', function () {
 	$script = source('assets/js/datagrid/datagrid.js');
 
 	Assert::contains("import { confirmClick, isConfirmed } from '../dialog';", $script);
-	Assert::same(2, substr_count($script, 'return datagridConfirm(settings);'), 'naja i nette.ajax vetev');
+	Assert::same(1, substr_count($script, 'return datagridConfirm(settings);'));
 });
 
 

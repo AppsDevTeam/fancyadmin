@@ -163,7 +163,7 @@ export const confirmClick = (el, text) => {
 /**
  * Odkazy s potvrzenim: `a.link-confirmation[data-confirm-text]` a datagridove
  * `[data-datagrid-confirm]`. Posloucha se ve fazi capture na dokumentu, takze klik
- * se zastavi drive, nez ho dostanou handlery primo na elementu (nette.ajax, datagrid) -
+ * se zastavi drive, nez ho dostanou handlery primo na elementu (datagrid) -
  * ajaxova i neajaxova akce se tak potvrzuji stejne.
  */
 document.addEventListener('click', (e) => {
