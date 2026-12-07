@@ -21,6 +21,17 @@
 	}
 }
 
+// Délky pruhů z dat (WidgetFormat::percent) - třídou, ne atributem style, ten CSP bez 'unsafe-inline' zablokuje
+@for $i from 0 through 100 {
+	.fa-widgets-width-#{$i} {
+		width: $i * 1%;
+	}
+
+	.fa-widgets-grow-#{$i} {
+		flex-grow: $i;
+	}
+}
+
 @include media-breakpoint-down(lg) {
 	.fa-widgets:not(.fa-widgets-cols-1) {
 		--fa-widgets-columns: 2;

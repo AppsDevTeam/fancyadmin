@@ -1840,6 +1840,10 @@ body:not(:fullscreen) {
 		min-width: 0;
 	}
 
+	.form-replicator-delete {
+		margin-top: 20px;
+	}
+
 	[data-adt-replicator-remove]:hover {
 		.delete-text  {
 			color: $red;

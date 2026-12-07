@@ -782,7 +782,7 @@ test('obdobi mrizky: widgety bez vlastniho vyberu ho dostanou, vlastni vyber ma 
 	Assert::same(WidgetPeriod::TODAY, $received['own']);
 	// pás přes celou šířku stránky je volba (setHeaderFullWidth), bez ní jen v šířce mřížky
 	Assert::contains('<div class="fa-widgets-header fa-widgets-header-image fa-widgets-header-full"', $html);
-	Assert::contains("--fa-widgets-header-image: url('/images/header.webp')", html_entity_decode($html, ENT_QUOTES | ENT_HTML5));
+	Assert::contains('data-widget-header-image="/images/header.webp"', $html);
 	Assert::contains('<h1 class="fa-widgets-header-title">Dobrý den</h1>', $html);
 	Assert::contains('<div class="fa-widgets-header-note">období thisYear</div>', $html);
 	Assert::contains('<span class="fa-widget-subtitle">thisYear</span>', $html);
@@ -946,7 +946,7 @@ test('sekce, dlazdice s pruhem a panel otevirany odkazem jine karty', function (
 	Assert::contains('<h2 class="fa-widgets-section-title">Aktivní nabídky</h2><span class="fa-widgets-section-subtitle">stav k 26. 11. 2026</span>', $html);
 	Assert::contains('<p class="fa-widgets-section-text"><strong>Poměr</strong> = zrušené ÷ nové</p>', $html);
 	Assert::contains('class="fa-widgets-kpi fa-widgets-kpi-detail"', $html);
-	Assert::contains('style="flex-grow: 779"', $html, 'podíl prodeje 1046 / 1342');
+	Assert::contains('fa-widgets-grow-78"', $html, 'podíl prodeje 1046 / 1342');
 	Assert::contains('Prodej <strong>1 046</strong> · 78&nbsp;%', $html);
 	Assert::contains('data-widget-toggle="list" aria-expanded="false" data-open-label="Seznam nabídek" data-close-label="Skrýt seznam"', $html);
 	Assert::contains('data-widget="list" data-widget-panel="aging" hidden>', $html);
@@ -1168,8 +1168,8 @@ test('agenda, trychtyr jako pruhy s pruhem ztraty a udaje jako seznam; bez voleb
 	Assert::contains('<li class="fa-widgets-agenda-item fa-widgets-tone-primary"><span class="fa-widgets-agenda-time">9:00</span><div class="fa-widgets-agenda-body"><div class="fa-widgets-agenda-text">Prohlídka – RD Beroun</div><div class="fa-widgets-agenda-note">sraz na místě</div></div><a href="/a" class="btn btn-sm fa-widgets-alert-action">Detail</a></li>', $part('agenda'));
 	Assert::contains('<li class="fa-widgets-agenda-item fa-widgets-tone-warning fa-widgets-agenda-urgent"><div class="fa-widgets-agenda-body">', $part('agenda'));
 	Assert::contains('<a href="/l" class="btn btn-sm btn-primary">Volat</a>', $part('agenda'));
-	Assert::contains('<span class="fa-widgets-funnel-bar-fill" style="width: 100%"></span>', $part('bars'));
-	Assert::contains('<span class="fa-widgets-funnel-bar-fill fa-widgets-funnel-bar-danger" style="width: 7%"></span>', $part('bars'));
+	Assert::contains('<span class="fa-widgets-funnel-bar-fill fa-widgets-width-100"></span>', $part('bars'));
+	Assert::contains('<span class="fa-widgets-funnel-bar-fill fa-widgets-funnel-bar-danger fa-widgets-width-7"></span>', $part('bars'));
 	Assert::contains('<span class="fa-widgets-funnel-conversion">31 % · síť 40 %</span>', $part('bars'));
 	Assert::contains('<div class="fa-widgets-funnel-insight"><strong>Kde ztrácím:</strong> schůzky → nábory 31 %</div>', $part('bars'));
 	Assert::contains('<ol class="fa-widgets-funnel">', $part('steps'));
@@ -1208,8 +1208,8 @@ test('dlazdice pocitadel, ukoly s akcemi a kompletace; bez voleb beze zmeny', fu
 	Assert::contains('<div class="fa-widgets-checklist-title"><a href="/e/1">RD Beroun</a></div>', $part('completion'));
 	Assert::contains('<span class="fa-widgets-badge fa-widgets-tone-success">✓ Smlouva</span><span class="fa-widgets-badge fa-widgets-tone-danger">✗ PENB</span>', $part('completion'));
 	Assert::contains('<span class="fa-widgets-badge fa-widgets-tone-neutral">AML</span>', $part('completion'));
-	Assert::contains('<strong>33&nbsp;%</strong> – [fcadmin.widgets.checklist.missing] PENB, foto</div><div class="fa-widgets-checklist-bar fa-widgets-tone-warning"><span style="width: 33%"></span>', $part('completion'));
-	Assert::contains('<div class="fa-widgets-checklist-bar fa-widgets-tone-success"><span style="width: 100%"></span>', $part('completion'));
+	Assert::contains('<strong>33&nbsp;%</strong> – [fcadmin.widgets.checklist.missing] PENB, foto</div><div class="fa-widgets-checklist-bar fa-widgets-tone-warning"><span class="fa-widgets-width-33"></span>', $part('completion'));
+	Assert::contains('<div class="fa-widgets-checklist-bar fa-widgets-tone-success"><span class="fa-widgets-width-100"></span>', $part('completion'));
 	Assert::contains('<p class="fa-widgets-empty">Vše kompletní.</p>', $part('emptyChecklist'));
 });
 

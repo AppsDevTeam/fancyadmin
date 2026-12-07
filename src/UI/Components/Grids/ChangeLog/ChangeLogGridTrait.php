@@ -94,7 +94,7 @@ trait ChangeLogGridTrait
 	protected function renderChangeSet(ChangeLog $changeLog): Html
 	{
 		$labels = $this->resolvePropertyLabels($changeLog->getObjectClass());
-		$container = Html::el('div')->setAttribute('style', 'font-size: 0.85em;');
+		$container = Html::el('div')->setAttribute('class', 'small');
 
 		foreach ($changeLog->getChangeSet()->getChangedProperties() as $propertyChangeSet) {
 			if (!$propertyChangeSet->isChanged()) {
@@ -102,7 +102,7 @@ trait ChangeLogGridTrait
 			}
 
 			$propertyName = $propertyChangeSet->getName();
-			$row = Html::el('div')->setAttribute('style', 'white-space: nowrap;');
+			$row = Html::el('div')->setAttribute('class', 'text-nowrap');
 			$row->addHtml(Html::el('span')->setAttribute('class', 'text-muted')->setText(($labels[$propertyName] ?? $propertyName) . ' '));
 
 			// Redacted = hodnota se do logu vubec nezapsala (LoggableProperty::$withValue),

@@ -138,7 +138,7 @@ class Filters
 	public function boolIcon(FilterInfo $info, ?bool $value): string
 	{
 		$info->contentType = ContentType::Html;
-		return $value === null ? '<i class="fa-regular fa-square" style="color: #999999"></i>' : ($value ? '<i class="fa-solid fa-square-check" style="color: #28C885"></i>' : '<i class="fa-solid fa-square-xmark" style="color: #FF4242"></i>');
+		return $value === null ? '<i class="fa-regular fa-square fa-bool-icon-null"></i>' : ($value ? '<i class="fa-solid fa-square-check fa-bool-icon-true"></i>' : '<i class="fa-solid fa-square-xmark fa-bool-icon-false"></i>');
 	}
 
 	public function darken(string $hexColor, int $percent): string

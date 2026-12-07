@@ -133,7 +133,7 @@
 	{var $_solid = $widget instanceof ADT\FancyAdmin\UI\Components\Controls\Widgets\KpiWidget && $widget->isSplitSolid()}
 	<div n:if="$_split" n:class="fa-widgets-split, $_solid ? fa-widgets-split-solid">
 		<div class="fa-widgets-split-bar" role="presentation">
-			<span n:foreach="$_split as $_i => $_part" class="fa-widgets-split-segment fa-widgets-tone-{$_part['split']->tone->value}{if $_i > 0 && !$_solid} fa-widgets-split-segment-light{/if}" style="flex-grow: {round($_part['share'] * 1000)}"></span>
+			<span n:foreach="$_split as $_i => $_part" class="fa-widgets-split-segment fa-widgets-tone-{$_part['split']->tone->value}{if $_i > 0 && !$_solid} fa-widgets-split-segment-light{/if} fa-widgets-grow-{$format::percent($_part['share'])}"></span>
 		</div>
 		{var $_rows = (bool) array_filter($_split, fn($part) => $part['split']->note !== null || $part['split']->extra !== null)}
 		<div n:if="$_solid" class="fa-widgets-split-labels">{foreach $_split as $_part}{if !$iterator->first} · {/if}{$_part['split']->label}{/foreach}</div>
@@ -289,7 +289,7 @@
 		<ol class="fa-widgets-funnel-bars">
 			<li n:foreach="$widget->getSteps() as $_i => $_step" class="fa-widgets-funnel-bar-row fa-widgets-tone-{$_step->tone->value}">
 				<span class="fa-widgets-funnel-label">{$_step->label}</span>
-				<span class="fa-widgets-funnel-bar"><span n:class="fa-widgets-funnel-bar-fill, $_step->tone->value === 'danger' ? fa-widgets-funnel-bar-danger" style="width: {$_max > 0 && is_numeric($_step->value) ? (int) round($_step->value / $_max * 100) : 0}%"></span></span>
+				<span class="fa-widgets-funnel-bar"><span n:class="fa-widgets-funnel-bar-fill, $_step->tone->value === 'danger' ? fa-widgets-funnel-bar-danger, 'fa-widgets-width-' . $format::percent($_max > 0 && is_numeric($_step->value) ? $_step->value / $_max : 0)"></span></span>
 				<span class="fa-widgets-funnel-value">{$format::value($_step->value ?? '–')}</span>
 				<span class="fa-widgets-funnel-conversion">{if $_i > 0}{$_step->conversion ?? '–'}{if $_step->note !== null} · {$_step->note}{/if}{/if}</span>
 			</li>
@@ -369,7 +369,7 @@
 				<li n:foreach="$_score->components as $_component" class="fa-widgets-score-component fa-widgets-tone-{$_component->tone->value}">
 					<span class="fa-widgets-score-component-label">{$_component->label}</span>
 					<span class="fa-widgets-score-component-value">{if $_component->value !== null}{$format::value($_component->value)}{else}–{/if}</span>
-					<span class="fa-widgets-score-component-bar"><span style="width: {=round($_component->getRatio() * 100, 1)}%"></span></span>
+					<span class="fa-widgets-score-component-bar"><span class="fa-widgets-width-{$format::percent($_component->getRatio())}"></span></span>
 				</li>
 			</ul>
 		</div>
@@ -422,7 +422,7 @@
 				{var $_ratio = $_item->getRatio()}
 				<div n:if="$_ratio !== null" class="fa-widgets-checklist-progress">
 					<div class="fa-widgets-checklist-text">{_fcadmin.widgets.checklist.progress} · <strong>{round($_ratio * 100)}&nbsp;%</strong>{if $_item->getMissing()} – {_fcadmin.widgets.checklist.missing} {$_item->getMissingText()}{/if}</div>
-					<div n:class="fa-widgets-checklist-bar, $_ratio >= 1 ? fa-widgets-tone-success : fa-widgets-tone-warning"><span style="width: {(int) round($_ratio * 100)}%"></span></div>
+					<div n:class="fa-widgets-checklist-bar, $_ratio >= 1 ? fa-widgets-tone-success : fa-widgets-tone-warning"><span class="fa-widgets-width-{$format::percent($_ratio)}"></span></div>
 				</div>
 			</li>
 		</ul>

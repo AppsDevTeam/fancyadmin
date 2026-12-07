@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ADT\FancyAdmin\Model\Tablet;
 
 use ADT\FancyAdmin\Model\Entities\TabletSignRequest;
+use Nette\Http\IResponse;
 use Nette\Localization\Translator;
 
 /**
@@ -20,6 +21,7 @@ final class TabletSignAuditRenderer
 
 	public function __construct(
 		private readonly Translator $translator,
+		private readonly ?IResponse $httpResponse = null,
 	) {
 	}
 
@@ -126,7 +128,7 @@ final class TabletSignAuditRenderer
 
 		$table = implode('', array_map(fn (array $row): string => sprintf('<tr><th>%s:</th><td>%s</td></tr>', $row[0], $row[1]), $rows));
 
-		return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' . $this->html('title') . '</title><style>'
+		return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' . $this->html('title') . '</title><style' . $this->nonceAttribute() . '>'
 			. 'body{font-family:DejaVu Sans,Arial,sans-serif;font-size:10pt;color:#111;margin:24px}'
 			. 'h1{font-size:15pt;margin:0 0 8px}h2{font-size:11pt;margin:18px 0 6px}'
 			. 'table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid #ccc}'
@@ -138,6 +140,18 @@ final class TabletSignAuditRenderer
 			. '<h2>' . $this->html('signers') . '</h2>' . $signers
 			. ($hash === null ? '' : '<p class="hash">' . $this->html('hash', ['hash' => $hash]) . '</p>')
 			. '</body></html>';
+	}
+
+	/**
+	 * Stránku projekt pošle jako odpověď, kde inline <style> bez nonce zablokuje CSP bez 'unsafe-inline'
+	 * ve style-src. Nonce z hlavičky jako n:nonce v Latte (UIExtension::findNonce).
+	 */
+	private function nonceAttribute(): string
+	{
+		$header = $this->httpResponse?->getHeader('Content-Security-Policy')
+			?: $this->httpResponse?->getHeader('Content-Security-Policy-Report-Only');
+
+		return preg_match('#(?:^|\s)\'nonce-([\w+/-]+=*)\'#', (string) $header, $m) ? ' nonce="' . $m[1] . '"' : '';
 	}
 
 	/** @param array<string, scalar> $parameters */

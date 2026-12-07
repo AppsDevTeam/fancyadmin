@@ -37,11 +37,11 @@
 
 	{block colors}
 		{if isset($account) && $account?->getCss()}
-			<style>
+			<style n:nonce>
 				{$account->getCss()|noescape}
 			</style>
 		{else}
-			<style>
+			<style n:nonce>
 				:root {
 					--backgroundColor: {$colors['backgroundColor']|noescape};
 					--dashboardAccentColor: {$colors['dashboardAccentColor']|noescape};
@@ -78,7 +78,7 @@
 			{* Přepisy pro tmavý režim (fancyadmin.darkColors). Specificita
 			   :root[data-bs-theme] přebije světlé :root výše i výchozí tmavou
 			   paletu z _variables.scss, která je načtená dřív. *}
-			<style n:if="!empty($darkColors ?? [])">
+			<style n:if="!empty($darkColors ?? [])" n:nonce>
 				:root[data-bs-theme="dark"] {
 					{foreach $darkColors as $name => $value}
 						{foreach ['ternaryColor' => ['tertiaryColor'], 'ternaryTextColor' => ['tertiaryTextColor'], 'textColor' => ['bs-body-color', 'bs-heading-color']][$name] ?? [$name] as $cssVar}
@@ -128,14 +128,14 @@
 
 		<div class="container-fluid delay-animate container-main" data-app-container>
 			{if $presenter->getAction() === 'detail'}
-				<nav style="height: 70px" class="d-flex">
+				<nav class="d-flex fa-page-nav">
 					<div class="back-link">
 						<a href="{ifset $showBackToOverviewLink}{$showBackToOverviewLink}{else}{plink default}{/ifset}">{_fcadmin.appGeneral.labels.backToOverview}</a>
 					</div>
 				</nav>
 			{else}
-				<nav n:if="$user->canSelectAccount()" style="height: 70px" class="d-flex">
-					<div class="d-flex align-items-center" style="min-width: 100%; overflow: hidden">
+				<nav n:if="$user->canSelectAccount()" class="d-flex fa-page-nav">
+					<div class="d-flex align-items-center overflow-hidden fa-page-nav-account">
 						{control selectAccountForm}
 					</div>
 				</nav>

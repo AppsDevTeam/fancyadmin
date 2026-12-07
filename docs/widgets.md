@@ -165,7 +165,8 @@ tedy nic nezahodí. Šablona mřížky dostane proměnnou `$widgetGrid`.
 
 `setHeader($title, $text)` vykreslí nad widgety pás v primární barvě (pozdrav, datum). `setHeaderImage($url)`
 do pásu dá obrázek (vpravo, zleva překrytý primární barvou), který dolů měkce přejde do pozadí stránky za
-první řadou widgetů. `setPeriods($default,
+první řadou widgetů; obrázek do pásu nastaví `widgets.js` (atribut `style` by CSP bez `'unsafe-inline'`
+zablokovala). `setPeriods($default,
 $options)` na mřížce přidá do pásu výběr období, které dostanou všechny widgety **bez vlastního** výběru
 (`Widget::setPeriods()` má přednost). Stav je v URL (`dashboard-period`), výchozí do odkazů nejde. Změna
 selectu odešle formulář a stránka se načte znovu (`widgets.js`) - mění se tím skoro všechny widgety.

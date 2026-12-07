@@ -1677,6 +1677,15 @@ Nonce nepomůže u skriptu, který přijde v AJAX snippetu (má nonce jiného re
 proto při takové CSP inline skript u chyb formulářů vynechá a třídu `is-invalid` nastaví `SubmitForm`
 z `adt-js-components` podle atributu `data-adt-errors-for`. Projekt musí volat `AdtJsComponents.initSubmitForm()`.
 
+`style-src` má v `security.neon` zatím `'unsafe-inline'`. Fancyadmin sám atributy `style` nevykresluje a jeho
+`<style>` mají `n:nonce` (hlídá `tests/cspInlineStyles.phpt`), projekt ho tedy může nahradit
+`style-src: "'self' 'nonce'"`. Prohlížeč pak zahodí každý atribut `style` z HTML (šablony, `innerHTML`,
+`setAttribute('style', …)`) i `<style>` bez nonce nebo z AJAX snippetu - v projektu je nahraďte třídou, dynamickou
+hodnotu nastavte přes CSSOM (`el.style.…`, `setProperty()`), to CSP neblokuje. Zbývají místa v jiných balíčcích:
+skrytá pole v `adt/nette-forms-components` (`StaticContainer`) a `adt/datagrid-components` (filtr gridu), komponenty
+Recaptcha, Map a GLightbox z `adt-js-components`, nástroje barvy a písma Summernote (fancyadmin je nezapíná)
+a Vite dev server (styly vkládá jako `<style>`, potřebuje `html.cspNonce`).
+
 Zdroje, které projekt potřebuje navíc (HMR dev server, Keycloak, mapy, …), doplň v konfiguraci projektu.
 
 ---
