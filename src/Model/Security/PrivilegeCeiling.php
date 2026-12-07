@@ -31,7 +31,7 @@ final class PrivilegeCeiling
 	{
 		$name = $resource->getName();
 		$backoffice = $this->fancyAdmin->getBackofficeAclResource()->getResourceId();
-		$backofficePrefix = str_contains($backoffice, '.') ? strstr($backoffice, '.', true) . '.' : $backoffice;
+		$backofficePrefix = (str_contains($backoffice, '.') ? strstr($backoffice, '.', true) : $backoffice) . '.';
 
 		return $name === $this->fancyAdmin->getFullDataAclResource()->getResourceId()
 			|| $name === $backoffice

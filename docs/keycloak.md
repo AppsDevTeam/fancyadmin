@@ -143,9 +143,10 @@ Klíčové body:
 - **PKCE (S256)** — code_verifier drží serverová session, k token requestu se přikládá při výměně code za tokeny
 - **SSO uživatel se přihlašuje jen přes Keycloak**: identita s vazbou na SSO instanci (`identity.sso_id`) a rolí s `needs_sso` se lokálním heslem nepřihlásí; je-li její instance deaktivovaná (`sso.is_active = 0`), chová se záměrně jako běžný uživatel s heslem (přihlášení heslem, lokální obnova i změna hesla), aby se do aplikace dostala i při výpadku Keycloaku
 - **Párování uživatele jen v rámci SSO instance** — identita se hledá podle claimu `sub` (`identity.sso_sub`), dokud ho nemá, podle e-mailu; e-mail se bere jen ověřený (`email_verified`) a jen u identity bez jiného `sub`. Přihlásit se smí jen identita s vazbou na instanci, přes kterou callback přišel (`identity.sso_id`) - heslový uživatel ani identita jiné instance se přes SSO nepřihlásí, ani když si útočník v realmu nastaví jejich e-mail (nález SEC-001)
-- Pokud lokální identita neexistuje a je zapnutá auto-registrace, vytvoří se s výchozí rolí z konfigurace SSO instance
 - **`id_token` se ověřuje** (vyžaduje `firebase/php-jwt`): podpis proti JWKS realmu, `iss`, `aud`/`azp`, `exp` a `nonce` autorizačního requestu (uložený v session u `state`). Neplatný token přihlášení odmítne; při výpadku `/userinfo` se claims berou jen z ověřeného tokenu a `sub` z userinfo musí odpovídat tokenu (nález SEC-007)
-- Pokud lokální identita neexistuje a je zapnutá auto-registrace, vytvoří se jen s ověřeným e-mailem
+- Pokud lokální identita neexistuje a je zapnutá auto-registrace, vytvoří se s výchozí rolí z konfigurace SSO instance - jen s ověřeným e-mailem. Existuje-li k e-mailu heslová identita (bez `sso_id`), přihlášení se odmítne a nová identita nevznikne; přes SSO se dostane až poté, co jí admin nastaví SSO instanci
+- **Ověřený e-mail**: uživatele zakládané z aplikace (`registerUser()`) Keycloak dostane s `emailVerified`. Uživateli založenému v Keycloaku ručně, který ještě nemá `sso_sub`, je potřeba v Keycloaku zaškrtnout „Email verified“, jinak se poprvé nepřihlásí
+- **Dostupnost**: id_token se ověřuje proti JWKS realmu (cache 1 h). Když JWKS nejde stáhnout (výpadek sítě ke Keycloaku), přihlášení přes SSO selže i při funkčním `/userinfo` - záměrně, bez ověření token nepoužijeme
 - `id_token` se ukládá do serverové session (pro pozdější logout s `id_token_hint`), **access/refresh token backend neukládá** — aplikační session je od té chvíle nezávislá, s výjimkou backchannel logoutu a frontend monitoringu (viz níže)
 
 ## 5. Flow: Odhlášení

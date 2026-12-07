@@ -101,3 +101,15 @@ test('identitu prevezme jen kdo smi pridelit vsechny jeji role, i ze vsech profi
 	Assert::false(ceiling(SUPPORT)->canActAs($admin));
 	Assert::true(ceiling([], isAdmin: true)->canActAs($admin));
 });
+
+
+test('backoffice resource bez tecky nechyti resource s delsim nazvem', function () {
+	$ceiling = new PrivilegeCeiling(
+		new TestSecurityUser([]),
+		FancyAdminFactory::create(['backofficeAclResource' => new ADT\FancyAdmin\Model\Menu\StringResource('backoffice')]),
+	);
+
+	Assert::true($ceiling->isPrivileged(new TestAclResource('backoffice')));
+	Assert::true($ceiling->isPrivileged(new TestAclResource('backoffice.acl')));
+	Assert::false($ceiling->isPrivileged(new TestAclResource('backofficeX')));
+});

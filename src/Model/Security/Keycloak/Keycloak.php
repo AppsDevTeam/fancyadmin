@@ -428,6 +428,9 @@ class Keycloak
 	 * Výměna authorization code za tokeny (Authorization Code Flow s PKCE).
 	 * $codeVerifier musí odpovídat code_challenge z autorizačního requestu
 	 * (viz createAuthState/consumeAuthState).
+	 *
+	 * $nonce je nonce autorizačního requestu (createAuthState). Bez něj se nonce v id_tokenu neověří
+	 * a podstrčený token z jiného přihlášení projde - null jen pro state založený před jeho zavedením.
 	 */
 	public function checkSessionValidity(string $code, ?string $redirectUri = null, ?string $codeVerifier = null, ?string $nonce = null): ?KeycloakAuthentication
 	{
