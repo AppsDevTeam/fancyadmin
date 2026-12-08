@@ -8,6 +8,9 @@ const DEBOUNCE_MS = 200;
 let setQuickbarSource;
 let pickInQuickbar;
 let refreshQuickbarChat;
+let setQuickbarChatBar;
+let setQuickbarIndicator;
+let openQuickbarChat;
 let source;
 let topic;
 let messages;
@@ -18,6 +21,7 @@ function quickbarHtml() {
 	return `
 		<div class="quickbar-overlay" hidden></div>
 		<section class="quickbar-panel quickbar-panel--chat" data-quickbar-panel="chat" hidden>
+			<div class="quickbar-chat-bar" data-quickbar-chat-bar hidden></div>
 			<div class="quickbar-chat-head">
 				<div class="quickbar-chat-current" data-quickbar-chat-current data-back="Zpět" data-colleague="Kolega" data-group="Skupina"
 					data-channel="Kanál" data-private-channel="Soukromý kanál" data-thread="Vlákno" data-thread-back="Zpět do konverzace"
@@ -133,7 +137,7 @@ beforeAll(async () => {
 	window.matchMedia = vi.fn((query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
 	Element.prototype.scrollIntoView = vi.fn();
 	await import('../../assets/js/_jquery-global.js');
-	({ setQuickbarSource, pickInQuickbar, refreshQuickbarChat } = await import('../../assets/js/quickbar.js'));
+	({ setQuickbarSource, pickInQuickbar, refreshQuickbarChat, setQuickbarChatBar, setQuickbarIndicator, openQuickbarChat } = await import('../../assets/js/quickbar.js'));
 
 	document.body.innerHTML = quickbarHtml();
 	document.dispatchEvent(new Event('DOMContentLoaded'));
@@ -211,6 +215,58 @@ describe('štítky a téma', () => {
 
 		expect(calls).toContainEqual(['clearTopic', 7]);
 		expect($('[data-quickbar-chat-topic]').hidden).toBe(true);
+	});
+});
+
+describe('prvek projektu pod nadpisem, ikona na tlačítku a otevření konverzace', () => {
+	it('prvek je pod nadpisem v seznamu i v konverzaci a null ho odebere', async () => {
+		const element = document.createElement('div');
+		element.textContent = 'Probíhá hovor';
+		let clicked = 0;
+		element.addEventListener('click', () => clicked++);
+		setQuickbarChatBar(element);
+		expect($('[data-quickbar-chat-bar]').hidden).toBe(false);
+
+		await openThread();
+		expect($('[data-quickbar-chat-bar]').textContent).toBe('Probíhá hovor');
+		click($('[data-quickbar-chat-bar] div'));
+		expect(clicked).toBe(1);
+
+		setQuickbarChatBar(null);
+		expect($('[data-quickbar-chat-bar]').hidden).toBe(true);
+		expect($('[data-quickbar-chat-bar]').childElementCount).toBe(0);
+	});
+
+	it('tlačítko vedle Chatu v liště, klik zavolá onClick, bez něj otevře panel, null ho odebere', async () => {
+		let clicked = 0;
+		setQuickbarIndicator('chat', { icon: 'fa-solid fa-video', label: 'Probíhá hovor', tone: 'success', onClick: () => clicked++ });
+		setQuickbarIndicator('chat', { icon: 'fa-solid fa-video', label: 'Probíhá hovor', tone: 'success', onClick: () => clicked++ });
+
+		const indicators = $$('[data-quickbar-indicator="chat"]');
+		expect(indicators).toHaveLength(1);
+		expect(indicators[0].previousElementSibling.dataset.quickbarToggle).toBe('chat');
+		expect($('[data-quickbar-toggle="chat"] [data-quickbar-indicator]')).toBeNull();
+		expect(indicators[0].classList.contains('quickbar-indicator--success')).toBe(true);
+		expect(indicators[0].getAttribute('aria-label')).toBe('Probíhá hovor');
+		expect(indicators[0].querySelector('i').className).toBe('fa-solid fa-video');
+		click(indicators[0]);
+		expect(clicked).toBe(1);
+
+		setQuickbarIndicator('chat', { icon: 'fa-solid fa-video', label: 'Probíhá hovor' });
+		click('[data-quickbar-indicator="chat"]');
+		await settle();
+		expect($('[data-quickbar-panel="chat"]').hidden).toBe(false);
+
+		setQuickbarIndicator('chat', null);
+		expect($('[data-quickbar-indicator]')).toBeNull();
+	});
+
+	it('openQuickbarChat otevře panel rovnou v konverzaci', async () => {
+		openQuickbarChat(7);
+		await settle();
+
+		expect($('[data-quickbar-panel="chat"]').hidden).toBe(false);
+		expect($('[data-quickbar-thread]').textContent).toContain('Dobrý den');
 	});
 });
 

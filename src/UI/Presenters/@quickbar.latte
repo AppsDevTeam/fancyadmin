@@ -95,6 +95,8 @@
 					<button type="submit" class="btn btn-sm btn-primary">{_fcadmin.global.buttons.add}</button>
 				</form>
 			{case ADT\FancyAdmin\Model\Quickbar\QuickbarItem::Chat}
+				{* Probíhající věc projektu (hovor …) pod nadpisem v seznamu i v konverzaci - setQuickbarChatBar() *}
+				<div class="quickbar-chat-bar" data-quickbar-chat-bar hidden></div>
 				{* Otevřená konverzace pod nadpisem Chat: šipka zpět, protějšek, tlačítka konverzace a tři tečky s nabídkou, vykresluje quickbar.js *}
 				<div class="quickbar-chat-head">
 					<div class="quickbar-chat-current" data-quickbar-chat-current
