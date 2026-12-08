@@ -13,6 +13,7 @@
 import flatpickr from 'flatpickr';
 
 import { enhanceCalendar } from './dateInput';
+import { placeVertically } from './flatpickrDropdown';
 import timeSelect from './flatpickrTimeSelect';
 import yearSelect from './flatpickrYearSelect';
 
@@ -357,9 +358,8 @@ function createDateRange(input) {
 		const inputRect = input.getBoundingClientRect();
 		const popupRect = popup.getBoundingClientRect();
 
-		const fitsBelow = inputRect.bottom + GAP + popupRect.height <= window.innerHeight;
-		const fitsAbove = inputRect.top - GAP - popupRect.height >= 0;
-		const top = fitsBelow || !fitsAbove ? inputRect.bottom + GAP : inputRect.top - GAP - popupRect.height;
+		const placement = placeVertically(inputRect, popupRect.height, GAP);
+		const top = Math.max(GAP, Math.min(placement.top, window.innerHeight - popupRect.height - GAP));
 
 		let left = inputRect.left;
 		if (left + popupRect.width > window.innerWidth - GAP) {

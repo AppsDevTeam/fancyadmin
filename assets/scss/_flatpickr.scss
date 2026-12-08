@@ -54,18 +54,8 @@ $fp-select-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 		display: none;
 	}
 
-	// Kalendář lepí flatpickr natěsno k inputu; mezera ho odlepí jako samostatnou
-	// plovoucí vrstvu. Směr posunu se řídí tím, na kterou stranu se otevřel.
-	&.arrowTop {
-		margin-top: 4px;
-	}
-
-	&.arrowBottom {
-		margin-top: -4px;
-	}
-
+	// Mezeru od pole dává umístění v dateInput.js (positionCalendar), margin by ho posunul mimo okno
 	&.inline {
-		margin-top: 0;
 		box-shadow: none;
 	}
 
@@ -242,8 +232,8 @@ $fp-select-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 		left: var(--dropdown-left, 0);
 		z-index: 10;
 		min-width: var(--dropdown-min-width, 150px);
-		// Dvanáct měsíců ani 24 hodin nemá přerůst kalendář
-		max-height: 260px;
+		// Dvanáct měsíců ani 24 hodin nemá přerůst kalendář; u kraje okna zkrátí JS na volné místo
+		max-height: min(260px, var(--dropdown-max-height, 260px));
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scrollbar-width: thin;

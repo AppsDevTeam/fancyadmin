@@ -17,7 +17,7 @@
 
 import flatpickr from 'flatpickr';
 
-import attachDropdown from './flatpickrDropdown';
+import attachDropdown, { placeVertically } from './flatpickrDropdown';
 import yearSelect from './flatpickrYearSelect';
 import timeSelect from './flatpickrTimeSelect';
 
@@ -35,6 +35,36 @@ function cleanup() {
 		}
 	}
 }
+
+const GAP = 4;
+
+// Místo vestavěného umístění flatpickru: ten počítá výšku kalendáře jen z obsahu (bez odsazení
+// a rámečku skinu) a když se nevejde nad pole, otevře ho dolů přes spodek okna - stránka se tím
+// prodlouží a dostane posuvník. Tady jako ostatní plovoucí seznamy: pod pole, jinak nad, a vždy v okně.
+export function positionCalendar(fp, customPositionElement) {
+	const calendar = fp.calendarContainer;
+	if (!calendar || fp.config.inline || fp.config.static) {
+		return;
+	}
+
+	const anchorRect = (customPositionElement || fp._positionElement).getBoundingClientRect();
+	const height = calendar.offsetHeight;
+	const width = calendar.offsetWidth;
+	const placement = placeVertically(anchorRect, height, GAP);
+	const top = Math.max(GAP, Math.min(placement.top, window.innerHeight - height - GAP));
+	const left = Math.max(GAP, Math.min(anchorRect.left, window.innerWidth - width - GAP));
+
+	calendar.classList.toggle('arrowTop', !placement.above);
+	calendar.classList.toggle('arrowBottom', placement.above);
+	calendar.style.top = `${Math.round(window.scrollY + top)}px`;
+	calendar.style.left = `${Math.round(window.scrollX + left)}px`;
+	calendar.style.right = 'auto';
+}
+
+// Kalendář visí v <body>, posun obsahu panelu nebo modalu by ho od pole odtrhl (flatpickr hlídá jen resize okna)
+document.addEventListener('scroll', () => {
+	instances.forEach((instance) => instance.isOpen && positionCalendar(instance));
+}, { capture: true, passive: true });
 
 // Nette posílá vteřiny jen u withSeconds; bez detekce by je picker uřízl a odeslaná
 // hodnota by se lišila od té načtené.
@@ -112,6 +142,7 @@ export function initDateInput(defaults = {}) {
 			// Rok, hodiny a minuty jsou v kalendáři rozbalovací seznamy; flatpickr je
 			// renderuje jako číselná pole se šipkami, která se špatně trefují.
 			plugins: [yearSelect(), timeSelect()],
+			position: positionCalendar,
 			...defaults,
 			// Formát drátové hodnoty diktuje server, ne projekt — proto až za defaults.
 			...derived,
@@ -166,4 +197,4 @@ function labelAltInput(input, altInput) {
 	}
 }
 
-export default { initDateInput, enhanceCalendar };
+export default { initDateInput, enhanceCalendar, positionCalendar };
