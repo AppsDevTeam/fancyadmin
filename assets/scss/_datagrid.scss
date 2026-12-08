@@ -179,6 +179,12 @@
 				position: relative;
 				display: inline-flex;
 				gap: 15px;
+
+				// Tlačítko ⋯ je .btn-sm jen ze šablony datagridu, jeho menu má běžné položky (_theme.scss by je zmenšil)
+				> .dropdown-menu.show {
+					--dropdown-item-height: #{$control-height};
+					--dropdown-item-padding-x: #{$control-padding-x};
+				}
 			}
 
 			#{$faIcon} {

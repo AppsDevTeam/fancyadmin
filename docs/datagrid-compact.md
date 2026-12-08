@@ -101,7 +101,8 @@ Klik (i Enter nebo mezerník) zkopíruje text, ikonka se na 1,6 s změní na zel
 otevřené, odkaz ani akce položky se nespustí. Hlášku jako ostatní `data-adt-copy-text` neukazuje.
 
 Výška položek každé rozbalovací nabídky (nejen menu akcí) se řídí tlačítkem, ze kterého se otevřela, stejně
-jako volby Tom Selectu polem: malé tlačítko (`btn-sm`, hlavička a lišta gridu, i `btn-xs` v řádcích) = položky
-32 px, výchozí = 40 px, `btn-xl` = 48 px; nabídka bez tlačítka má výchozí stupeň. Nabídka je vedle tlačítka ve stejném obalu
+jako volby Tom Selectu polem: malé tlačítko (`btn-sm`, hlavička a lišta gridu, `btn-xs`) = položky
+32 px, výchozí = 40 px, `btn-xl` = 48 px; nabídka bez tlačítka má výchozí stupeň. Výjimkou je menu akcí
+řádku gridu (⋯): tlačítko je v šabloně datagridu `btn-sm`, ale menu má výchozích 40 px (`_datagrid.scss`). Nabídka je vedle tlačítka ve stejném obalu
 (`.dropdown`, `.btn-group`), CSS (`:has()` v `_theme.scss`) jí podle něj nastaví `--dropdown-item-height` a
 `--dropdown-item-padding-x`, písmo položek je 14 px.
