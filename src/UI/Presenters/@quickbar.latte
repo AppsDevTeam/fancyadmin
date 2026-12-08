@@ -95,7 +95,7 @@
 					<button type="submit" class="btn btn-sm btn-primary">{_fcadmin.global.buttons.add}</button>
 				</form>
 			{case ADT\FancyAdmin\Model\Quickbar\QuickbarItem::Chat}
-				{* Otevřená konverzace pod nadpisem Chat: šipka zpět, protějšek a tři tečky s nabídkou konverzace, vykresluje quickbar.js *}
+				{* Otevřená konverzace pod nadpisem Chat: šipka zpět, protějšek, tlačítka konverzace a tři tečky s nabídkou, vykresluje quickbar.js *}
 				<div class="quickbar-chat-head">
 					<div class="quickbar-chat-current" data-quickbar-chat-current
 						data-back="{_fcadmin.layout.quickbar.chat.back}" data-colleague="{_fcadmin.layout.quickbar.chat.colleague}" data-group="{_fcadmin.layout.quickbar.chat.group}"
@@ -104,6 +104,8 @@
 						data-follow="{_fcadmin.layout.quickbar.chat.follow}" data-unfollow="{_fcadmin.layout.quickbar.chat.unfollow}"
 						data-members-one="{_fcadmin.layout.quickbar.chat.membersOne}" data-members-few="{_fcadmin.layout.quickbar.chat.membersFew}" data-members-many="{_fcadmin.layout.quickbar.chat.membersMany}"
 						data-muted="{_fcadmin.layout.quickbar.chat.muted}"></div>
+					{* Ikonová tlačítka konverzace od zdroje (messages → actions), vykresluje quickbar.js *}
+					<div class="quickbar-chat-actions" data-quickbar-chat-actions hidden></div>
 					<button type="button" class="btn btn-icon btn-sm btn-ghost quickbar-chat-plus" title="{_fcadmin.layout.quickbar.chat.more}" aria-label="{_fcadmin.layout.quickbar.chat.more}"
 						aria-haspopup="menu" aria-expanded="false" data-quickbar-chat-plus hidden><i class="fa-solid fa-ellipsis-vertical"></i></button>
 					<div class="quickbar-chat-menu" data-quickbar-chat-menu data-select="{_fcadmin.layout.quickbar.chat.select}" role="menu" hidden></div>

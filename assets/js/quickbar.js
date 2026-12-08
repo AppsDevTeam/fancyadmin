@@ -15,6 +15,8 @@
 //              zpráva navíc s id a tag?: { text, href? } (řada zpráv se stejným štítkem je jeden blok se štítkem nahoře),
 //            menu(chatId) → [{ id, icon, label, meta? }] - nabídka pod třemi tečkami v hlavičce konverzace,
 //            menuAction(chatId, id) - po dokončení lišta zprávy načte znovu (téma se mohlo změnit),
+//            messages(chatId) → { …, actions?: [{ id, icon, label }] } - ikonová tlačítka v hlavičce konverzace vedle
+//              tří teček (např. zavolat); klik volá menuAction(chatId, id) jako položka nabídky,
 //            clearTopic(chatId) - tlačítko Ukončit v pruhu tématu,
 //            selectionActions(chatId) → [{ id, icon?, label }] - v nabídce přibude „Vybrat zprávy“,
 //            selectionAction(chatId, id, messageIds) → false = zrušeno (výběr zůstane), jinak se výběr ukončí.
@@ -103,6 +105,8 @@ const state = {
 	chatTopic: null,
 	// Nabídka pod plusem (null = zavřená) a akce nad vybranými zprávami
 	chatMenu: null,
+	// Ikonová tlačítka v hlavičce konverzace (messages → actions), klik jako položka nabídky
+	chatActions: [],
 	chatSelecting: false,
 	chatSelected: new Set(),
 	chatSelectionActions: [],
@@ -958,6 +962,7 @@ function renderChatSelection() {
 	$plus.hidden = state.chatReplies !== null || state.chatSelecting || (!chatSourceHas('menu') && !chatSourceHas('selectionActions'));
 	$plus.setAttribute('aria-expanded', state.chatMenu ? 'true' : 'false');
 	$plus.classList.toggle('active', state.chatMenu !== null);
+	renderChatActions();
 	if (!state.chatSelecting) {
 		return;
 	}
@@ -972,6 +977,18 @@ function renderChatSelection() {
 				</button>`).join('')}
 			<button type="button" class="btn btn-sm btn-ghost" data-quickbar-selection-cancel>${esc($selection.dataset.cancel)}</button>
 		</span>`);
+}
+
+function renderChatActions() {
+	const $actions = panel('chat')?.querySelector('[data-quickbar-chat-actions]');
+	if (!$actions) {
+		return;
+	}
+	const actions = state.chatReplies !== null || state.chatSelecting ? [] : state.chatActions;
+	$actions.hidden = !actions.length;
+	setHtml($actions, actions.map((action) => `
+		<button type="button" class="btn btn-icon btn-sm btn-ghost" title="${esc(action.label)}" aria-label="${esc(action.label)}"
+			data-quickbar-chat-action="${esc(action.id)}"><i class="${esc(action.icon || 'fa-regular fa-circle')}"></i></button>`).join(''));
 }
 
 function renderChatMenu() {
@@ -1097,6 +1114,7 @@ function clearChatTopic() {
 function resetChatThreadState() {
 	state.chatTopic = null;
 	state.chatMenu = null;
+	state.chatActions = [];
 	state.chatSelecting = false;
 	state.chatSelected = new Set();
 	state.chatReplies = null;
@@ -1521,6 +1539,7 @@ function loadMessages(id) {
 			state.chatMembers = Array.isArray(payload) ? [] : (payload?.members ?? []);
 			state.chatMembersEditable = !Array.isArray(payload) && payload?.canManageMembers === true;
 			state.chatThreadNews = Array.isArray(payload) ? [] : (payload?.threadsWithNews ?? []);
+			state.chatActions = Array.isArray(payload) ? [] : (payload?.actions ?? []);
 			const chat = state.chats.find((c) => c.id === id);
 			if (chat && typeof payload?.muted === 'boolean') {
 				chat.muted = payload.muted;
@@ -2970,6 +2989,11 @@ document.addEventListener('click', (e) => {
 	const menuItem = target.closest('[data-quickbar-chat-menu-item]');
 	if (menuItem) {
 		runChatMenuItem(menuItem.dataset.quickbarChatMenuItem);
+		return;
+	}
+	const headAction = target.closest('[data-quickbar-chat-action]');
+	if (headAction) {
+		runChatMenuItem(headAction.dataset.quickbarChatAction);
 		return;
 	}
 	if (target.closest('[data-quickbar-chat-topic-clear]')) {
