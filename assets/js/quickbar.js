@@ -58,6 +58,9 @@
 //              at = hotový popisek času („dnes v 14:20“), due = čas už nastal; klik otevře konverzaci (u odpovědi vlákno)
 //              a zvýrazní zprávu, reminderDone(id) - tlačítko Hotovo u připomínky.
 // Otevřený chat obnovuje projekt voláním refreshQuickbarChat() (polling, push).
+// Probíhající věc mimo lištu (např. hovor) ukáže projekt přes setQuickbarChatBar(element) - prvek pod nadpisem
+// panelu Chat v seznamu i v konverzaci - a setQuickbarIndicator('chat', { icon, label, tone?, onClick? }) - tlačítko
+// vedle Chatu v liště, vidět i se zavřeným panelem; null obojí odebere. openQuickbarChat(chatId) otevře panel v konverzaci.
 //
 // Na mobilu je v liště i Menu (@quickbarMenu.latte) místo bočního menu a AI se neroztahuje na celou plochu.
 //
@@ -252,8 +255,9 @@ function closeUnlessPinned() {
 	}
 }
 
-// Prvky mimo panel, které k němu patří (seznamy a kalendáře vložené do body, hlášky, modaly)
-const COLUMN_AREA = '[data-quickbar], .quickbar-panel, .quickbar-column-resizer, .flash-stack, .modal, .modal-backdrop, .flatpickr-calendar, .ts-dropdown, .tooltip, .popover';
+// Prvky mimo panel, které k němu patří (seznamy a kalendáře vložené do body, hlášky, modaly);
+// projekt přidá vlastní atributem data-quickbar-keep-open (např. plovoucí okno hovoru)
+const COLUMN_AREA = '[data-quickbar], .quickbar-panel, .quickbar-column-resizer, .flash-stack, .modal, .modal-backdrop, .flatpickr-calendar, .ts-dropdown, .tooltip, .popover, [data-quickbar-keep-open]';
 
 // Nepřipnutý sloupec zavře klik na stránku vedle něj; prvek, který mezitím zmizel
 // z DOM (překreslený panel), nerozhoduje
@@ -1576,6 +1580,50 @@ function backToChatList() {
 	// Náhled a pořadí po odeslané zprávě
 	loadChats();
 	panel('chat')?.querySelector('[data-quickbar-chat-query]')?.focus();
+}
+
+// Prvek projektu pod nadpisem panelu Chat (probíhající hovor …), null ho odebere. Lišta ho nepřekresluje,
+// posluchače událostí na něm zůstanou.
+export function setQuickbarChatBar(element) {
+	const slot = panel('chat')?.querySelector('[data-quickbar-chat-bar]');
+	if (!slot) {
+		return;
+	}
+	slot.replaceChildren(...(element ? [element] : []));
+	slot.hidden = !element;
+}
+
+// Samostatné tlačítko vedle tlačítka panelu v liště ({ icon, label, tone?, onClick? }, tone = 'success' | 'danger' …),
+// null ho odebere - probíhající věc projektu (hovor) vidět i se zavřeným panelem. Bez onClick otevře panel.
+export function setQuickbarIndicator(name, indicator) {
+	const toggle = [...document.querySelectorAll('[data-quickbar-toggle]')].find((el) => el.dataset.quickbarToggle === name);
+	if (!toggle) {
+		return;
+	}
+	toggle.parentElement.querySelector(`[data-quickbar-indicator="${name.replace(/["\\]/g, '')}"]`)?.remove();
+	if (!indicator) {
+		return;
+	}
+	const button = document.createElement('button');
+	button.type = 'button';
+	button.className = 'btn btn-icon btn-sm btn-glass quickbar-button quickbar-indicator' + (indicator.tone ? ' quickbar-indicator--' + indicator.tone : '');
+	button.dataset.quickbarIndicator = name;
+	button.title = indicator.label;
+	button.setAttribute('aria-label', indicator.label);
+	setHtml(button, `<i class="${esc(indicator.icon)}" aria-hidden="true"></i>`);
+	button.addEventListener('click', () => (indicator.onClick ? indicator.onClick() : open(name)));
+	toggle.after(button);
+}
+
+// Otevře panel Chat rovnou v konverzaci (odkaz projektu, např. z hovoru na konverzaci)
+export function openQuickbarChat(chatId) {
+	if (!bar() || !panel('chat')) {
+		return;
+	}
+	if (state.open !== 'chat') {
+		open('chat', false);
+	}
+	openChat(chatId);
 }
 
 // Pro polling projektu: otevřený seznam načte znovu, otevřené vlákno jeho zprávy
@@ -2917,7 +2965,9 @@ document.addEventListener('click', (e) => {
 	}
 	const target = e.target;
 
-	if (closesUnpinnedColumn(target) || target.closest('[data-quickbar-close]')) {
+	// Klik vyvolaný skriptem (element.click() - nekonečné načítání gridu klikne na „načíst další“) panel
+	// nezavírá; nemá isTrusted ani počet kliknutí myší (detail), skutečný klik aspoň jedno z toho
+	if (((e.isTrusted || e.detail > 0) && closesUnpinnedColumn(target)) || target.closest('[data-quickbar-close]')) {
 		close();
 		return;
 	}

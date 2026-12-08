@@ -3650,6 +3650,13 @@ obnoví projekt voláním `refreshQuickbarChat()` (polling, push); zavřený cha
 - `chats.menu(chatId) → [{ id, icon, label, meta? }]` ukáže svislé tři tečky vpravo v hlavičce konverzace
   (u protějšku), klik pod nimi otevře nabídku (šipky, Esc). Položka volá `chats.menuAction(chatId, id)`, po jejím dokončení lišta
   zprávy načte znovu (téma se mohlo změnit).
+- Probíhající věc mimo lištu (třeba hovor) ukáže projekt přes `setQuickbarChatBar(element)` z `@fancyadmin/js/quickbar`:
+  prvek se vloží pod nadpis panelu Chat (v seznamu i v otevřené konverzaci) a lišta ho nepřekresluje, takže jeho
+  posluchače zůstanou; `null` ho odebere. `setQuickbarIndicator('chat', { icon, label, tone?, onClick? })` přidá vedle tlačítka
+  Chatu v liště samostatné tlačítko (`tone: 'success'` zeleně), vidět i se zavřeným panelem; klik zavolá `onClick`,
+  bez něj otevře panel; `null` ho odebere.
+  `openQuickbarChat(chatId)` otevře panel Chat rovnou v konverzaci. Klik do prvku s atributem `data-quickbar-keep-open`
+  (plovoucí okno projektu, např. hovor) otevřený nepřipnutý panel nezavře.
 - `chats.messages()` může vrátit i `actions: [{ id, icon, label }]` - ikonová tlačítka v hlavičce konverzace
   vedle tří teček (např. *Zavolat*), `label` je popisek pro čtečku a `title`. Klik volá `chats.menuAction(chatId, id)`
   stejně jako položka nabídky; ve vlákně odpovědí a při výběru zpráv tlačítka nejsou.

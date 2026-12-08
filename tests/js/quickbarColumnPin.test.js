@@ -8,6 +8,7 @@ function quickbarHtml() {
 	return `
 		<main><button type="button" id="page">Stránka</button></main>
 		<div class="flash-stack"><button type="button" id="flash">Beru na vědomí</button></div>
+		<div data-quickbar-keep-open><button type="button" id="keep">Okno hovoru</button></div>
 		<div class="quickbar-overlay" hidden></div>
 		<section class="quickbar-panel" data-quickbar-panel="todo" hidden>
 			<button type="button" data-quickbar-column-pin data-pin="Připnout" data-unpin="Odepnout"></button>
@@ -21,6 +22,8 @@ function quickbarHtml() {
 
 const panel = () => document.querySelector('[data-quickbar-panel="todo"]');
 const click = (selector) => document.querySelector(selector).click();
+// Klik myší (detail = počet kliknutí) - element.click() dělá i skript, ten panel nezavírá
+const userClick = (selector) => document.querySelector(selector).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
 
 beforeAll(async () => {
 	// Desktop: panel je sloupec vpravo (min-width: 768px), ne mobil
@@ -48,11 +51,19 @@ describe('připnutí sloupce', () => {
 		click('[data-quickbar-toggle="todo"]');
 		expect(panel().hidden).toBe(false);
 
-		click('[data-quickbar-list="todo"]');
-		click('#flash');
+		userClick('[data-quickbar-list="todo"]');
+		userClick('#flash');
 		expect(panel().hidden).toBe(false);
 
+		// Plovoucí prvek projektu s data-quickbar-keep-open (okno hovoru) panel nezavře
+		userClick('#keep');
+		expect(panel().hidden).toBe(false);
+
+		// Klik vyvolaný skriptem (načtení dalších řádků gridu) taky ne
 		click('#page');
+		expect(panel().hidden).toBe(false);
+
+		userClick('#page');
 		expect(panel().hidden).toBe(true);
 	});
 
@@ -61,7 +72,7 @@ describe('připnutí sloupce', () => {
 		click('[data-quickbar-column-pin]');
 		expect(document.querySelector('[data-quickbar-column-pin]').getAttribute('aria-pressed')).toBe('true');
 
-		click('#page');
+		userClick('#page');
 		expect(panel().hidden).toBe(false);
 	});
 });

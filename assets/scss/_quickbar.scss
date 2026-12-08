@@ -282,6 +282,29 @@ body {
 	box-shadow: 0 0 0 2px var(--quickbar-surface);
 }
 
+// Tlačítko vedle tlačítka panelu (setQuickbarIndicator) - probíhající věc projektu, např. hovor
+.quickbar-indicator.quickbar-indicator--success {
+	--bs-btn-color: var(--bs-success);
+	--bs-btn-hover-color: var(--bs-success);
+	--bs-btn-active-color: var(--bs-success);
+}
+
+.quickbar-indicator.quickbar-indicator--danger {
+	--bs-btn-color: var(--bs-danger);
+	--bs-btn-hover-color: var(--bs-danger);
+	--bs-btn-active-color: var(--bs-danger);
+}
+
+// Prvek projektu pod nadpisem panelu Chat (setQuickbarChatBar)
+.quickbar-chat-bar {
+	flex: none;
+	padding: 0 12px 10px 16px;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
 // Mobil: tlačítka bez rámečku a podkladu, otevřené má tint; selektor 0,4,0 přebije i tmavé .btn-glass
 @include media-breakpoint-down(sm) {
 	.quickbar .quickbar-button.btn:is(.btn-glass, .btn-primary) {
