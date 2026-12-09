@@ -3703,8 +3703,9 @@ obnoví projekt voláním `refreshQuickbarChat()` (polling, push); zavřený cha
   *Odepnout* se `chats.pin` u zprávy s `canPin` (`pin(chatId, messageId, pinned)`, pak lišta zprávy načte znovu)
   a *Připomenout později* se `chats.remind(chatId, messageId, when) → { label }`; `when` je `'20m'`, `'1h'`,
   `'tomorrow'` nebo vlastní čas v ISO 8601 (UTC, `toISOString()`), `label` se u zprávy na 4 s ukáže jako potvrzení.
-- `chats.thread(chatId, messageId) → { parent, replies }` - pod zprávou s `replyCount` je souhrn (iniciály
-  z `replyAuthors`, počet, `lastReplyTime`), klik otevře vlákno místo konverzace (nahoře zpráva, pod ní
+- `chats.thread(chatId, messageId) → { parent, replies }` - pod zprávou s `replyCount` je souhrn (kolečka
+  autorů z `replyAuthors` - `{ initials, name }`, jméno je v tooltipu kolečka; samotný řetězec = jen iniciály
+  bez tooltipu -, počet, `lastReplyTime`), klik otevře vlákno místo konverzace (nahoře zpráva, pod ní
   odpovědi, šipka zpět a Esc vrací). Odpověď jde přes `chats.send(chatId, text, { parentId })`.
   `refreshQuickbarChat()` obnoví i otevřené vlákno.
 - `chats.attachments = true` přidá sponku k poli zprávy: vybrané soubory jsou čipy nad polem (jdou odebrat)

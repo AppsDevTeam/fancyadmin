@@ -502,7 +502,7 @@ function slackSource() {
 			list: () => chats,
 			messages: () => ({
 				messages: [
-					{ id: 1, mine: false, author: 'Eva Recepční', text: 'Dobrý den', time: '9:00', canPin: true, pinned: true, replyCount: 2, replyAuthors: ['JN', 'ER'], lastReplyTime: '9:30' },
+					{ id: 1, mine: false, author: 'Eva Recepční', text: 'Dobrý den', time: '9:00', canPin: true, pinned: true, replyCount: 2, replyAuthors: [{ initials: 'JN', name: 'Jan Novák' }, 'ER'], lastReplyTime: '9:30' },
 					{ id: 2, mine: true, text: '', time: '9:01', canPin: false, attachments: [
 						{ name: 'snimek.png', url: '/files/1', size: 2048, image: true },
 						{ name: 'zprava.pdf', url: '/files/2', size: 1536000 },
@@ -638,6 +638,12 @@ describe('kanály, vlákna, připnuté zprávy, připomenutí a přílohy', () =
 		expect(summary.textContent).toContain('2 odpovědi');
 		expect(summary.textContent).toContain('poslední 9:30');
 		expect(summary.textContent).toContain('JN');
+		// Jméno autora v tooltipu kolečka, starý formát (jen iniciály) tooltip nemá
+		const [named, plain] = summary.querySelectorAll('.quickbar-message-replies-avatar');
+		expect(named.dataset.bsToggle).toBe('tooltip');
+		expect(named.dataset.bsTitle).toBe('Jan Novák');
+		expect(plain.textContent).toBe('ER');
+		expect(plain.hasAttribute('data-bs-toggle')).toBe(false);
 
 		click(summary);
 		await settle();

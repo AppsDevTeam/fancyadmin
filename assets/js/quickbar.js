@@ -36,7 +36,8 @@
 //              např. přes pickInQuickbar()) a u ostatních členů křížek Odebrat s potvrzením (removeMember(chatId, memberId));
 //              po obojím lišta načte zprávy znovu (počet a seznam členů),
 //            leave(chatId) - křížek i u sebe (me) = odchod z kanálu s potvrzením, lišta se pak vrátí do seznamu,
-//            zpráva navíc s author?, system?, pinned?, canPin?, replyCount?, replyAuthors?: [iniciály], lastReplyTime?,
+//            zpráva navíc s author?, system?, pinned?, canPin?, replyCount?, replyAuthors?: [{ initials, name? } nebo iniciály],
+//              lastReplyTime?,
 //              attachments?: [{ name, url, size? (bajty nebo text), image? }],
 //            thread(chatId, messageId) → { parent, replies } - vlákno odpovědí na zprávu,
 //            send(chatId, text, options) - options = { parentId?, files?: File[] } jen u odpovědi ve vlákně nebo s přílohami,
@@ -863,7 +864,12 @@ function replySummaryHtml(m) {
 	if (!count || m.id == null || !chatSourceHas('thread')) {
 		return '';
 	}
-	const avatars = (m.replyAuthors ?? []).slice(0, 3).map((author) => `<span class="quickbar-message-replies-avatar">${esc(author)}</span>`).join('');
+	const avatars = (m.replyAuthors ?? []).slice(0, 3).map((author) => {
+		const { initials: label, name } = typeof author === 'object' && author !== null ? author : { initials: author };
+		// Jméno v tooltipu - kolečko je uvnitř tlačítka souhrnu, vlastní fokus (tabindex) mít nesmí
+		const tooltip = name ? ` data-bs-toggle="tooltip" data-bs-title="${esc(esc(name))}"` : '';
+		return `<span class="quickbar-message-replies-avatar"${tooltip}>${esc(label ?? initials(name))}</span>`;
+	}).join('');
 	const fresh = Number(m.newReplies) || 0;
 	const inner = (fresh ? '<span class="quickbar-message-replies-dot" aria-hidden="true"></span>' : '')
 		+ (avatars ? `<span class="quickbar-message-replies-avatars">${avatars}</span>` : '')
