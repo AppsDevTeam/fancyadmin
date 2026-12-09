@@ -4520,3 +4520,28 @@ nastavuje ještě přes `$fa-font-path`); ikony přidané až v 7 v něm ale nej
   simulují přes `window.fetch`. jsdom nemá layout, takže co závisí na rozměrech (scroll),
   si test emuluje sám. Chování v opravdovém prohlížeči pokrývají akceptační testy projektů
   (např. `AjaxNavigationCest` v adt-dent).
+
+---
+
+## 32. E-maily přes frontu (volitelné)
+
+Když projekt má adt/background-queue (fancyadmin na ní nezávisí), `MailerTrait::send()` zprávu neodešle
+v requestu, ale zařadí do fronty - výpadek nebo pomalost transportu (mailapi) request nezdrží ani neshodí
+a neodeslanou zprávu fronta zkusí znovu. Rozšíření samo:
+
+- zaregistruje callback fronty `sendEmail` (`Mailer::QUEUE_CALLBACK`) na `processSend()` mailer služby,
+  která zprávu odešle hned (From, Reply-To, `singleRecipient`), s `clearParametersOnFinish` - zpráva nese
+  odkazy na nastavení hesla a kódy,
+- přidá `Nette\Mail\Message` a `Nette\Mail\MimePart` do `allowedParameterClasses` fronty (adt/background-queue
+  ≥ 6 jiné třídy z parametrů jobu nevyrobí),
+- mailer službě nastaví frontu (`setBackgroundQueue()`).
+
+```neon
+fancyadmin:
+	mailQueue: false   # null (výchozí) = přes frontu, když ji projekt má; false = vždy hned; true = fronta povinná
+```
+
+Projekt, který má callback `sendEmail` v `backgroundQueue.callbacks` sám (vlastní `send()` a `processSend()`
+Maileru), zůstává beze změny - rozšíření pak nic neregistruje. Tabulku fronty zakládá
+`background-queue:update-schema` (adt/make po migracích, `BACKGROUND_QUEUE_SCHEMA`) a zprávy odesílají
+konzumery fronty (recept `background-queue` adt/recipes).
