@@ -6,6 +6,9 @@ use ADT\FancyAdmin\Model\Entities\Identity;
 
 interface Mailer
 {
+	/** Callback fronty, přes který MailerTrait::send() posílá zprávy, když má frontu */
+	public const string QUEUE_CALLBACK = 'sendEmail';
+
 	/**
 	 * @param bool $checkLimit false = bez limitu počtu jednorázových tokenů
 	 */

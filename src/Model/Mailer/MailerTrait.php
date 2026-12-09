@@ -2,6 +2,7 @@
 
 namespace ADT\FancyAdmin\Model\Mailer;
 
+use ADT\BackgroundQueue\BackgroundQueue;
 use ADT\DoctrineAuthenticator\OTP\OnetimeToken;
 use ADT\DoctrineAuthenticator\OTP\OnetimeTokenService;
 use ADT\DoctrineAuthenticator\OTP\OnetimeTokenTypeEnum;
@@ -44,6 +45,14 @@ trait MailerTrait
 		protected readonly FancyAdmin $administration,
 		protected readonly OnetimeTokenService $onetimeTokenService,
 	) {
+	}
+
+	/** Fronta pro odesílání (FancyAdminExtension, když projekt má adt/background-queue), null = odesílá se hned */
+	protected ?BackgroundQueue $backgroundQueue = null;
+
+	public function setBackgroundQueue(?BackgroundQueue $backgroundQueue): void
+	{
+		$this->backgroundQueue = $backgroundQueue;
 	}
 
 	public function createMessage(): Message
@@ -112,6 +121,21 @@ trait MailerTrait
 	 * @throws Exception
 	 */
 	public function send(Message $mail): void
+	{
+		if ($this->backgroundQueue) {
+			$this->backgroundQueue->publish(Mailer::QUEUE_CALLBACK, ['mail' => $mail]);
+			return;
+		}
+
+		$this->processSend($mail);
+	}
+
+	/**
+	 * Odešle zprávu hned - callback fronty pro send().
+	 *
+	 * @throws Exception
+	 */
+	public function processSend(Message $mail): void
 	{
 		if (! $mail->getFrom() && $this->from) {
 			$mail->setFrom($this->from, $this->fromName)

@@ -323,6 +323,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			'auditAccessDenied' => Expect::bool()->default(false),
 			// Přihlášení za jinou identitu a odeslání odkazu na heslo správcem do audit_log - projekt musí mít entitu AuditLog (README 21)
 			'auditAdminActions' => Expect::bool()->default(false),
+			// E-maily přes frontu adt/background-queue: null = když ji projekt má, false = vždy hned (README 32)
+			'mailQueue' => Expect::bool()->nullable()->default(null),
 			// Záchranná cesta při vynuceném 2FA: jednorázový kód na e-mail místo tvrdé zdi (README 19.9)
 			'passkeyEmailOtpEnabled' => Expect::bool()->default(true),
 			// Zamknout uživatele přihlášeného jednorázovým kódem na Profil, dokud si nepřidá klíč
@@ -1097,6 +1099,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 	{
 		$builder = $this->getContainerBuilder();
 
+		$this->registerMailQueue($builder);
+
 		self::removeOverriddenDefaults($builder, [$this->prefix('defaultQuery.'), $this->prefix('defaultComponent.')]);
 		foreach ($this->ambiguousDefaultQueries as $factory => $message) {
 			if ($builder->findByType($factory) === []) {
@@ -1540,6 +1544,55 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		if (class_exists(\ADT\BiometricSignature\SignatureCapture::class)) {
 			$this->getInitialization()->addBody(BiometricSignatureInput::class . '::register();');
 		}
+	}
+
+	/**
+	 * E-maily MailerTrait přes frontu, když projekt má adt/background-queue (fancyadmin na ní nezávisí):
+	 * callback sendEmail = Mailer::processSend, parametr jobu Nette\Mail\Message. Projekt s vlastním
+	 * callbackem sendEmail si frontu řídí sám - jeho Mailer by jinak řadil zprávy do fronty znovu.
+	 */
+	private function registerMailQueue(ContainerBuilder $builder): void
+	{
+		if ($this->config->mailQueue === false) {
+			return;
+		}
+
+		$queueClass = 'ADT\BackgroundQueue\BackgroundQueue';
+		$queueName = class_exists($queueClass) ? $builder->getByType($queueClass) : null;
+		$mailerName = $builder->getByType(\ADT\FancyAdmin\Model\Mailer\Mailer::class);
+		$queueDefinition = $queueName !== null ? $builder->getDefinition($queueName) : null;
+		$mailerDefinition = $mailerName !== null ? $builder->getDefinition($mailerName) : null;
+
+		if (!$queueDefinition instanceof \Nette\DI\Definitions\ServiceDefinition || !$mailerDefinition instanceof \Nette\DI\Definitions\ServiceDefinition) {
+			if ($this->config->mailQueue === true) {
+				throw new RuntimeException('fancyadmin: mailQueue je zapnuté, ale chybí služba adt/background-queue nebo mailer (Mailer s MailerTrait). Viz README 32.');
+			}
+			return;
+		}
+
+		$arguments = $queueDefinition->getFactory()->arguments;
+		$key = array_key_exists('config', $arguments) ? 'config' : 0;
+		$queueConfig = $arguments[$key] ?? [];
+
+		if (isset($queueConfig['callbacks'][\ADT\FancyAdmin\Model\Mailer\Mailer::QUEUE_CALLBACK])) {
+			return;
+		}
+
+		$queueConfig['callbacks'][\ADT\FancyAdmin\Model\Mailer\Mailer::QUEUE_CALLBACK] = [
+			'callback' => [new \Nette\DI\Definitions\Reference($mailerName), 'processSend'],
+			'queue' => null,
+			'priority' => null,
+			// zpráva nese odkazy na nastavení hesla a kódy, po odeslání v tabulce nemá co dělat
+			'clearParametersOnFinish' => true,
+		];
+		$queueConfig['allowedParameterClasses'] = array_values(array_unique(array_merge(
+			$queueConfig['allowedParameterClasses'] ?? [],
+			[\Nette\Mail\Message::class, \Nette\Mail\MimePart::class],
+		)));
+		$arguments[$key] = $queueConfig;
+		$queueDefinition->setArguments($arguments);
+
+		$mailerDefinition->addSetup('setBackgroundQueue', [new \Nette\DI\Definitions\Reference($queueName)]);
 	}
 
 	public function getTranslationResources(): array
