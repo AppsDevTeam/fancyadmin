@@ -921,17 +921,20 @@ $bottomSubMenuHeight: 45px;
 	--bs-popover-inner-border-radius: calc(var(--overlay-radius) - 1px);
 }
 
+// Vrstva jako dropdown-surface, ale přes proměnné Bootstrapu, ať si zvláštní menu (účet) dál nastaví vlastní pozadí
 .dropdown-menu {
+	--bs-dropdown-bg: #{$background};
+	--bs-dropdown-border-color: #{$color-light-gray};
 	--bs-dropdown-border-radius: var(--overlay-radius);
+	--bs-dropdown-box-shadow: #{$dropdown-shadow};
+	--bs-dropdown-link-hover-bg: #{$background-dark};
 	--bs-dropdown-padding-y: 0;
-	--bs-dropdown-spacer: 20px;
+	--bs-dropdown-spacer: #{$dropdown-offset};
+	box-shadow: var(--bs-dropdown-box-shadow);
 	overflow: hidden;
 
-	// Výška řádku podle tlačítka, ze kterého se nabídka otevřela, jako volby Tom Selectu podle pole
 	.dropdown-item {
-		padding: calc((var(--dropdown-item-height, #{$control-height}) - 20px) / 2) var(--dropdown-item-padding-x, #{$control-padding-x}) !important;
-		font-size: 14px;
-		line-height: 20px;
+		@include dropdown-option(var(--dropdown-item-height, #{$control-height}), var(--dropdown-item-padding-x, #{$control-padding-x}), var(--dropdown-item-font, #{$control-font}), true);
 		cursor: pointer;
 	}
 
@@ -946,11 +949,13 @@ $bottomSubMenuHeight: 45px;
 :where(#{$toolbar-contexts}) :has(> .btn[data-bs-toggle='dropdown']:not(#{$toolbar-exclude})) > .dropdown-menu {
 	--dropdown-item-height: #{$control-height-sm};
 	--dropdown-item-padding-x: #{$control-padding-x-sm};
+	--dropdown-item-font: #{$control-font-sm};
 }
 
 :has(> .btn[data-bs-toggle='dropdown']:is(.btn-xl, .btn-lg)) > .dropdown-menu {
 	--dropdown-item-height: #{$control-height-xl};
 	--dropdown-item-padding-x: #{$control-padding-x-xl};
+	--dropdown-item-font: #{$control-font-xl};
 }
 
 .date-range-input {
@@ -1590,10 +1595,7 @@ body:not(:fullscreen) {
 	}
 
 	.dropdown-menu {
-		border: 0;
-		box-shadow: 0 4px 4px 0 rgba(0, 0, 0, 0.15);
 		min-width: 300px;
-		margin-top: 8px !important;
 
 		> .dropdown-item {
 			display: flex;

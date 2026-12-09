@@ -268,9 +268,21 @@ body {
 	}
 }
 
-@mixin dropdown-option($height: $control-height, $padding-x: $control-padding-x, $important: false) {
+// Výška, odsazení a písmo položky podle pole nebo tlačítka, ze kterého se seznam otevřel ($important jen u paddingu)
+@mixin dropdown-option($height: $control-height, $padding-x: $control-padding-x, $font: $control-font, $important: false) {
 	$flag: if($important, !important, null);
 	padding: calc((#{$height} - 20px) / 2) #{$padding-x} $flag;
-	line-height: 20px $flag;
-	font-size: 14px $flag;
+	line-height: 20px;
+	font-size: #{$font};
+}
+
+// Plovoucí vrstva (seznam Tom Selectu, kalendář, menu): rámeček a stín všude stejné, menu Bootstrapu odsazuje Popper (2 px)
+$dropdown-offset: 4px;
+$dropdown-shadow: 0 12px 32px -12px var(--fa-shadow-color), 0 2px 6px -2px var(--fa-shadow-color);
+
+@mixin dropdown-surface {
+	background: $background;
+	border: 1px solid $color-light-gray;
+	border-radius: var(--overlay-radius);
+	box-shadow: $dropdown-shadow;
 }

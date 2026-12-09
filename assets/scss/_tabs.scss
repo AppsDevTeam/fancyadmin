@@ -1,4 +1,5 @@
 @use 'variables' as *;
+@use 'glass' as *;
 
 // Výška řady záložek i hlavičky karty včetně spodní linky
 $nav-tabs-height: 52px;
@@ -189,8 +190,6 @@ $nav-tabs-padding-x: 14px;
 	}
 
 	.dropdown-menu {
-		--bs-dropdown-spacer: 4px;
-		--bs-dropdown-border-color: var(--fa-border);
 		--bs-dropdown-link-active-bg: var(--fa-tint-primary, color-mix(in srgb, var(--primaryColor) 10%, var(--fa-surface)));
 		--bs-dropdown-link-active-color: var(--primaryColor);
 
@@ -199,7 +198,7 @@ $nav-tabs-padding-x: 14px;
 		border-radius: var(--bs-dropdown-border-radius);
 		max-height: 420px;
 		overflow-y: auto;
-		box-shadow: 0 12px 32px -12px var(--fa-shadow-color), 0 2px 6px -2px var(--fa-shadow-color);
+		@include thin-scrollbar;
 	}
 
 	.dropdown-item {

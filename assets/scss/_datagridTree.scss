@@ -191,11 +191,9 @@ $treeTextIndent: math.max($paddingTableRowX - $treeChevronWidth, 0px);
 						box-shadow: none;
 					}
 
+					// Menu akcí jako v řádku gridu (_datagrid.scss): běžné položky, i když je tlačítko btn-sm
 					.dropdown-menu.show {
-						border: 0;
-						box-shadow: 0 4px 8px 0 #00000026;
 						max-width: 300px;
-						margin-top: 8px !important;
 						margin-right: -15px !important;
 
 						> a {
@@ -206,14 +204,12 @@ $treeTextIndent: math.max($paddingTableRowX - $treeChevronWidth, 0px);
 							gap: 10px;
 							align-self: stretch;
 							text-decoration: none;
-							font-size: 14px;
-							line-height: 18px;
-							padding: 15px !important;
+							@include dropdown-option($important: true);
 							text-wrap: nowrap;
 							color: inherit;
 
 							&:hover, &:focus {
-								background: $secondary-dark;
+								background: $background-dark;
 							}
 						}
 
