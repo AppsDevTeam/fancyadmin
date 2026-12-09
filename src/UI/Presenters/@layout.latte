@@ -223,7 +223,8 @@
 
 				{include content}
 
-				{if !$user->isLoggedIn() && !$isSignInPage}
+				{* showLoginLink: false skryje odkaz na prihlaseni u verejne stranky, ktera s prihlasenim nesouvisi (napr. stazeni pres odkaz z e-mailu) *}
+				{if ($showLoginLink ?? true) && !$user->isLoggedIn() && !$isSignInPage}
 					<p class="text-center"><a n:href=":Portal:Sign:in" class="linkOnCard">{_'fcadmin.layout.links.goToLogin'}</a></p>
 				{/if}
 			</div>
