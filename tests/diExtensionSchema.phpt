@@ -74,6 +74,7 @@ test('vychozi hodnoty konfigurace', function () {
 	Assert::null($config->faviconFileNameSvg);
 	Assert::true($config->multiTenant);
 	Assert::same('default', $config->radius);
+	Assert::null($config->apiKeys->scopeEnum);
 });
 
 

@@ -2697,8 +2697,8 @@ Správa API klíčů pro server-to-server přístup do aplikace. Featura je **op
 projekt glue třídy nevytvoří, nic se nikde nezobrazuje a v databázi žádná tabulka nevzniká;
 fancyadmin sám na `ApiKey` nikde nespoléhá.
 
-Co uživatel dostane: stránku s gridem klíčů (název, otisk klíče, účet) a side panelem pro
-vytvoření a editaci. Klíč se generuje při vytvoření záznamu (32 alfanumerických znaků) a
+Co uživatel dostane: stránku s gridem klíčů (název, otisk klíče, oprávnění, účet) a side panelem pro
+vytvoření a editaci. Oprávnění (scopes) se zobrazí jen projektu, který si je nadefinuje (20.7). Klíč se generuje při vytvoření záznamu (32 alfanumerických znaků) a
 zobrazí se **jednou** ve flash zprávě — v databázi je uložený jen jeho SHA-256 otisk
 (sloupec `key`), takže z databáze klíč zpětně nezískáte. Editací názvu se klíč nemění,
 kompromitovaný klíč se řeší smazáním a vytvořením nového.
@@ -2731,9 +2731,10 @@ class ApiKey extends BaseEntity implements \ADT\FancyAdmin\Model\Entities\ApiKey
 | `name` | VARCHAR(255) | Název klíče |
 | `key` | VARCHAR(255), unique, nullable | SHA-256 otisk klíče |
 | `account` | Account (FK, nullable) | Účet, kterému klíč patří (null = globální klíč) |
+| `scopes` | JSON, nullable | Hodnoty oprávnění klíče (20.7), null = žádná |
 
 Projekt si může přidat vlastní sloupce a traity (`IsActive`, `CreatedAt`, `CreatedBy`, …)
-— trait mapuje jen ta tři pole. Díky poli `account` platí obvyklá pravidla fancyadminu:
+— trait mapuje jen tato pole. Díky poli `account` platí obvyklá pravidla fancyadminu:
 `AccountFieldListener` doplní při persistu vybraný účet a `applySecurityFilter` /
 `applyAccountFilter` omezí grid na účty přihlášené identity.
 
@@ -2897,6 +2898,11 @@ php bin/console migrations:migrate
 
 Vytvoří tabulku `api_key`.
 
+> **Upgrade na verzi se scopes:** `ApiKeyTrait` má nový sloupec `scopes` (JSON, nullable), projekt
+> s API klíči si vygeneruje migraci, i když oprávnění nepoužívá. Rozhraní `ApiKey` má nové metody
+> `getScopes()`, `setScopes()` a `hasScope()`; entita s `ApiKeyTrait` je má, vlastní implementace
+> bez traitu je musí doplnit.
+
 ### 20.6 Ověření klíče
 
 Klíč přijatý v požadavku se ověřuje přes query object, hashování řeší `ApiKeyQueryTrait`:
@@ -2916,6 +2922,100 @@ Pokud projekt migruje ze starších klíčů uložených jiným způsobem (např
 ve vlastním sloupci `hash`), může si sloupec `hash` v entitě nechat a při prvním úspěšném
 ověření dopsat do `key` hodnotu `ApiKeyHasher::hash($rawKey)` — od té chvíle stačí
 `byRawKey()` a starý sloupec lze časem zrušit.
+
+### 20.7 Oprávnění (scopes)
+
+Projekt nadefinuje oprávnění klíčů jako enum s řetězcovými hodnotami, který implementuje
+`ADT\FancyAdmin\Model\Security\ApiKeyScope`, a zaregistruje ho v neonu. Formulář klíče pak
+nabídne zaškrtávátka oprávnění a grid sloupec *Oprávnění*. Bez enumu se nic z toho nezobrazí.
+
+```php
+// app/Model/Enums/ApiKeyScopeEnum.php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Model\Enums;
+
+use ADT\FancyAdmin\Model\Security\ApiKeyScope;
+
+enum ApiKeyScopeEnum: string implements ApiKeyScope
+{
+    case OrdersRead = 'orders.read';
+    case CatalogWrite = 'catalog.write';
+
+    public function getLabel(): string
+    {
+        return 'app.apiKeys.scopes.' . $this->value;
+    }
+}
+```
+
+```neon
+fancyadmin:
+    apiKeys:
+        scopeEnum: App\Model\Enums\ApiKeyScopeEnum
+```
+
+- Hodnota (`orders.read`) se ukládá do sloupce `scopes`, po nasazení ji neměňte - klíče by o oprávnění
+  přišly. Pořadí v enumu je pořadí ve formuláři i v gridu.
+- Odebraný případ enumu klíč otevřít nezablokuje: formulář uloženou hodnotu, kterou enum nezná, nezobrazí
+  a při uložení ji zahodí, grid ji vynechá.
+- Enum, který neexistuje, neimplementuje `ApiKeyScope` nebo nemá řetězcové hodnoty, shodí sestavení
+  kontejneru.
+- Změna oprávnění jde do historie změn i do auditní stopy včetně hodnot (`#[AuditedValue]`).
+
+Kontrolu na akcích API dělá trait z 20.8. Kde je potřeba jinde, stačí `hasScope()`:
+
+```php
+if (!$apiKey->hasScope(ApiKeyScopeEnum::CatalogWrite)) {
+    $this->error('Klíč nemá oprávnění catalog.write.', IResponse::S403_Forbidden);
+}
+```
+
+Seznam oprávnění se dá číst i jinde (třeba do dokumentace API) přes službu
+`ADT\FancyAdmin\Model\Security\ApiKeyScopes` (`getCases()`, `getItems()`, `getLabels()`).
+
+### 20.8 Presenter API s ověřením klíče
+
+Trait `ADT\FancyAdmin\UI\Presenters\Api\ApiKeyAuthentication` ověří klíč z hlavičky `X-Api-Key`
+a vynutí oprávnění z atributu `#[RequiresApiScope]`:
+
+```php
+use ADT\FancyAdmin\Model\Security\RequiresApiScope;
+use ADT\FancyAdmin\UI\Presenters\Api\ApiKeyAuthentication;
+use App\Model\Enums\ApiKeyScopeEnum;
+use Nette\Application\UI\Presenter;
+
+class ProductsPresenter extends Presenter
+{
+    use ApiKeyAuthentication;
+
+    public function actionDefault(): void
+    {
+        // stačí platný klíč, bez dalšího oprávnění
+    }
+
+    #[RequiresApiScope(ApiKeyScopeEnum::CatalogWrite)]
+    public function actionCreate(): void
+    {
+        $apiKey = $this->getApiKey();
+    }
+}
+```
+
+- Bez klíče nebo s neznámým klíčem je **401**, klíč bez oprávnění dostane **403**, obojí dřív, než
+  se zavolá `startup()`, resp. akce.
+- Atribut jde dát na třídu (platí pro všechny akce), na `action*`, `render*` i `handle*`. Uvedená
+  oprávnění musí mít klíč všechna, i když je atributů víc.
+- Kontrola běží v `checkRequirements()`. Presenter, který ho přepisuje sám, musí trait zapojit aliasem
+  a jeho verzi zavolat.
+- Přepsat jde:
+  - `getApiKeyHeader()` - jiná hlavička s klíčem,
+  - `findApiKey()` - další podmínky (aktivní klíč, razítko posledního použití); výchozí hledá
+    přes `byRawKey()` s vypnutým security i account filtrem, API požadavek přihlášeného uživatele nemá,
+  - `denyApiRequest()` - tvar chyby; výchozí vyhodí `BadRequestException` s kódem 401/403 do error
+    presenteru, API s JSON chybami ji přepíše a pošle vlastní odpověď.
 
 ---
 
