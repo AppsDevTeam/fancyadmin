@@ -2978,8 +2978,15 @@ Seznam oprávnění se dá číst i jinde (třeba do dokumentace API) přes slu�
 
 ### 20.8 Presenter API s ověřením klíče
 
-Trait `ADT\FancyAdmin\UI\Presenters\Api\ApiKeyAuthentication` ověří klíč z hlavičky `X-Api-Key`
-a vynutí oprávnění z atributu `#[RequiresApiScope]`:
+Trait `ADT\FancyAdmin\UI\Presenters\Api\ApiKeyAuthentication` pustí do presenteru jen platný API klíč
+a vynutí oprávnění z atributu `#[RequiresApiScope]`. Potřebuje cestu API v konfiguraci:
+
+```neon
+fancyadmin:
+    apiKeys:
+        pathPrefix: /api/      # cesta od kořene webu, klíč se pro ni ověří už před routingem
+        header: X-Api-Key      # výchozí
+```
 
 ```php
 use ADT\FancyAdmin\Model\Security\RequiresApiScope;
@@ -3010,24 +3017,50 @@ class ProductsPresenter extends Presenter
   všechna, i když je atributů víc. Atribut na třídě platí i pro potomky (společný `BaseApiPresenter`).
   Atribut na metodě ale **zmizí, když ji potomek přepíše** - přepsaná metoda ho musí uvést znovu.
 - `getApiKey()` vrací vždy ověřený klíč, před `checkRequirements()` vyhodí `LogicException`.
-- Přepsat jde:
-  - `getApiKeyHeader()` - jiná hlavička s klíčem,
-  - `findApiKey()` - další podmínky (aktivní klíč, razítko posledního použití); výchozí hledá
-    přes `byRawKey()` s vypnutým security i account filtrem, API požadavek přihlášeného uživatele nemá,
-  - `denyApiRequest()` - jiný tvar chyby.
+- Presenter s traitem mimo `pathPrefix` (nebo bez něj) skončí `LogicException` - jinak by routing
+  převáděl entity z URL bez účtu klíče.
+- Klíč hledá služba `ADT\FancyAdmin\Model\Security\ApiKeyAuthenticator` (`byRawKey()` s vypnutým
+  security i account filtrem). Další podmínky (aktivní klíč, razítko posledního použití) = její potomek
+  s přepsanou `findApiKey()`, zaregistrovaný v `services` pod jménem `fancyadmin.apiKeyAuthenticator`.
+- Jiný tvar chyby = přepsat `denyApiRequest()` v presenteru.
 
-**Data jen účtu klíče.** API požadavek nemá přihlášeného uživatele, takže filtr účtu query objektů
-(podle vybraného účtu identity) nic neomezí a dotaz vrátí data všech účtů. Každý dotaz v API proto
-omezte na účet klíče:
+**Data jen účtu klíče.** `ApiKeyAuthenticator` ověří klíč v `Application::$onStartup`, tedy ještě před
+routingem, a předá ho do `SecurityUser` (`setApiKey()`). Výchozí filtr účtu query objektů
+(`BaseQueryTrait::init()`) pak omezí **všechny dotazy požadavku** na účet klíče - i ty, které presenter
+nevytváří sám (převod ID z URL v routingu, služby, validátory). Filtruje stejné `applyAccountFilter()`
+jako v administraci, v single-tenant režimu nic. **Globální klíč** (`account` = null) vidí data **všech
+účtů** - zakládejte ho jen pro integrace, které je opravdu potřebují. Bez platného klíče skončí routa
+s entitou v URL už v routingu jako 404, ne 401 - presenter se k odpovědi nedostane.
+
+Filtr účtu stojí na query objektech, takže ho **neobejdou jen dotazy přes ně**. Mimo něj zůstává (stejně
+jako v administraci): `EntityManager::find()` a repozitáře, vlastní DQL a SQL, načtení přes vazbu entity
+(`$order->getCustomer()`) a query s explicitním `disableAccountFilter()`. V API tak data načítejte
+query objekty a vazbu na jinou entitu ověřte, pokud může vést do cizího účtu.
+
+Security filtr ale píše projekt a ten obvykle bez přihlášeného uživatele nevrátí nic. S API klíčem ho
+musí pustit, omezení dat pak nese filtr účtu:
 
 ```php
-$orders = $this->restrictToApiKeyAccount($this->orderQueryFactory->create())->fetch();
+public function applySecurityFilter(): void
+{
+    $this->addFilter(function (QueryBuilder $qb) {
+        if ($this->getSecurityUser()->getApiKey()) {
+            return;
+        }
+
+        if (!$this->getSecurityUser()->isLoggedIn()) {
+            $qb->andWhere('e.id IS NULL');
+            return;
+        }
+
+        // ... omezení podle přihlášeného uživatele
+    }, BaseQuery::SECURITY_FILTER);
+}
 ```
 
-`restrictToApiKeyAccount()` vypne security filtr (patří k přihlášenému uživateli) a nastaví filtr účtu
-na účet klíče (`BaseQuery::forAccount()`, stejné `applyAccountFilter()` jako v administraci).
-**Globální klíč** (`account` = null) vidí data **všech účtů** - zakládejte ho jen pro integrace, které
-je opravdu potřebují.
+Jednotlivý dotaz jde omezit i explicitně, bez úpravy security filtru:
+`$this->restrictToApiKeyAccount($query)` vypne security filtr a nastaví účet klíče
+(`BaseQuery::forAccount()`).
 
 **Presenter s `AuthPresenterTrait`.** API presenter z něj nedědí: trait vyžaduje přihlášení
 a nepřihlášeného přesměruje na přihlašovací stránku. Když jsou oba traity v jedné třídě, oba definují
@@ -3039,8 +3072,9 @@ use AuthPresenterTrait, ApiKeyAuthentication {
 }
 ```
 
-> **Upgrade:** rozhraní `BaseQuery` má novou metodu `forAccount()`. Query s `BaseQueryTrait` ji má,
-> vlastní implementace bez traitu ji musí doplnit.
+> **Upgrade:** rozhraní `BaseQuery` má novou metodu `forAccount()` a `SecurityUser` nové metody
+> `setApiKey()` a `getApiKey()`. Třídy s `BaseQueryTrait`, resp. `SecurityUserTrait` je mají, vlastní
+> implementace bez traitu je musí doplnit.
 
 ---
 

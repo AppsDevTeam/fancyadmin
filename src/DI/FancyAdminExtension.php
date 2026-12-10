@@ -81,6 +81,7 @@ use ADT\FancyAdmin\Core\FancyAdminPresenterFactory;
 use ADT\FancyAdmin\Model\Queries\Factories\PasskeyQueryFactory;
 use ADT\FancyAdmin\Model\Quickbar\QuickbarSettings;
 use ADT\FancyAdmin\Model\Security\OnetimeTokenSettings;
+use ADT\FancyAdmin\Model\Security\ApiKeyAuthenticator;
 use ADT\FancyAdmin\Model\Security\ApiKeyScopes;
 use ADT\FancyAdmin\Model\Security\Authenticator;
 use ADT\FancyAdmin\Model\Security\Keycloak\KeycloakManager;
@@ -349,6 +350,9 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			// Enum oprávnění API klíčů (Model\Security\ApiKeyScope, README 20.7), null = bez oprávnění
 			'apiKeys' => Expect::structure([
 				'scopeEnum' => Expect::string()->nullable()->default(null),
+				// Cesta API (/api/), klíč se pro ni ověří už před routingem; null = ApiKeyAuthentication nejde použít
+				'pathPrefix' => Expect::string()->pattern('/.*')->nullable()->default(null),
+				'header' => Expect::string()->default('X-Api-Key'),
 			]),
 			// Rychlá lišta napevno místo klíče quickbar v tabulce configuration (QuickbarSettings::DEFAULTS)
 			'quickbar' => Expect::arrayOf('bool', 'string')->nullable()->default(null),
@@ -793,6 +797,26 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 
 		$this->getContainerBuilder()->addDefinition($this->prefix('apiKeyScopes'))
 			->setFactory(ApiKeyScopes::class, ['enumClass' => $scopeEnum]);
+
+		if ($this->config->apiKeys->pathPrefix !== null) {
+			$this->getContainerBuilder()->addDefinition($this->prefix('apiKeyAuthenticator'))
+				->setFactory(ApiKeyAuthenticator::class, [
+					'pathPrefix' => $this->config->apiKeys->pathPrefix,
+					'header' => $this->config->apiKeys->header,
+				]);
+		}
+	}
+
+	/** Application::$onStartup běží před routingem, ten už převádí entity z URL s účtem klíče. */
+	private function wireApiKeyAuthenticator(): void
+	{
+		if ($this->config->apiKeys->pathPrefix === null) {
+			return;
+		}
+
+		foreach ($this->getContainerBuilder()->findByType(\Nette\Application\Application::class) as $_applicationDef) {
+			$_applicationDef->addSetup('$onStartup[]', [[$this->prefix('@apiKeyAuthenticator'), 'onStartup']]);
+		}
 	}
 
 	/**
@@ -1186,6 +1210,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 				new Statement('Closure::fromCallable', [$this->prefix('@onetimeTokenSettings')]),
 			]);
 		}
+
+		$this->wireApiKeyAuthenticator();
 
 		if ($this->config->auditAccessDenied) {
 			foreach ($builder->findByType(\Nette\Application\Application::class) as $_applicationDef) {

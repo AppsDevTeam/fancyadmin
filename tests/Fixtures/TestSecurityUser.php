@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ADT\FancyAdmin\Tests\Fixtures;
 
+use ADT\FancyAdmin\Model\Entities\ApiKey;
 use ADT\FancyAdmin\Model\Entities\Identity;
 use ADT\FancyAdmin\Model\Security\SecurityUser;
 use Nette\Security\Authorizator;
@@ -19,6 +20,8 @@ final class TestSecurityUser implements SecurityUser
 {
 	/** @var list<string> */
 	public array $askedFor = [];
+
+	public ?ApiKey $apiKey = null;
 
 	/** @param list<string> $allowedResources */
 	public function __construct(
@@ -81,6 +84,16 @@ final class TestSecurityUser implements SecurityUser
 	public function isAdmin(): bool
 	{
 		return $this->isAdmin;
+	}
+
+	public function setApiKey(?ApiKey $apiKey): void
+	{
+		$this->apiKey = $apiKey;
+	}
+
+	public function getApiKey(): ?ApiKey
+	{
+		return $this->apiKey;
 	}
 
 	public function login(

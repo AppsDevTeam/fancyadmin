@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use ADT\FancyAdmin\Model\Security\ApiKeyAuthenticator;
 use ADT\FancyAdmin\Model\Security\ApiKeyHasher;
 use ADT\FancyAdmin\Model\Security\RequiresApiScope;
 use ADT\FancyAdmin\Tests\Fixtures\TestAccount;
@@ -10,6 +11,7 @@ use ADT\FancyAdmin\Tests\Fixtures\TestApiKeyQuery;
 use ADT\FancyAdmin\Tests\Fixtures\TestApiKeyQueryFactory;
 use ADT\FancyAdmin\Tests\Fixtures\TestApiKeyScope;
 use ADT\FancyAdmin\Tests\Fixtures\TestHttpResponse;
+use ADT\FancyAdmin\Tests\Fixtures\TestSecurityUser;
 use ADT\FancyAdmin\UI\Presenters\Api\ApiKeyAuthentication;
 use Nette\Application\Request;
 use Nette\Application\Responses\JsonResponse;
@@ -54,8 +56,7 @@ class ApiTestPresenter extends Presenter
 
 	public function actionAccount(): void
 	{
-		/** @var TestApiKeyQuery $query */
-		$query = $this->restrictToApiKeyAccount($this->_apiKeyQueryFactory->create());
+		$query = $this->restrictToApiKeyAccount(new TestApiKeyQuery());
 		$this->sendJson(['securityFilterDisabled' => $query->securityFilterDisabled, 'account' => $query->restrictedAccount?->getName()]);
 	}
 }
@@ -67,14 +68,6 @@ class ApiOrdersTestPresenter extends ApiTestPresenter
 
 final class ApiOrdersChildTestPresenter extends ApiOrdersTestPresenter
 {
-}
-
-final class ApiCustomHeaderTestPresenter extends ApiTestPresenter
-{
-	protected function getApiKeyHeader(): string
-	{
-		return 'Authorization-Key';
-	}
 }
 
 function apiKeys(): TestApiKeyQueryFactory
@@ -89,27 +82,32 @@ function apiKeys(): TestApiKeyQueryFactory
 
 /**
  * @param class-string<ApiTestPresenter> $class
- * @return array{0: array<string, mixed>, 1: TestHttpResponse}
+ * @return array{0: array<string, mixed>, 1: TestHttpResponse, 2: TestSecurityUser}
  */
-function runApi(string $action, array $headers = [], string $class = ApiTestPresenter::class, ?TestApiKeyQueryFactory $factory = null): array
+function runApi(string $action, array $headers = [], string $class = ApiTestPresenter::class, ?TestApiKeyQueryFactory $factory = null, string $header = 'X-Api-Key', string $path = '/api/test'): array
 {
+	$httpRequest = new HttpRequest(new UrlScript('https://example.com' . $path), headers: $headers);
 	$httpResponse = new TestHttpResponse();
+	$securityUser = new TestSecurityUser(isLoggedIn: false);
 	$presenter = new $class();
-	$presenter->injectPrimary(new HttpRequest(new UrlScript('https://example.com/api'), headers: $headers), $httpResponse);
-	new ReflectionProperty($presenter, '_apiKeyQueryFactory')->setValue($presenter, $factory ?? apiKeys());
+	$presenter->injectPrimary($httpRequest, $httpResponse);
+	new ReflectionProperty($presenter, '_apiKeyAuthenticator')->setValue($presenter, new ApiKeyAuthenticator('/api/', $header, $factory ?? apiKeys(), $securityUser, $httpRequest));
 	$presenter->autoCanonicalize = false;
 
 	$response = $presenter->run(new Request('Api', 'GET', ['action' => $action]));
 	Assert::type(JsonResponse::class, $response);
 
-	return [$response->getPayload(), $httpResponse];
+	return [$response->getPayload(), $httpResponse, $securityUser];
 }
 
 function assertDenied(int $code, string $action, array $headers = [], string $class = ApiTestPresenter::class): TestHttpResponse
 {
-	[$payload, $httpResponse] = runApi($action, $headers, $class);
+	[$payload, $httpResponse, $securityUser] = runApi($action, $headers, $class);
 	Assert::same($code, $httpResponse->getCode());
 	Assert::type('string', $payload['error']);
+	if ($code === 401) {
+		Assert::null($securityUser->apiKey);
+	}
 
 	return $httpResponse;
 }
@@ -127,10 +125,12 @@ test('neznamy klic je 401', function () {
 
 test('platny klic projde a presenter ho ma k dispozici', function () {
 	$factory = apiKeys();
-	[$payload, $httpResponse] = runApi('read', ['X-Api-Key' => READ_KEY], factory: $factory);
+	[$payload, $httpResponse, $securityUser] = runApi('read', ['X-Api-Key' => READ_KEY], factory: $factory);
 
 	Assert::same(['key' => 'jen cteni'], $payload);
 	Assert::same(200, $httpResponse->getCode());
+	// filtr uctu query objektu pak omezi vsechny dotazy pozadavku na ucet klice
+	Assert::same('jen cteni', $securityUser->apiKey?->getName());
 	// API pozadavek nema prihlaseneho uzivatele, filtry podle nej by klic nikdy nenasly
 	Assert::true($factory->lastQuery->securityFilterDisabled);
 	Assert::true($factory->lastQuery->accountFilterDisabled);
@@ -167,7 +167,13 @@ test('dotaz se omezi na ucet klice, globalni klic vidi vsechny ucty', function (
 });
 
 test('hlavicka s klicem jde zmenit', function () {
-	$httpResponse = assertDenied(401, 'read', ['X-Api-Key' => READ_KEY], ApiCustomHeaderTestPresenter::class);
+	[$payload, $httpResponse] = runApi('read', ['X-Api-Key' => READ_KEY], header: 'Authorization-Key');
+	Assert::same(401, $httpResponse->getCode());
 	Assert::same('ApiKey header="Authorization-Key"', $httpResponse->headers['WWW-Authenticate']);
-	Assert::same(['key' => 'jen cteni'], runApi('read', ['Authorization-Key' => READ_KEY], ApiCustomHeaderTestPresenter::class)[0]);
+	Assert::same(['key' => 'jen cteni'], runApi('read', ['Authorization-Key' => READ_KEY], header: 'Authorization-Key')[0]);
+});
+
+test('presenter mimo pathPrefix je chyba, ne tichy pruchod', function () {
+	// Routing by tam entity z URL prevadel bez uctu klice
+	Assert::exception(fn () => runApi('read', ['X-Api-Key' => READ_KEY], path: '/jinde'), LogicException::class);
 });
