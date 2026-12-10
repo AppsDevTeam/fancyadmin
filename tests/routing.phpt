@@ -5,6 +5,7 @@ declare(strict_types=1);
 use ADT\FancyAdmin\Core\FancyAdminCustomerRouteList;
 use ADT\FancyAdmin\Core\FancyAdminRouteList;
 use ADT\FancyAdmin\Core\FancyAdminRouter;
+use ADT\FancyAdmin\Model\Entities\Account;
 use ADT\FancyAdmin\Tests\Fixtures\FancyAdminFactory;
 use ADT\FancyAdmin\Tests\Fixtures\TestAccountQueryFactory;
 use ADT\FancyAdmin\Tests\Fixtures\TestEntityManager;
@@ -283,6 +284,11 @@ test('filtr podle query objektu prevede entitu na id a zpet', function () {
 			return $this;
 		}
 
+		public function forAccount(?Account $account): static
+		{
+			return $this;
+		}
+
 		public function byIdNot(int|array $id): static
 		{
 			return $this;
@@ -360,6 +366,11 @@ test('neexistujici entita v URL konci chybou 404', function () {
 		}
 
 		public function disableAccountFilter(): static
+		{
+			return $this;
+		}
+
+		public function forAccount(?Account $account): static
 		{
 			return $this;
 		}

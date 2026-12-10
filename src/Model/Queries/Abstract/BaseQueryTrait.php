@@ -77,6 +77,17 @@ trait BaseQueryTrait
 		return $this;
 	}
 
+	/** Data účtu nezávisle na přihlášeném uživateli (API klíč nemá vybraný účet), null = všechny účty. */
+	public function forAccount(?Account $account): static
+	{
+		if (!$account) {
+			return $this->disableAccountFilter();
+		}
+
+		$this->filter[BaseQuery::ACCOUNT_FILTER] = fn (QueryBuilder $qb) => $this->applyAccountFilter($qb, $account);
+		return $this;
+	}
+
 	public function fetchPairs(?string $value = 'name', ?string $key = 'id'): array
 	{
 		return parent::fetchPairs($value, $key);

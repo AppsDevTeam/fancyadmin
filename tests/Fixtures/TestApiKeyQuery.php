@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ADT\FancyAdmin\Tests\Fixtures;
 
 use ADT\DoctrineComponents\QueryObject\QueryObjectByMode;
+use ADT\FancyAdmin\Model\Entities\Account;
 use ADT\FancyAdmin\Model\Entities\ApiKey;
 use ADT\FancyAdmin\Model\Queries\ApiKeyQuery;
 use ADT\FancyAdmin\Model\Queries\Factories\ApiKeyQueryFactory;
@@ -19,6 +20,8 @@ final class TestApiKeyQuery implements ApiKeyQuery
 	public bool $securityFilterDisabled = false;
 
 	public bool $accountFilterDisabled = false;
+
+	public ?Account $restrictedAccount = null;
 
 	private ?string $askedHash = null;
 
@@ -47,6 +50,12 @@ final class TestApiKeyQuery implements ApiKeyQuery
 	public function disableAccountFilter(): static
 	{
 		$this->accountFilterDisabled = true;
+		return $this;
+	}
+
+	public function forAccount(?Account $account): static
+	{
+		$this->restrictedAccount = $account;
 		return $this;
 	}
 

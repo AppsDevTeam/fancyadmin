@@ -172,6 +172,19 @@ test('uctovy filtr filtruje podle vybraneho uctu jen pri vice tenantech', functi
 });
 
 
+test('ucet jde zadat napevno i bez prihlaseneho uzivatele', function () {
+	// API pozadavek prihlaseneho uzivatele nema, data omezuje ucet API klice
+	$account = new TestAccount('Firma');
+	$qb = new ReflectionClass(QueryBuilder::class)->newInstanceWithoutConstructor();
+
+	$query = createQuery(isLoggedIn: false)->forAccount($account);
+	($query->filter[BaseQuery::ACCOUNT_FILTER])($qb);
+	Assert::same([$account], $query->accountFilterCalls);
+
+	// globalni klic (bez uctu) vidi vsechny ucty
+	Assert::same([BaseQuery::SECURITY_FILTER], array_keys(createQuery()->forAccount(null)->filter));
+});
+
 test('prihlaseny uzivatel se da precist zpatky', function () {
 	$securityUser = new TestSecurityUser();
 	$query = new OrderQuery();
