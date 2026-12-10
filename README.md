@@ -3004,18 +3004,43 @@ class ProductsPresenter extends Presenter
 }
 ```
 
-- Bez klíče nebo s neznámým klíčem je **401**, klíč bez oprávnění dostane **403**, obojí dřív, než
-  se zavolá `startup()`, resp. akce.
-- Atribut jde dát na třídu (platí pro všechny akce), na `action*`, `render*` i `handle*`. Uvedená
-  oprávnění musí mít klíč všechna, i když je atributů víc.
-- Kontrola běží v `checkRequirements()`. Presenter, který ho přepisuje sám, musí trait zapojit aliasem
-  a jeho verzi zavolat.
+- Bez klíče nebo s neznámým klíčem je **401** s hlavičkou `WWW-Authenticate`, klíč bez oprávnění
+  dostane **403**, obojí jako JSON `{"error": "..."}` dřív, než se zavolá `startup()`, resp. akce.
+- Atribut jde dát na třídu, na `action*`, `render*` i `handle*`. Uvedená oprávnění musí mít klíč
+  všechna, i když je atributů víc. Atribut na třídě platí i pro potomky (společný `BaseApiPresenter`).
+  Atribut na metodě ale **zmizí, když ji potomek přepíše** - přepsaná metoda ho musí uvést znovu.
+- `getApiKey()` vrací vždy ověřený klíč, před `checkRequirements()` vyhodí `LogicException`.
 - Přepsat jde:
   - `getApiKeyHeader()` - jiná hlavička s klíčem,
   - `findApiKey()` - další podmínky (aktivní klíč, razítko posledního použití); výchozí hledá
     přes `byRawKey()` s vypnutým security i account filtrem, API požadavek přihlášeného uživatele nemá,
-  - `denyApiRequest()` - tvar chyby; výchozí vyhodí `BadRequestException` s kódem 401/403 do error
-    presenteru, API s JSON chybami ji přepíše a pošle vlastní odpověď.
+  - `denyApiRequest()` - jiný tvar chyby.
+
+**Data jen účtu klíče.** API požadavek nemá přihlášeného uživatele, takže filtr účtu query objektů
+(podle vybraného účtu identity) nic neomezí a dotaz vrátí data všech účtů. Každý dotaz v API proto
+omezte na účet klíče:
+
+```php
+$orders = $this->restrictToApiKeyAccount($this->orderQueryFactory->create())->fetch();
+```
+
+`restrictToApiKeyAccount()` vypne security filtr (patří k přihlášenému uživateli) a nastaví filtr účtu
+na účet klíče (`BaseQuery::forAccount()`, stejné `applyAccountFilter()` jako v administraci).
+**Globální klíč** (`account` = null) vidí data **všech účtů** - zakládejte ho jen pro integrace, které
+je opravdu potřebují.
+
+**Presenter s `AuthPresenterTrait`.** API presenter z něj nedědí: trait vyžaduje přihlášení
+a nepřihlášeného přesměruje na přihlašovací stránku. Když jsou oba traity v jedné třídě, oba definují
+`checkRequirements()` a PHP skončí konfliktem - vybere se verze API klíčů:
+
+```php
+use AuthPresenterTrait, ApiKeyAuthentication {
+    ApiKeyAuthentication::checkRequirements insteadof AuthPresenterTrait;
+}
+```
+
+> **Upgrade:** rozhraní `BaseQuery` má novou metodu `forAccount()`. Query s `BaseQueryTrait` ji má,
+> vlastní implementace bez traitu ji musí doplnit.
 
 ---
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ADT\FancyAdmin\Model\Queries\Abstract;
 
 use ADT\DoctrineComponents\QueryObject\QueryObjectInterface;
+use ADT\FancyAdmin\Model\Entities\Account;
 use ADT\FancyAdmin\Model\Security\SecurityUser;
 
 interface BaseQuery extends QueryObjectInterface
@@ -16,6 +17,7 @@ interface BaseQuery extends QueryObjectInterface
 	public function setSecurityUser(SecurityUser $securityUser): static;
 	public function disableSecurityFilter(): static;
 	public function disableAccountFilter(): static;
+	public function forAccount(?Account $account): static;
 	public function fetchPairs(?string $value = 'name', ?string $key = 'id'): array;
 	public function byIdNot(int|array $id): static;
 }
