@@ -8,6 +8,7 @@ use ADT\FancyAdmin\Model\Queries\Abstract\BaseQuery;
 use ADT\FancyAdmin\Tests\Fixtures\Queries\InvoiceQuery;
 use ADT\FancyAdmin\Tests\Fixtures\Queries\OrderQuery;
 use ADT\FancyAdmin\Tests\Fixtures\TestAccount;
+use ADT\FancyAdmin\Tests\Fixtures\TestApiKey;
 use ADT\FancyAdmin\Tests\Fixtures\TestIdentity;
 use ADT\FancyAdmin\Tests\Fixtures\TestSecurityUser;
 use Doctrine\ORM\QueryBuilder;
@@ -183,6 +184,38 @@ test('ucet jde zadat napevno i bez prihlaseneho uzivatele', function () {
 
 	// globalni klic (bez uctu) vidi vsechny ucty
 	Assert::same([BaseQuery::SECURITY_FILTER], array_keys(createQuery()->forAccount(null)->filter));
+});
+
+test('ucet zadany napevno se v single-tenant rezimu neuplatni', function () {
+	$qb = new ReflectionClass(QueryBuilder::class)->newInstanceWithoutConstructor();
+	$query = new OrderQuery();
+	$query->setSecurityUser(new TestSecurityUser(isLoggedIn: false, isMultiTenant: false));
+	$query->init();
+
+	($query->forAccount(new TestAccount('Firma'))->filter[BaseQuery::ACCOUNT_FILTER])($qb);
+	Assert::same([], $query->accountFilterCalls);
+});
+
+test('API klic v SecurityUser omezi vychozi filtr uctu na ucet klice', function () {
+	// Plati pro vsechny dotazy pozadavku, i ty, ktere presenter nevytvari sam (routing, sluzby)
+	$account = new TestAccount('Firma');
+	$qb = new ReflectionClass(QueryBuilder::class)->newInstanceWithoutConstructor();
+
+	foreach ([
+		[true, new TestApiKey()->setAccount($account), [$account]],
+		// globalni klic vidi vsechny ucty
+		[true, new TestApiKey(), []],
+		[false, new TestApiKey()->setAccount($account), []],
+	] as [$isMultiTenant, $apiKey, $expectedCalls]) {
+		$securityUser = new TestSecurityUser(isLoggedIn: false, isMultiTenant: $isMultiTenant);
+		$securityUser->apiKey = $apiKey;
+		$query = new OrderQuery();
+		$query->setSecurityUser($securityUser);
+		$query->init();
+
+		($query->filter[BaseQuery::ACCOUNT_FILTER])($qb);
+		Assert::same($expectedCalls, $query->accountFilterCalls);
+	}
 });
 
 test('prihlaseny uzivatel se da precist zpatky', function () {

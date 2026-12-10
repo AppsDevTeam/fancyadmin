@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use ADT\FancyAdmin\Model\Entities\ApiKey;
 use ADT\FancyAdmin\Model\Entities\Enums\AclResourceNameEnum;
 use ADT\FancyAdmin\Model\FancyAdmin;
 use ADT\FancyAdmin\Model\Menu\StringResource;
@@ -103,6 +104,15 @@ final class RevokedSessionUser extends User implements SecurityUser
 	public function isAdmin(): bool
 	{
 		return false;
+	}
+
+	public function setApiKey(?ApiKey $apiKey): void
+	{
+	}
+
+	public function getApiKey(): ?ApiKey
+	{
+		return null;
 	}
 
 	public function login(string|IIdentity $username, ?string $password = null, ?string $context = null, array $metadata = []): void

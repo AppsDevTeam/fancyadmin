@@ -33,6 +33,14 @@ trait BaseQueryTrait
 		}
 
 		$this->filter[BaseQuery::ACCOUNT_FILTER] = function (QueryBuilder $qb) {
+			// API požadavek nemá uživatele, data omezuje účet klíče; globální klíč (bez účtu) vidí všechny účty
+			if ($apiKey = $this->securityUser->getApiKey()) {
+				if ($this->securityUser->isMultiTenant() && ($account = $apiKey->getAccount())) {
+					$this->applyAccountFilter($qb, $account);
+				}
+				return;
+			}
+
 			// Single-tenant: vybraný účet neexistuje; kontrola i tady, aby filtr nesáhl
 			// na účet, který identitě zůstal v databázi z doby před přepnutím režimu.
 			// Až za běhu dotazu - init() běží v konstruktoru, dřív než setSecurityUser().
@@ -84,7 +92,11 @@ trait BaseQueryTrait
 			return $this->disableAccountFilter();
 		}
 
-		$this->filter[BaseQuery::ACCOUNT_FILTER] = fn (QueryBuilder $qb) => $this->applyAccountFilter($qb, $account);
+		$this->filter[BaseQuery::ACCOUNT_FILTER] = function (QueryBuilder $qb) use ($account) {
+			if ($this->securityUser->isMultiTenant()) {
+				$this->applyAccountFilter($qb, $account);
+			}
+		};
 		return $this;
 	}
 

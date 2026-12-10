@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace ADT\FancyAdmin\UI\Presenters\Api;
 
-use ADT\FancyAdmin\DI\Injects\ApiKeyQueryFactoryInject;
+use ADT\FancyAdmin\DI\Injects\ApiKeyAuthenticatorInject;
 use ADT\FancyAdmin\Model\Entities\ApiKey;
 use ADT\FancyAdmin\Model\Queries\Abstract\BaseQuery;
 use ADT\FancyAdmin\Model\Security\ApiKeyScope;
@@ -17,10 +17,11 @@ use ReflectionMethod;
 /**
  * Presenter API jen s platným API klíčem (README, kapitola 20.8). Nette volá checkRequirements()
  * pro třídu i každou action/render/handle metodu, proto se tam kontroluje i #[RequiresApiScope].
+ * Klíč ověřuje ApiKeyAuthenticator už před routingem, tady se jen převezme a odmítne.
  */
 trait ApiKeyAuthentication
 {
-	use ApiKeyQueryFactoryInject;
+	use ApiKeyAuthenticatorInject;
 
 	private ?ApiKey $_apiKey = null;
 
@@ -34,11 +35,14 @@ trait ApiKeyAuthentication
 		parent::checkRequirements($element);
 
 		if ($element instanceof ReflectionClass) {
-			$rawKey = trim((string) $this->getHttpRequest()->getHeader($this->getApiKeyHeader()));
-			$this->_apiKey = $rawKey !== '' ? $this->findApiKey($rawKey) : null;
+			// mimo pathPrefix by routing převáděl entity z URL bez účtu klíče
+			if (!$this->_apiKeyAuthenticator->isApiRequest()) {
+				throw new LogicException('Presenter s ApiKeyAuthentication musí být pod cestou z fancyadmin: apiKeys: pathPrefix.');
+			}
 
+			$this->_apiKey = $this->_apiKeyAuthenticator->authenticate();
 			if (!$this->_apiKey) {
-				$this->denyApiRequest(IResponse::S401_Unauthorized, 'Chybí platný API klíč v hlavičce ' . $this->getApiKeyHeader() . '.');
+				$this->denyApiRequest(IResponse::S401_Unauthorized, 'Chybí platný API klíč v hlavičce ' . $this->_apiKeyAuthenticator->getHeader() . '.');
 			}
 		}
 
@@ -50,7 +54,7 @@ trait ApiKeyAuthentication
 	}
 
 	/**
-	 * Účet klíče místo přihlášeného uživatele, kterého API nemá. Globální klíč vidí všechny účty.
+	 * Navíc vypne security filtr, který patří k přihlášenému uživateli. Globální klíč vidí všechny účty.
 	 *
 	 * @template T of BaseQuery
 	 * @param T $query
@@ -61,28 +65,12 @@ trait ApiKeyAuthentication
 		return $query->disableSecurityFilter()->forAccount($this->getApiKey()->getAccount());
 	}
 
-	protected function getApiKeyHeader(): string
-	{
-		return 'X-Api-Key';
-	}
-
-	/** Projekt s dalšími podmínkami (aktivní klíč, razítko použití) metodu přepíše. */
-	protected function findApiKey(string $rawKey): ?ApiKey
-	{
-		/** @var ApiKey|null */
-		return $this->_apiKeyQueryFactory->create()
-			->disableSecurityFilter()
-			->disableAccountFilter()
-			->byRawKey($rawKey)
-			->fetchOneOrNull();
-	}
-
 	/** Jiný tvar chyby než JSON {"error": "..."} = přepsat. */
 	protected function denyApiRequest(int $httpCode, string $message): never
 	{
 		$this->getHttpResponse()->setCode($httpCode);
 		if ($httpCode === IResponse::S401_Unauthorized) {
-			$this->getHttpResponse()->setHeader('WWW-Authenticate', 'ApiKey header="' . $this->getApiKeyHeader() . '"');
+			$this->getHttpResponse()->setHeader('WWW-Authenticate', 'ApiKey header="' . $this->_apiKeyAuthenticator->getHeader() . '"');
 		}
 
 		$this->sendJson(['error' => $message]);
