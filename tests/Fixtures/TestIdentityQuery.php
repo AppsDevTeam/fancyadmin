@@ -70,6 +70,11 @@ final class TestIdentityQuery implements IdentityQuery, OtpIdentityQuery
 		return $this;
 	}
 
+	public function forAccount(?Account $account): static
+	{
+		return $this;
+	}
+
 	public function fetch(?int $limit = null): array
 	{
 		return array_values(array_filter($this->identities, function (Identity $identity): bool {

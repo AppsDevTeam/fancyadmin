@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ADT\FancyAdmin\Tests\Fixtures;
 
 use ADT\DoctrineComponents\QueryObject\QueryObjectByMode;
+use ADT\FancyAdmin\Model\Entities\Account;
 use ADT\FancyAdmin\Model\Entities\Configuration;
 use ADT\FancyAdmin\Model\Queries\ConfigurationQuery;
 use ADT\FancyAdmin\Model\Queries\Factories\ConfigurationQueryFactory;
@@ -46,6 +47,11 @@ final class TestConfigurationQuery implements ConfigurationQuery
 	public function disableAccountFilter(): static
 	{
 		$this->accountFilterDisabled = true;
+		return $this;
+	}
+
+	public function forAccount(?Account $account): static
+	{
 		return $this;
 	}
 

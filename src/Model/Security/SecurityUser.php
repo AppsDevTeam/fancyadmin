@@ -2,6 +2,7 @@
 
 namespace ADT\FancyAdmin\Model\Security;
 
+use ADT\FancyAdmin\Model\Entities\ApiKey;
 use ADT\FancyAdmin\Model\Entities\Identity;
 use Nette\Security\AuthenticationException;
 use Nette\Security\Authorizator;
@@ -20,6 +21,8 @@ interface SecurityUser
 	public function canSelectAccount(): bool;
 	public function isLoggedIn(): bool;
 	public function isAdmin(): bool;
+	public function setApiKey(?ApiKey $apiKey): void;
+	public function getApiKey(): ?ApiKey;
 
 	/**
 	 * @throws AuthenticationException

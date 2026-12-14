@@ -9,6 +9,7 @@ use ADT\DoctrineAnonymization\Attributes\Anonymize;
 use ADT\DoctrineAnonymization\Attributes\Description;
 use ADT\DoctrineLoggable\Attributes\LoggableProperty;
 use ADT\FancyAdmin\Model\Attributes\AuditedValue;
+use ADT\FancyAdmin\Model\Security\ApiKeyScope;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -72,6 +73,16 @@ trait ApiKeyTrait
 	)]
 	protected ?string $accountKey = null;
 
+	/**
+	 * Do auditu i s hodnotou, mění, k čemu klíč pustí.
+	 *
+	 * @var list<string>|null
+	 */
+	#[ORM\Column(type: Types::JSON, nullable: true)]
+	#[LoggableProperty]
+	#[AuditedValue]
+	protected ?array $scopes = null;
+
 	public function getName(): string
 	{
 		return $this->name;
@@ -111,5 +122,33 @@ trait ApiKeyTrait
 	{
 		$this->account = $account;
 		return $this;
+	}
+
+	/** @return list<string> */
+	public function getScopes(): array
+	{
+		return $this->scopes ?? [];
+	}
+
+	/**
+	 * Seřazené a bez duplicit, aby změna pořadí nebyla změnou entity.
+	 *
+	 * @param array<ApiKeyScope|string> $scopes
+	 */
+	public function setScopes(array $scopes): static
+	{
+		$values = array_unique(array_map(
+			static fn (ApiKeyScope|string $scope): string => $scope instanceof ApiKeyScope ? (string) $scope->value : $scope,
+			$scopes,
+		));
+		sort($values);
+
+		$this->scopes = $values ?: null;
+		return $this;
+	}
+
+	public function hasScope(ApiKeyScope|string $scope): bool
+	{
+		return in_array($scope instanceof ApiKeyScope ? (string) $scope->value : $scope, $this->getScopes(), true);
 	}
 }

@@ -559,8 +559,10 @@ presenters:
       name: Názov
       fingerprint: Odtlačok kľúča
       account: Účet
+      scopes: Oprávnenia
     form:
       name: Názov
+      scopes: Oprávnenia
       submit: Uložiť
       errors:
         nameRequired: Názov je povinný

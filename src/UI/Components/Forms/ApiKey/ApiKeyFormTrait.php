@@ -6,6 +6,7 @@ namespace ADT\FancyAdmin\UI\Components\Forms\ApiKey;
 
 use ADT\DoctrineForms\Form;
 use ADT\FancyAdmin\DI\Injects\ApiKeyQueryFactoryInject;
+use ADT\FancyAdmin\DI\Injects\ApiKeyScopesInject;
 use ADT\FancyAdmin\DI\Injects\EntityManagerInject;
 use ADT\FancyAdmin\Model\Entities\ApiKey;
 use ADT\FancyAdmin\Model\Security\ApiKeyHasher;
@@ -19,6 +20,7 @@ use ADT\FancyAdmin\Model\Security\ApiKeyHasher;
 trait ApiKeyFormTrait
 {
 	use ApiKeyQueryFactoryInject;
+	use ApiKeyScopesInject;
 	use EntityManagerInject;
 
 	public function initForm(Form $form): void
@@ -36,6 +38,12 @@ trait ApiKeyFormTrait
 	{
 		$form->addText('name', 'fcadmin.presenters.apiKeys.form.name')
 			->setRequired('fcadmin.presenters.apiKeys.form.errors.nameRequired');
+
+		if ($this->_apiKeyScopes->isEnabled()) {
+			// uložené oprávnění, které enum už nezná, se nesmí stát chybou - při uložení prostě zmizí
+			$form->addCheckboxList('scopes', 'fcadmin.presenters.apiKeys.form.scopes', $this->_apiKeyScopes->getItems())
+				->checkDefaultValue(false);
+		}
 	}
 
 	/**

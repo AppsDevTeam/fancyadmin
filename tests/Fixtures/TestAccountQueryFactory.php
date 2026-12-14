@@ -123,6 +123,11 @@ final class TestAccountQuery implements AccountQuery
 		return $this;
 	}
 
+	public function forAccount(?Account $account): static
+	{
+		return $this;
+	}
+
 	public function byIdNot(int|array $id): static
 	{
 		return $this;

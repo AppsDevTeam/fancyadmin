@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use ADT\FancyAdmin\Model\Entities\ApiKey;
 use ADT\FancyAdmin\Model\Menu\StringResource;
 use ADT\FancyAdmin\Model\Security\SecurityUser;
 use ADT\FancyAdmin\UI\Presenters\AuthPresenterTrait;
@@ -56,6 +57,15 @@ final class AllowedResourcesUser extends User implements SecurityUser
 	public function isAdmin(): bool
 	{
 		return false;
+	}
+
+	public function setApiKey(?ApiKey $apiKey): void
+	{
+	}
+
+	public function getApiKey(): ?ApiKey
+	{
+		return null;
 	}
 
 	public function login(string|IIdentity $username, ?string $password = null, ?string $context = null, array $metadata = []): void

@@ -111,6 +111,15 @@ namespace ADT\FancyAdmin\Tests\Fixtures {
 			return true;
 		}
 
+		public function setApiKey(?\ADT\FancyAdmin\Model\Entities\ApiKey $apiKey): void
+		{
+		}
+
+		public function getApiKey(): ?\ADT\FancyAdmin\Model\Entities\ApiKey
+		{
+			return null;
+		}
+
 		public function login(
 			string|IIdentity $username,
 			#[SensitiveParameter]

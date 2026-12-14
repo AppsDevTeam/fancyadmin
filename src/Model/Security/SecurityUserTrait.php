@@ -3,6 +3,7 @@
 namespace ADT\FancyAdmin\Model\Security;
 
 use ADT\FancyAdmin\Model\Entities\AclRole;
+use ADT\FancyAdmin\Model\Entities\ApiKey;
 use Doctrine\ORM\EntityManagerInterface;
 use Nette\Http\Request;
 use Nette\Security\AuthenticationException;
@@ -25,6 +26,8 @@ trait SecurityUserTrait
 
 	// Výchozí true, aby se SecurityUser sestavený mimo DI (testy, konzole) choval jako dřív
 	protected bool $multiTenant = true;
+
+	protected ?ApiKey $apiKey = null;
 
 	public function isAllowed($resource = Authorizator::All, $privilege = Authorizator::All): bool
 	{
@@ -96,6 +99,17 @@ trait SecurityUserTrait
 		}
 
 		return $this->isAllowed($this->personalDataAclResource);
+	}
+
+	/** Klíč API požadavku (ApiKeyAuthenticator) - query objekty pak filtrují podle jeho účtu. */
+	public function setApiKey(?ApiKey $apiKey): void
+	{
+		$this->apiKey = $apiKey;
+	}
+
+	public function getApiKey(): ?ApiKey
+	{
+		return $this->apiKey;
 	}
 
 	public function setMultiTenant(bool $multiTenant): void
