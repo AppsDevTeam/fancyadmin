@@ -46,6 +46,17 @@ $control-radius-sm: var(--control-radius-sm);
 $control-padding-x-sm: 12px;
 $control-font-sm: 14px;
 
+// Zaškrtávátko a radio (.form-check): čtvereček, mezera k popisku, fajfka a tečka radia; sm ve stejných
+// kontextech jako ostatní prvky nebo třídou .form-check-sm
+$check-size: 20px;
+$check-gap: 10px;
+$check-mark: 14px;
+$check-dot: 8px;
+$check-size-sm: 16px;
+$check-gap-sm: 6px;
+$check-mark-sm: 11px;
+$check-dot-sm: 6px;
+
 $control-height: 40px;
 $control-radius: var(--control-radius-md);
 $control-padding-x: 16px;
