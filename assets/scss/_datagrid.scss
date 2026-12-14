@@ -184,6 +184,7 @@
 				> .dropdown-menu.show {
 					--dropdown-item-height: #{$control-height};
 					--dropdown-item-padding-x: #{$control-padding-x};
+					--dropdown-item-font: #{$control-font};
 				}
 			}
 
@@ -211,10 +212,7 @@
 			}
 
 			.dropdown-menu.show {
-				border: 0;
-				box-shadow: 0 4px 8px 0 #00000026;
 				max-width: 300px;
-				margin-top: 8px !important;
 				margin-right: -15px !important;
 
 				.dropdown-title {
@@ -233,10 +231,7 @@
 					gap: 10px;
 					align-self: stretch;
 					text-decoration: none;
-					font-size: 14px;
-					// Výška řádku podle tlačítka ⋯, jako ostatní rozbalovací nabídky (_theme.scss)
-					line-height: 20px;
-					padding: calc((var(--dropdown-item-height, #{$control-height}) - 20px) / 2) var(--dropdown-item-padding-x, #{$control-padding-x}) !important;
+					@include dropdown-option(var(--dropdown-item-height, #{$control-height}), var(--dropdown-item-padding-x, #{$control-padding-x}), var(--dropdown-item-font, #{$control-font}), true);
 					text-wrap: nowrap;
 					color: inherit;
 
@@ -252,7 +247,7 @@
 					}
 
 					&:hover, &:focus {
-						background: $secondary-dark;
+						background: $background-dark;
 					}
 				}
 

@@ -136,8 +136,17 @@ převezme Tom Select (builtin `Select` z adt-js-components s `select.selector`
 u měsíce to dělá `dateInput.js`. Hlídá to `tests/js/flatpickrSelects.test.js`.
 
 **Panel se seznamem** se vkládá do `fp.calendarContainer` a pozici dostává v proměnných
-`--dropdown-top` / `--dropdown-left` (počítá ji JS z polohy pole v okně). Pod pole se vejde
-skoro vždy; nad něj se překlápí, jen když dole není místo a nahoře ano.
+`--dropdown-top` / `--dropdown-left` (počítá ji JS z polohy pole v okně). Otevírá se pod pole,
+nad něj, když se dole nevejde, a když se nevejde nikam, na stranu s víc místem a zkrácený na ni
+(`--dropdown-max-height`). K vybrané položce se posouvá jen samotný panel - `scrollIntoView`
+by posouval i stránku.
+
+**Umístění kalendáře** nedělá flatpickr, ale `positionCalendar()` z `dateInput.js` (option
+`position`, jde použít i u vlastních instancí): vestavěné počítá výšku kalendáře bez odsazení
+skinu a co se nevejde nad pole, otevře dolů přes spodek okna, takže se stránka prodlouží
+a dostane posuvník. Vlastní umístění vybírá stranu stejně jako panel se seznamem (sdílené
+`placeVertically()` z `flatpickrDropdown.js`, používá ho i výběr období), kalendář drží vždy
+v okně a po posunu panelu nebo modalu ho přesune za polem.
 
 **Projekt bez pickeru na formulářích** (bez `initDateInput`) nese flatpickr stejně, kvůli výběru
 období v `app.js`.

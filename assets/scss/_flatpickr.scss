@@ -1,5 +1,6 @@
 @use 'flatpickr/dist/flatpickr.css';
 @use 'variables' as *;
+@use 'glass' as *;
 
 // Vzhled kalendáře flatpickru (používá ho adt-js-components/DateInput i projekty
 // přímo). Základní CSS flatpickru je potřeba načíst PŘED tímhle souborem —
@@ -38,11 +39,8 @@ $fp-select-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 	// Vlastní šířka: dny si drží svoji pevnou (flatpickr ji počítá v procentech),
 	// odsazení tedy musí přidat kontejner, jinak by se dny zúžily.
 	width: auto;
+	@include dropdown-surface;
 	padding: 8px;
-	background: $background;
-	border: 1px solid $color-light-gray;
-	border-radius: var(--overlay-radius);
-	box-shadow: 0 12px 32px -12px var(--fa-shadow-color), 0 2px 6px -2px var(--fa-shadow-color);
 	font-family: inherit;
 	font-size: 14px;
 	color: $black;
@@ -54,18 +52,8 @@ $fp-select-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 		display: none;
 	}
 
-	// Kalendář lepí flatpickr natěsno k inputu; mezera ho odlepí jako samostatnou
-	// plovoucí vrstvu. Směr posunu se řídí tím, na kterou stranu se otevřel.
-	&.arrowTop {
-		margin-top: 4px;
-	}
-
-	&.arrowBottom {
-		margin-top: -4px;
-	}
-
+	// Mezeru od pole dává umístění v dateInput.js (positionCalendar), margin by ho posunul mimo okno
 	&.inline {
-		margin-top: 0;
 		box-shadow: none;
 	}
 
@@ -235,26 +223,24 @@ $fp-select-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 
 	// Panel se seznamem (měsíc, rok, hodiny, minuty). Pozici počítá JS a předává
 	// ji v proměnných, protože vychází z polohy pole v okně; zbytek je na CSS.
-	// Rozměr položek je společný se seznamem Tom Selectu (mixin dropdown-option).
+	// Seznam patří ke kalendáři, ne k poli: výchozí výška a písmo kalendáře (14 px) bez ohledu na velikost pole.
 	.flatpickr-dropdown {
 		position: absolute;
 		top: var(--dropdown-top, 0);
 		left: var(--dropdown-left, 0);
 		z-index: 10;
 		min-width: var(--dropdown-min-width, 150px);
-		// Dvanáct měsíců ani 24 hodin nemá přerůst kalendář
-		max-height: 260px;
+		// Dvanáct měsíců ani 24 hodin nemá přerůst kalendář; u kraje okna zkrátí JS na volné místo
+		max-height: min(260px, var(--dropdown-max-height, 260px));
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		scrollbar-width: thin;
-		border: 1px solid $color-light-gray;
-		border-radius: var(--overlay-radius);
-		background: $background;
-		box-shadow: 0 12px 32px -12px var(--fa-shadow-color), 0 2px 6px -2px var(--fa-shadow-color);
+		// Nativní posuvník je hranatý a se šipkami, v zaoblených rozích by přetékal
+		@include thin-scrollbar;
+		@include dropdown-surface;
 		text-align: center;
 
 		.flatpickr-dropdown-option {
-			@include dropdown-option;
+			@include dropdown-option($font: $control-font-sm);
 			font-weight: 400;
 			color: $black;
 			cursor: pointer;

@@ -46,6 +46,17 @@ $control-radius-sm: var(--control-radius-sm);
 $control-padding-x-sm: 12px;
 $control-font-sm: 14px;
 
+// Zaškrtávátko a radio (.form-check): čtvereček, mezera k popisku, fajfka a tečka radia; sm ve stejných
+// kontextech jako ostatní prvky nebo třídou .form-check-sm
+$check-size: 20px;
+$check-gap: 10px;
+$check-mark: 14px;
+$check-dot: 8px;
+$check-size-sm: 16px;
+$check-gap-sm: 6px;
+$check-mark-sm: 11px;
+$check-dot-sm: 6px;
+
 $control-height: 40px;
 $control-radius: var(--control-radius-md);
 $control-padding-x: 16px;
@@ -268,9 +279,21 @@ body {
 	}
 }
 
-@mixin dropdown-option($height: $control-height, $padding-x: $control-padding-x, $important: false) {
+// Výška, odsazení a písmo položky podle pole nebo tlačítka, ze kterého se seznam otevřel ($important jen u paddingu)
+@mixin dropdown-option($height: $control-height, $padding-x: $control-padding-x, $font: $control-font, $important: false) {
 	$flag: if($important, !important, null);
 	padding: calc((#{$height} - 20px) / 2) #{$padding-x} $flag;
-	line-height: 20px $flag;
-	font-size: 14px $flag;
+	line-height: 20px;
+	font-size: #{$font};
+}
+
+// Plovoucí vrstva (seznam Tom Selectu, kalendář, menu): rámeček a stín všude stejné, menu Bootstrapu odsazuje Popper (2 px)
+$dropdown-offset: 4px;
+$dropdown-shadow: 0 12px 32px -12px var(--fa-shadow-color), 0 2px 6px -2px var(--fa-shadow-color);
+
+@mixin dropdown-surface {
+	background: $background;
+	border: 1px solid $color-light-gray;
+	border-radius: var(--overlay-radius);
+	box-shadow: $dropdown-shadow;
 }

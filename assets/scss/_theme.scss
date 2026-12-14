@@ -318,6 +318,11 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .form-check:not(.form-switch) {
+	--check-size: #{$check-size};
+	--check-gap: #{$check-gap};
+	--check-mark: #{$check-mark};
+	--check-dot: #{$check-dot};
+
 	padding-left: 0;
 	margin-top: 0 !important;
 	margin-bottom: 0 !important;
@@ -330,21 +335,22 @@ input[type="color"]::-webkit-color-swatch {
 		position: relative;
 		display: flex;
 		align-items: flex-start;
-		gap: 10px;
+		gap: var(--check-gap);
 		cursor: pointer;
 		user-select: none;
 
+		// Čtvereček na střed prvního řádku popisku (řádek 24 px u 16 px, 20 px u sm)
 		&:before {
 			display: block;
 			content: ' ';
-			width: 20px;
-			height: 20px;
+			width: var(--check-size);
+			height: var(--check-size);
 			// Rámeček a podklad jako pole - světlý $secondary na skle i na podkladu stránky splýval
 			border: var(--inputBorder, 1px solid var(--fa-border));
 			background-color: var(--inputBackground);
 			border-radius: var(--bs-border-radius-xxs);
 			transition: all .2s;
-			min-width: 20px;
+			min-width: var(--check-size);
 			margin-top: 2px;
 		}
 	}
@@ -366,12 +372,12 @@ input[type="color"]::-webkit-color-swatch {
 			font-family: var(--fa-family-classic, "Font Awesome 7 Free");
 			font-weight: 900;
 			color: white;
-			width: 20px;
-			height: 20px;
+			width: var(--check-size);
+			height: var(--check-size);
 			display: flex;
 			align-items: center;
 			justify-content: center;
-			font-size: 14px;
+			font-size: var(--check-mark);
 			margin-top: 2px;
 		}
 	}
@@ -388,14 +394,26 @@ input[type="color"]::-webkit-color-swatch {
 	label:has(input[type='radio']:checked) {
 		&:after {
 			content: '';
-			left: 6px;
-			width: 8px;
-			height: 8px;
-			margin-top: 8px;
+			left: calc((var(--check-size) - var(--check-dot)) / 2);
+			width: var(--check-dot);
+			height: var(--check-dot);
+			margin-top: calc(2px + (var(--check-size) - var(--check-dot)) / 2);
 			border-radius: 50%;
 			background-color: white;
 		}
 	}
+}
+
+// Malé zaškrtávátko, radio i přepínač (dráha .form-switch se měří v em) - v kontextech se sm prvky samo
+.form-check.form-check-sm,
+:where(#{$toolbar-contexts}) .form-check:not(#{$toolbar-exclude}) {
+	--check-size: #{$check-size-sm};
+	--check-gap: #{$check-gap-sm};
+	--check-mark: #{$check-mark-sm};
+	--check-dot: #{$check-dot-sm};
+
+	font-size: $control-font-sm;
+	line-height: 20px;
 }
 
 .form-group-filter {
@@ -921,17 +939,20 @@ $bottomSubMenuHeight: 45px;
 	--bs-popover-inner-border-radius: calc(var(--overlay-radius) - 1px);
 }
 
+// Vrstva jako dropdown-surface, ale přes proměnné Bootstrapu, ať si zvláštní menu (účet) dál nastaví vlastní pozadí
 .dropdown-menu {
+	--bs-dropdown-bg: #{$background};
+	--bs-dropdown-border-color: #{$color-light-gray};
 	--bs-dropdown-border-radius: var(--overlay-radius);
+	--bs-dropdown-box-shadow: #{$dropdown-shadow};
+	--bs-dropdown-link-hover-bg: #{$background-dark};
 	--bs-dropdown-padding-y: 0;
-	--bs-dropdown-spacer: 20px;
+	--bs-dropdown-spacer: #{$dropdown-offset};
+	box-shadow: var(--bs-dropdown-box-shadow);
 	overflow: hidden;
 
-	// Výška řádku podle tlačítka, ze kterého se nabídka otevřela, jako volby Tom Selectu podle pole
 	.dropdown-item {
-		padding: calc((var(--dropdown-item-height, #{$control-height}) - 20px) / 2) var(--dropdown-item-padding-x, #{$control-padding-x}) !important;
-		font-size: 14px;
-		line-height: 20px;
+		@include dropdown-option(var(--dropdown-item-height, #{$control-height}), var(--dropdown-item-padding-x, #{$control-padding-x}), var(--dropdown-item-font, #{$control-font}), true);
 		cursor: pointer;
 	}
 
@@ -946,11 +967,13 @@ $bottomSubMenuHeight: 45px;
 :where(#{$toolbar-contexts}) :has(> .btn[data-bs-toggle='dropdown']:not(#{$toolbar-exclude})) > .dropdown-menu {
 	--dropdown-item-height: #{$control-height-sm};
 	--dropdown-item-padding-x: #{$control-padding-x-sm};
+	--dropdown-item-font: #{$control-font-sm};
 }
 
 :has(> .btn[data-bs-toggle='dropdown']:is(.btn-xl, .btn-lg)) > .dropdown-menu {
 	--dropdown-item-height: #{$control-height-xl};
 	--dropdown-item-padding-x: #{$control-padding-x-xl};
+	--dropdown-item-font: #{$control-font-xl};
 }
 
 .date-range-input {
@@ -1590,10 +1613,7 @@ body:not(:fullscreen) {
 	}
 
 	.dropdown-menu {
-		border: 0;
-		box-shadow: 0 4px 4px 0 rgba(0, 0, 0, 0.15);
 		min-width: 300px;
-		margin-top: 8px !important;
 
 		> .dropdown-item {
 			display: flex;

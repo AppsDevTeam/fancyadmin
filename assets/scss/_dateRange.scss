@@ -12,10 +12,7 @@
 	z-index: 1070;
 	display: flex;
 	max-width: calc(100vw - 12px);
-	background: $background;
-	border: 1px solid $color-light-gray;
-	border-radius: var(--overlay-radius);
-	box-shadow: 0 12px 32px -12px var(--fa-shadow-color), 0 2px 6px -2px var(--fa-shadow-color);
+	@include dropdown-surface;
 	font-size: 14px;
 	color: $black;
 

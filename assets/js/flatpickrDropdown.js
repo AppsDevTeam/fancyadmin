@@ -20,6 +20,30 @@ function closeOpen() {
 	openInstance?.close();
 }
 
+/**
+ * Svislá poloha plovoucí vrstvy u pole (v souřadnicích okna): pod pole, nad něj, když se dole nevejde
+ * a nahoře ano; když se nevejde nikam, na stranu s víc místem - vrstva nesmí vytéct z okna, jinak
+ * prodlouží stránku a přidá jí posuvník.
+ *
+ * @param {DOMRect} anchorRect
+ * @param {number} height výška vrstvy
+ * @param {number} [gap]
+ * @returns {{top: number, above: boolean, maxHeight: number}} maxHeight = místo na zvolené straně
+ */
+export function placeVertically(anchorRect, height, gap = GAP) {
+	const spaceBelow = window.innerHeight - anchorRect.bottom - 2 * gap;
+	const spaceAbove = anchorRect.top - 2 * gap;
+	const above = height > spaceBelow && (height <= spaceAbove || spaceAbove > spaceBelow);
+	const maxHeight = Math.max(above ? spaceAbove : spaceBelow, 0);
+	const shown = Math.min(height, maxHeight);
+
+	return {
+		top: above ? anchorRect.top - gap - shown : anchorRect.bottom + gap,
+		above,
+		maxHeight,
+	};
+}
+
 document.addEventListener('mousedown', (event) => {
 	// Vlastní select vynechat: jeho handler běží dřív (bublání od elementu k
 	// dokumentu), takže by tenhle zavřel panel ve stejném kliknutí, co ho otevřelo
@@ -57,14 +81,15 @@ export default function attachDropdown(select, container, config = {}) {
 	const position = () => {
 		const containerRect = container.getBoundingClientRect();
 		const buttonRect = select.getBoundingClientRect();
+		panel.style.removeProperty('--dropdown-max-height');
 		const panelRect = panel.getBoundingClientRect();
 
-		// Pod tlačítko; nad něj jen když se dole nevejde a nahoře ano
-		const fitsBelow = buttonRect.bottom + GAP + panelRect.height <= window.innerHeight;
-		const fitsAbove = buttonRect.top - GAP - panelRect.height >= 0;
-		const top = fitsBelow || !fitsAbove
-			? buttonRect.bottom + GAP - containerRect.top
-			: buttonRect.top - GAP - panelRect.height - containerRect.top;
+		// Seznam se dá posouvat, takže místo omezení polohy se zkrátí na místo, které má
+		const placement = placeVertically(buttonRect, panelRect.height);
+		if (panelRect.height > placement.maxHeight) {
+			panel.style.setProperty('--dropdown-max-height', `${Math.floor(placement.maxHeight)}px`);
+		}
+		const top = placement.top - containerRect.top;
 
 		let left = align === 'end'
 			? buttonRect.right - panelRect.width
@@ -108,8 +133,11 @@ export default function attachDropdown(select, container, config = {}) {
 
 		container.appendChild(panel);
 		position();
-		// Dlouhé seznamy (hodiny, roky) otevřít u vybrané hodnoty, ne na začátku
-		selectedOption?.scrollIntoView({ block: 'center' });
+		// Dlouhé seznamy (hodiny, roky) otevřít u vybrané hodnoty, ne na začátku; scrollIntoView ne,
+		// ten by k vystředění posouval i stránku a panely kolem kalendáře
+		if (selectedOption) {
+			panel.scrollTop = selectedOption.offsetTop - (panel.clientHeight - selectedOption.offsetHeight) / 2;
+		}
 
 		openInstance = { select, close };
 	};

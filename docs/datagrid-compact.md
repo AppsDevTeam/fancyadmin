@@ -105,4 +105,11 @@ jako volby Tom Selectu polem: malé tlačítko (`btn-sm`, hlavička a lišta gri
 32 px, výchozí = 40 px, `btn-xl` = 48 px; nabídka bez tlačítka má výchozí stupeň. Výjimkou je menu akcí
 řádku gridu (⋯): tlačítko je v šabloně datagridu `btn-sm`, ale menu má výchozích 40 px (`_datagrid.scss`). Nabídka je vedle tlačítka ve stejném obalu
 (`.dropdown`, `.btn-group`), CSS (`:has()` v `_theme.scss`) jí podle něj nastaví `--dropdown-item-height` a
-`--dropdown-item-padding-x`, písmo položek je 14 px.
+`--dropdown-item-padding-x` a `--dropdown-item-font` (písmo jako pole stejné velikosti: sm 14 px, výchozí a xl
+16 px). Výpočet položky dělá mixin `dropdown-option` v `_variables.scss`, sdílí ho Tom Select, menu i řádek gridu.
+
+Všechny plovoucí vrstvy (seznam Tom Selectu, kalendář flatpickru, výběr období, `.dropdown-menu`) mají stejný
+rámeček a stín (mixin `dropdown-surface`, u `.dropdown-menu` přes proměnné `--bs-dropdown-*`, aby si zvláštní menu
+mohla nastavit vlastní pozadí). Seznam Tom Selectu a kalendář mají od pole mezeru 4 px (`$dropdown-offset`), menu
+z tlačítka 2 px (výchozí `offset` Popperu, okraj by Popper ignoroval a u menu otočeného nahoru by překryl tlačítko). Seznam měsíců a času ve flatpickru patří ke kalendáři,
+proto má jeho výšku a písmo (40 px, 14 px) bez ohledu na velikost pole.
