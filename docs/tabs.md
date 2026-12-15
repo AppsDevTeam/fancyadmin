@@ -88,7 +88,9 @@ Spojená obrysová tlačítka; velikost, písmo a odsazení jsou tlačítkové (
 s gridem (`.header`, za kterou je celostránkový grid) a v liště gridu dostanou stupeň sm samy
 (`$toolbar-contexts` v `_variables.scss`), `-sm` se tam nepíše. Hlavička detailu (karta záznamu,
 jen malé gridy `datagrid-compact`) zůstává ve výchozím stupni; jiná stránka s lištou v hlavičce
-(kalendář) si sm zapne třídou `.header-sm`. Stejně se zmenší zaškrtávátko, radio i přepínač
+(kalendář) si sm zapne třídou `.header-sm`. Hlavička stránky se zalamuje: akce (`.header-actions`),
+které se vedle nadpisu nevejdou, přejdou na další řádek, zarovnané vpravo, pod `md` vlevo pod nadpis.
+Stejně se zmenší zaškrtávátko, radio i přepínač
 (`.form-check`: čtvereček 16 px, popisek 14 px), mimo kontext malou variantu dá třída `.form-check-sm`. Bez JS: položky
 jsou odkazy (`aria-current`) nebo tlačítka (`aria-pressed` si řeší projekt). Položka
 s ikonou má popisek ve `<span>`; pod 992 px zůstane jen ikona, proto `title`.
