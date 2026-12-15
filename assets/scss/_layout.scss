@@ -25,10 +25,13 @@ body:has(.side-panel) .container {
   transition: left .5s ease;
 }
 
+// Akce, které se vedle nadpisu nevejdou, přejdou na další řádek místo přetečení z okna
 .header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 12px 16px;
 }
 
 // Nadpis se záložkami a štítky vlevo — jinak by je space-between v .header rozhodil po šířce
@@ -38,12 +41,21 @@ body:has(.side-panel) .container {
   align-items: center;
   flex-wrap: wrap;
   gap: 16px;
+  min-width: 0;
 }
 
+// Na zalomeném řádku vpravo, pod md vlevo pod nadpisem
 .header-actions {
   display: flex;
   flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
+  margin-left: auto;
+
+  @include media-breakpoint-down(md) {
+    margin-left: 0;
+  }
 
   .btn-icon {
     padding: 0;
