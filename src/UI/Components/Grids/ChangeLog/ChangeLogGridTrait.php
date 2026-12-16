@@ -32,7 +32,9 @@ trait ChangeLogGridTrait
 		$grid->addColumnDateTime('createdAt', 'fcadmin.grids.changeLog.createdAt')
 			->setFilterDateRange();
 
-		$grid->addColumnText('action', 'fcadmin.grids.changeLog.action')
+		// Klíč sloupce není `action`: datagrid dává sloupci třídu `col-<klíč>` a `col-action` patří sloupci
+		// s akcemi řádku (_datagrid.scss: sticky vpravo, `> div` jako inline-flex), panel filtru by pak zůstal otevřený.
+		$grid->addColumnText('changeAction', 'fcadmin.grids.changeLog.action', 'action')
 			->setRenderer(function (ChangeLog $changeLog) {
 				return $this->getTranslator()->translate('fcadmin.grids.changeLog.actions.' . $changeLog->getAction());
 			});
@@ -62,11 +64,11 @@ trait ChangeLogGridTrait
 
 		$this->addSearchFilter($grid, ['objectClass', 'objectId']);
 
-		$grid->addFilterSelect('action', 'fcadmin.grids.changeLog.action', [
+		$grid->addFilterSelect('changeAction', 'fcadmin.grids.changeLog.action', [
 			'create' => $this->getTranslator()->translate('fcadmin.grids.changeLog.actions.create'),
 			'edit' => $this->getTranslator()->translate('fcadmin.grids.changeLog.actions.edit'),
 			'delete' => $this->getTranslator()->translate('fcadmin.grids.changeLog.actions.delete'),
-		])->setPrompt('—');
+		], 'action')->setPrompt('—');
 
 		$grid->addAdvancedFilteredSearch();
 		$grid->addExportExcel('Export', 'change-logs.xlsx');
