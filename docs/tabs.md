@@ -90,6 +90,8 @@ s gridem (`.header`, za kterou je celostránkový grid) a v liště gridu dostan
 jen malé gridy `datagrid-compact`) zůstává ve výchozím stupni; jiná stránka s lištou v hlavičce
 (kalendář) si sm zapne třídou `.header-sm`. Hlavička stránky se zalamuje: akce (`.header-actions`),
 které se vedle nadpisu nevejdou, přejdou na další řádek, zarovnané vpravo, pod `md` vlevo pod nadpis.
+Dlouhý nadpis se zalomí sám (`flex: 1 1 20rem`), akce pod něj přejdou až při užším nadpisu; šipka
+zpět i akce sedí na ose prvního řádku nadpisu (`--header-line`), ne na středu víceřádkového nadpisu.
 Stejně se zmenší zaškrtávátko, radio i přepínač
 (`.form-check`: čtvereček 16 px, popisek 14 px), mimo kontext malou variantu dá třída `.form-check-sm`. Bez JS: položky
 jsou odkazy (`aria-current`) nebo tlačítka (`aria-pressed` si řeší projekt). Položka

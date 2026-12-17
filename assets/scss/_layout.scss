@@ -27,11 +27,20 @@ body:has(.side-panel) .container {
 
 // Akce, které se vedle nadpisu nevejdou, přejdou na další řádek místo přetečení z okna
 .header {
+  // Výška prvního řádku nadpisu (h1 34px × řádkování 1.2): šipka a akce sedí na jeho ose i u víceřádkového nadpisu
+  --header-line: #{34px * 1.2};
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px 16px;
+}
+
+// Dlouhý nadpis se zalomí sám a akce zůstanou vedle něj, pod sebe přejdou až při nadpisu užším než 20rem
+.header > .header-title,
+.header > .header-main {
+  flex: 1 1 20rem;
+  min-width: 0;
 }
 
 // Nadpis se záložkami a štítky vlevo — jinak by je space-between v .header rozhodil po šířce
@@ -51,6 +60,7 @@ body:has(.side-panel) .container {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  min-height: var(--header-line);
   margin-left: auto;
 
   @include media-breakpoint-down(md) {
