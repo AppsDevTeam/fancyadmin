@@ -1,0 +1,57 @@
+@use 'variables' as *;
+
+// Karta (docs/card.md): jeden nadpis a jedna hlavička pro všechny karty, panely a widgety
+
+// Nadpis karty - odlišený řezem a barvou, ikona tlumená s pevnou šířkou
+@mixin card-title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	margin: 0;
+	// Stejně jako subtaby .nav-tabs-sm v hlavičce karty
+	font-size: $control-font-sm;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var(--fa-text-strong, var(--fa-text));
+
+	> i {
+		flex: none;
+		width: 1.15em;
+		text-align: center;
+		color: var(--fa-text-muted);
+	}
+}
+
+.card-title {
+	@include card-title;
+}
+
+// Nadpis s proklikem (titulek vede na celostránkový přehled); podtržení jen pod textem ve spanu, ne pod ikonou
+.card-title-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--primaryColor);
+	text-decoration: none;
+
+	> i {
+		width: 1.15em;
+		text-align: center;
+		color: var(--fa-text-muted);
+	}
+
+	&:hover span {
+		text-decoration: underline;
+	}
+}
+
+// Hlavička karty: nadpis vlevo, filtr nebo akce vpravo
+.card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 12px;
+	margin-bottom: 12px;
+}
