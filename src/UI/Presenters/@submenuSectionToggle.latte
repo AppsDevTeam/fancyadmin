@@ -1,0 +1,8 @@
+{varType ADT\FancyAdmin\Model\Menu\NavbarMenuItem $menuItem}
+{varType ADT\FancyAdmin\Model\Menu\NavbarSubmenuHeading $heading}
+{* Nadpis zavírací podsekce (NavbarSubmenu::setCollapsibleHeadings()) - stav ukládá sideMenu.js signálem do session *}
+<button type="button" class="{$class} submenu-section-toggle" aria-expanded="{$collapsed ? 'false' : 'true'}" data-submenu-section-toggle="{$sectionKey}"
+	data-submenu-section-url="{$presenter->link('toggleSubmenuHeading!', [menuItem: $menuItem->getLabel(), heading: $heading->getLabel()])}">
+	<span class="submenu-section-toggle-label">{_$heading->getLabel()}</span>
+	<i class="fa-solid fa-chevron-down submenu-section-chevron" aria-hidden="true"></i>
+</button>
