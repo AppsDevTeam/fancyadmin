@@ -1278,3 +1278,43 @@ body.menu-wide .user-dropdown {
 .bottom-mobile-menu a {
 	position: relative;
 }
+
+// Naposledy otevřené (NavbarMenuItem::setRecentItems()) a zavírací podsekce (NavbarSubmenu::setCollapsibleHeadings())
+// potřebují nadpisy i v rozbaleném menu, kde se jinak skrývají
+body.menu-wide:not(.menu-collapsed) .side-panel-wide .item.has-submenu .submenu {
+	&.submenu--collapsible .submenu-heading,
+	.submenu-heading--recent {
+		display: block;
+		font-size: 0.7rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--menu-wide-subheading);
+	}
+}
+
+// Nadpis zavírací podsekce je tlačítko - vzhled mu dávají třídy nadpisu, reset proto s nulovou specificitou
+:where(.submenu-section-toggle) {
+	width: 100%;
+	margin: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-transform: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.submenu-section-chevron {
+	float: right;
+	margin-left: 8px;
+	font-size: 0.85em;
+	line-height: inherit;
+	transition: transform 0.15s ease;
+
+	[aria-expanded='false'] > & {
+		transform: rotate(-90deg);
+	}
+}

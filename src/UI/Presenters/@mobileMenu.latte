@@ -30,15 +30,29 @@
     {if $menuItem->getSubmenu()}
         {var ADT\FancyAdmin\Model\Menu\NavbarSubmenu $subMenu = $menuItem->getSubmenu()}
         <div id="submenu-{_$menuItem->getLabel()|webalize}-{$menuItemKey}" n:class="sub-menu, d-sm-none">
-            {foreach $subMenu->getVisibleSubMenuItems($user, $presenter) as $subMenuItem}
-                {if $subMenuItem instanceof ADT\FancyAdmin\Model\Menu\NavbarSubmenuHeading}
-                    <div class="submenu-heading">{_$subMenuItem->getLabel()}</div>
-                {else}
+            {var $recentItems = $navbarMenu->getRecentItems($menuItem, $user, $presenter)}
+            {if $recentItems}
+                <div class="submenu-heading submenu-heading--recent">{_fcadmin.layout.sideMenu.recent}</div>
+                <a n:foreach="$recentItems as $recentItem" href="{$presenter->link($recentItem->getLink(), $recentItem->getLinkArgs())}">
+                    <i class="fa-solid fa-{$recentItem->getFaIcon()}"></i><span>{_$recentItem->getLabel()}</span>
+                </a>
+            {/if}
+            {foreach $subMenu->getVisibleSections($user, $presenter) as $sectionKey => $section}
+                {var $sectionCollapsed = false}
+                {if $section['heading']}
+                    {if $subMenu->isCollapsibleHeadings()}
+                        {do $sectionCollapsed = !$section['current'] && $navbarMenu->isHeadingCollapsed($menuItem, $section['heading'])}
+                        {include '@submenuSectionToggle.latte', menuItem: $menuItem, heading: $section['heading'], sectionKey: $sectionKey, collapsed: $sectionCollapsed, class: 'submenu-heading', presenter: $presenter}
+                    {else}
+                        <div class="submenu-heading">{_$section['heading']->getLabel()}</div>
+                    {/if}
+                {/if}
+                {foreach $section['items'] as $subMenuItem}
                     {var $link = $presenter->link($subMenuItem->getLink(), $subMenuItem->getLinkArgs())}
-                    <a n:if="$subMenuItem->isVisible($user, $presenter)" href="{$link}" n:class="$subMenuItem->isCurrent($presenter) ? active">
+                    <a href="{$link}" n:class="$subMenuItem->isCurrent($presenter) ? active" data-submenu-section="{$sectionKey}" n:attr="hidden: $sectionCollapsed">
                         <i class="fa-solid fa-{$subMenuItem->getFaIcon()}"></i><span>{_$subMenuItem->getLabel()}</span>
                     </a>
-                {/if}
+                {/foreach}
             {/foreach}
         </div>
     {/if}

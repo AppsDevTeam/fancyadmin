@@ -36,12 +36,23 @@
 							<i class="fa-solid fa-chevron-down quickbar-menu-chevron"></i>
 						</button>
 						<div class="quickbar-menu-sub" hidden>
-							{foreach $menuItem->getSubmenu()->getVisibleSubMenuItems($user, $presenter) as $subMenuItem}
-								{if $subMenuItem instanceof ADT\FancyAdmin\Model\Menu\NavbarSubmenuHeading}
-									<div class="quickbar-menu-sub-heading">{_$subMenuItem->getLabel()}</div>
-								{elseif $subMenuItem->isVisible($user, $presenter)}
-									<a href="{$presenter->link($subMenuItem->getLink(), $subMenuItem->getLinkArgs())}" n:class="quickbar-menu-sub-item, $subMenuItem->isCurrent($presenter) ? quickbar-menu-sub-item--active">{_$subMenuItem->getLabel()}</a>
+							{var $recentItems = $navbarMenu->getRecentItems($menuItem, $user, $presenter)}
+							{if $recentItems}
+								<div class="quickbar-menu-sub-heading quickbar-menu-sub-heading--recent">{_fcadmin.layout.sideMenu.recent}</div>
+								<a n:foreach="$recentItems as $recentItem" href="{$presenter->link($recentItem->getLink(), $recentItem->getLinkArgs())}" class="quickbar-menu-sub-item">{_$recentItem->getLabel()}</a>
+							{/if}
+							{var ADT\FancyAdmin\Model\Menu\NavbarSubmenu $subMenu = $menuItem->getSubmenu()}
+							{foreach $subMenu->getVisibleSections($user, $presenter) as $sectionKey => $section}
+								{var $sectionCollapsed = false}
+								{if $section['heading']}
+									{if $subMenu->isCollapsibleHeadings()}
+										{do $sectionCollapsed = !$section['current'] && $navbarMenu->isHeadingCollapsed($menuItem, $section['heading'])}
+										{include '@submenuSectionToggle.latte', menuItem: $menuItem, heading: $section['heading'], sectionKey: $sectionKey, collapsed: $sectionCollapsed, class: 'quickbar-menu-sub-heading', presenter: $presenter}
+									{else}
+										<div class="quickbar-menu-sub-heading">{_$section['heading']->getLabel()}</div>
+									{/if}
 								{/if}
+								<a n:foreach="$section['items'] as $subMenuItem" href="{$presenter->link($subMenuItem->getLink(), $subMenuItem->getLinkArgs())}" n:class="quickbar-menu-sub-item, $subMenuItem->isCurrent($presenter) ? quickbar-menu-sub-item--active" data-submenu-section="{$sectionKey}" n:attr="hidden: $sectionCollapsed">{_$subMenuItem->getLabel()}</a>
 							{/foreach}
 						</div>
 					{else}

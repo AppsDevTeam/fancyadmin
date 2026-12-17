@@ -1044,6 +1044,31 @@ kliknutím a stav si pamatuje `localStorage` (`assets/js/sideMenu.js`). Rozbalen
 zasahuje pod spodní okraj menu (nízké okno), se po animaci samo doroluje do pohledu; když je
 delší než menu, zastaví se s nadpisem nahoře.
 
+Podmenu může mít **naposledy otevřené stránky** a **zavírací podsekce**, obojí je ve výchozím stavu
+vypnuté a zapíná se u položky v kódu. `NavbarMenuItem::setRecentItems(3)` ukáže nahoře v podmenu
+nadpis „Naposledy otevřené“ s posledními třemi navštívenými podpoložkami (bez stránky, na které
+uživatel právě je, jen ty, které smí vidět). `NavbarSubmenu::setCollapsibleHeadings()` udělá
+z nadpisů podmenu (`addHeading()`) tlačítka, kterými se podsekce zavře a otevře; podsekce
+s otevřenou stránkou je otevřená vždy. Obojí funguje v bočním menu (rozbaleném i v popoveru
+sbaleného), v mobilním menu i v menu rychlé lišty a obojí si pamatuje session
+(`NavbarMenuState`, sekce `fancyadmin.navbarMenu`): naposledy otevřené zapisuje
+`AuthPresenterTrait::beforeRender()`, zavření podsekce posílá `sideMenu.js` signálem
+`toggleSubmenuHeading!`. Nadpisy podsekcí, které se v rozbaleném menu jinak skrývají, jsou
+s těmito volbami vidět.
+
+```php
+$menu->addMenuItem((new NavbarMenuItem())
+	->setLabel('Nastavení')
+	->setFaIcon('gear')
+	->setupSubmenuItems(function (NavbarSubmenu $submenu): void {
+		$submenu->setCollapsibleHeadings();
+		$submenu->addHeading('Obchod');
+		$submenu->addMenuItem((new NavbarSubmenuItem())->setLabel('Obecné')->setLink('Settings:default'));
+		// ...
+	})
+	->setRecentItems(3));
+```
+
 Hlavička uživatelského menu ukazuje vedle avataru jméno a e-mail uživatele. Projekt ji může
 nahradit vlastními řádky přes `UserMenu::setHeaderLines()`: první řádek je zvýrazněný titulek,
 ostatní jsou pod ním. Texty se vypisují tak, jak jsou — překlad udělá factory. `null` (výchozí)

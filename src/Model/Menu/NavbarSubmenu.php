@@ -78,6 +78,58 @@ class NavbarSubmenu
 		return $visible;
 	}
 
+	private bool $collapsibleHeadings = false;
+
+	/**
+	 * Podsekce (nadpisy podmenu) jdou kliknutím na nadpis zavřít a otevřít, stav si pamatuje session
+	 * (viz NavbarMenuState). Podsekce s právě otevřenou stránkou je vždy otevřená. Výchozí je vypnuto.
+	 */
+	public function setCollapsibleHeadings(bool $collapsible = true): static
+	{
+		$this->collapsibleHeadings = $collapsible;
+		return $this;
+	}
+
+	public function isCollapsibleHeadings(): bool
+	{
+		return $this->collapsibleHeadings;
+	}
+
+	/**
+	 * Viditelné položky po podsekcích (stejný výběr jako getVisibleSubMenuItems()); položky před prvním
+	 * nadpisem mají nadpis null. `current` = v podsekci je právě otevřená stránka.
+	 *
+	 * @return list<array{heading: ?NavbarSubmenuHeading, items: list<NavbarSubmenuItem>, current: bool}>
+	 */
+	public function getVisibleSections(SecurityUser $user, ?Component $presenter = null): array
+	{
+		$sections = [];
+		$section = null;
+		foreach ($this->getVisibleSubMenuItems($user, $presenter) as $item) {
+			if ($item instanceof NavbarSubmenuHeading) {
+				if ($section !== null) {
+					$sections[] = $section;
+				}
+				$section = ['heading' => $item, 'items' => [], 'current' => false];
+				continue;
+			}
+			$section ??= ['heading' => null, 'items' => [], 'current' => false];
+			$section['items'][] = $item;
+			if ($presenter !== null && $item->isCurrent($presenter)) {
+				$section['current'] = true;
+			}
+		}
+		if ($section !== null) {
+			$sections[] = $section;
+		}
+		return $sections;
+	}
+
+	public function getParent(): NavbarMenuItem
+	{
+		return $this->parent;
+	}
+
 	public function getTitle(): ?string
 	{
 		return $this->title ?? $this->parent->getLabel();

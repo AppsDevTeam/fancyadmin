@@ -14,6 +14,7 @@ use ADT\FancyAdmin\DI\Injects\SecurityUserInject;
 use ADT\FancyAdmin\Model\Entities\File;
 use ADT\FancyAdmin\Model\FileUploadRules;
 use ADT\FancyAdmin\Model\Menu\NavbarMenuFactory;
+use ADT\FancyAdmin\Model\Menu\NavbarMenuState;
 use ADT\FancyAdmin\Model\Menu\UserMenuFactory;
 use ADT\FancyAdmin\UI\Components\Controls\SidePanel\SidePanelControl;
 use ADT\FancyAdmin\UI\Components\Forms\SelectAccount\SelectAccountForm;
@@ -418,11 +419,22 @@ trait AuthPresenterTrait
 		/** @var UserMenuFactory $userMenuFactory */
 		$userMenuFactory = $this->_container->createInstance($userMenuClassName);
 		$module = explode(':', $this->getName())[0];
-		$this->getTemplate()->navbarMenu = $navbarMenuFactory->create()
+		$navbarMenu = $navbarMenuFactory->create()
 			->setLinkGenerator($this->_linkGenerator)
-			->resolveAclResources($module);
+			->resolveAclResources($module)
+			->setState(new NavbarMenuState($this->getSession(NavbarMenuState::SESSION_SECTION)));
+		$navbarMenu->getState()->recordVisit($navbarMenu, $this);
+		$this->getTemplate()->navbarMenu = $navbarMenu;
 		$this->getTemplate()->userMenu = $userMenuFactory->create()->setLinkGenerator($this->_linkGenerator);
 		$this->getTemplate()->summernoteUpload = $this->getPresenter()->link('summernoteUpload!');
+	}
+
+	/** Zavření / otevření podsekce podmenu (NavbarSubmenu::setCollapsibleHeadings()), volá sideMenu.js. */
+	public function handleToggleSubmenuHeading(string $menuItem, string $heading, bool $collapsed = false): void
+	{
+		(new NavbarMenuState($this->getSession(NavbarMenuState::SESSION_SECTION)))
+			->setHeadingCollapsed($menuItem, $heading, $collapsed);
+		$this->sendPayload();
 	}
 
 	/**
