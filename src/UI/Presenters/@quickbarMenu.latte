@@ -21,9 +21,12 @@
 		{foreach $navbarMenu->getGroups() as $group}
 			<div n:if="$group['heading']" class="quickbar-menu-heading">{_$group['heading']->getLabel()}</div>
 			{foreach $group['items'] as $menuItem}
-				{if $menuItem->getLink()}
+				{* Jediná viditelná podpoložka = přímý odkaz položky (NavbarMenuItem::getSingleSubmenuItem()) *}
+				{var $single = $menuItem->getSingleSubmenuItem($user, $presenter)}
+				{if $menuItem->getLink() || $single}
+					{var $target = $single ?? $menuItem}
 					{var $badge = $menuItem->getBadge($presenter)}
-					<a n:if="$menuItem->isVisible($user, $presenter)" href="{$presenter->link($menuItem->getLink(), $menuItem->getLinkArgs())}" n:class="quickbar-menu-item, $menuItem->isCurrent($presenter) ? quickbar-menu-item--active" n:attr="$menuItem->getLinkAttributes()">
+					<a n:if="$menuItem->isVisible($user, $presenter)" href="{$presenter->link($target->getLink(), $target->getLinkArgs())}" n:class="quickbar-menu-item, $menuItem->isCurrent($presenter) ? quickbar-menu-item--active" n:attr="$menuItem->getLinkAttributes()">
 						{$menuItem->getIconHtml()}
 						<span class="quickbar-menu-label">{_$menuItem->getLabel()}</span>
 						<span n:if="$badge !== null" n:class="menu-item-badge, $badge === true ? menu-item-badge--dot">{if $badge !== true}{$badge}{/if}</span>

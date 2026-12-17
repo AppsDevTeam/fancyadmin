@@ -5,9 +5,12 @@
         {continueIf !$menuItem->isVisible($user, $presenter)}
 
         <div class="col">
-            {if $menuItem->getLink()}
+            {* Jediná viditelná podpoložka = přímý odkaz položky (NavbarMenuItem::getSingleSubmenuItem()) *}
+            {var $single = $menuItem->getSingleSubmenuItem($user, $presenter)}
+            {if $menuItem->getLink() || $single}
+                {var $target = $single ?? $menuItem}
                 {var $badge = $menuItem->getBadge($presenter)}
-                <a href="{$presenter->link($menuItem->getLink(), $menuItem->getLinkArgs())}" n:class="$menuItem->isCurrent($presenter) ? active" n:attr="$menuItem->getLinkAttributes()">
+                <a href="{$presenter->link($target->getLink(), $target->getLinkArgs())}" n:class="$menuItem->isCurrent($presenter) ? active" n:attr="$menuItem->getLinkAttributes()">
                     {$menuItem->getIconHtml()}
                     <span>{_$menuItem->getLabel()}</span>
                     <span n:if="$badge !== null" n:class="menu-item-badge, $badge === true ? menu-item-badge--dot">{if $badge !== true}{$badge}{/if}</span>
@@ -27,7 +30,7 @@
 
 
 {foreach $navbarMenu->getMenuItems() as $menuItemKey => $menuItem}
-    {if $menuItem->getSubmenu()}
+    {if $menuItem->getSubmenu() && !$menuItem->getSingleSubmenuItem($user, $presenter)}
         {var ADT\FancyAdmin\Model\Menu\NavbarSubmenu $subMenu = $menuItem->getSubmenu()}
         <div id="submenu-{_$menuItem->getLabel()|webalize}-{$menuItemKey}" n:class="sub-menu, d-sm-none">
             {var $recentItems = $navbarMenu->getRecentItems($menuItem, $user, $presenter)}

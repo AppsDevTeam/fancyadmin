@@ -122,6 +122,25 @@ class NavbarMenuItem
 		return $this->condition === null || ($this->condition)($user, $presenter);
 	}
 
+	/**
+	 * Jediná podpoložka, kterou uživatel vidí, když položka nemá vlastní odkaz. Menu ji vykreslí jako přímý
+	 * odkaz s popiskem a ikonou položky (rozbalovat podmenu s jednou volbou nemá smysl) - typicky skupina,
+	 * ze které ACL nebo setCondition() nechaly jednu položku, nebo Administrace jen s Profily.
+	 */
+	public function getSingleSubmenuItem(SecurityUser $user, ?Component $presenter = null): ?NavbarSubmenuItem
+	{
+		if ($this->getLink() || !$this->getSubmenu() || !$this->isVisible($user, $presenter)) {
+			return null;
+		}
+
+		$items = array_values(array_filter(
+			$this->getSubmenu()->getVisibleSubMenuItems($user, $presenter),
+			fn($item) => !$item instanceof NavbarSubmenuHeading,
+		));
+
+		return count($items) === 1 ? $items[0] : null;
+	}
+
 	public function isEnabledSubmenu(SecurityUser $user, Component $presenter): bool
 	{
 		if ($this->getAclResource()) {

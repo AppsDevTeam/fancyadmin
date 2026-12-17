@@ -2,8 +2,11 @@
 
 {define renderMenuItem, $menuItem, $presenter, $user}
     {varType ADT\FancyAdmin\Model\Menu\NavbarMenuItem $menuItem}
-    {if $menuItem->getLink()}
-        {var $link = $presenter->link($menuItem->getLink(), $menuItem->getLinkArgs())}
+    {* Jediná viditelná podpoložka = přímý odkaz položky (NavbarMenuItem::getSingleSubmenuItem()) *}
+    {var $single = $menuItem->getSingleSubmenuItem($user, $presenter)}
+    {if $menuItem->getLink() || $single}
+        {var $target = $single ?? $menuItem}
+        {var $link = $presenter->link($target->getLink(), $target->getLinkArgs())}
         {* štítek (setBadge) u ikony - vidět i ve sbaleném menu; další atributy odkazu (setLinkAttributes) *}
         {var $badge = $menuItem->getBadge($presenter)}
         <a n:if="$menuItem->isVisible($user, $presenter)" href="{$link}" n:class="item, $menuItem->isCurrent($presenter) ? active" n:attr="$menuItem->getLinkAttributes()">
