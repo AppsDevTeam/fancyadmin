@@ -2,7 +2,9 @@
 
 namespace ADT\FancyAdmin\Model\Menu;
 
+use ADT\FancyAdmin\Model\Security\SecurityUser;
 use Nette\Application\LinkGenerator;
+use Nette\Application\UI\Component;
 
 class NavbarMenu
 {
@@ -13,6 +15,8 @@ class NavbarMenu
 	protected array $items = [];
 
 	protected LinkGenerator $linkGenerator;
+
+	protected ?NavbarMenuState $state = null;
 
 	public function addMenuItem(NavbarMenuItem $menuItem): self
 	{
@@ -68,6 +72,23 @@ class NavbarMenu
 		return $groups;
 	}
 
+	public function setState(?NavbarMenuState $state): self
+	{
+		$this->state = $state;
+		return $this;
+	}
+
+	/** @return list<NavbarSubmenuItem> bez stavu (menu mimo požadavek) prázdné */
+	public function getRecentItems(NavbarMenuItem $menuItem, SecurityUser $user, Component $presenter): array
+	{
+		return $this->state?->getRecentItems($menuItem, $user, $presenter) ?? [];
+	}
+
+	public function isHeadingCollapsed(NavbarMenuItem $menuItem, NavbarSubmenuHeading $heading): bool
+	{
+		return $menuItem->getSubmenu()?->isCollapsibleHeadings()
+			&& $this->state?->isHeadingCollapsed($menuItem, $heading);
+	}
 
 	public function setLinkGenerator(LinkGenerator $linkGenerator): self
 	{

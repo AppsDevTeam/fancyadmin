@@ -20,17 +20,32 @@
             </span>
             {if $menuItem->getSubmenu()}
                 {var ADT\FancyAdmin\Model\Menu\NavbarSubmenu $subMenu = $menuItem->getSubmenu()}
-                <div class="submenu">
-                    {foreach $subMenu->getVisibleSubMenuItems($user, $presenter) as $subMenuItem}
-                        {if $subMenuItem instanceof ADT\FancyAdmin\Model\Menu\NavbarSubmenuHeading}
-                            <div class="submenu-heading">{_$subMenuItem->getLabel()}</div>
-                        {else}
+                <div n:class="submenu, $subMenu->isCollapsibleHeadings() ? submenu--collapsible">
+                    {* Naposledy otevřené (NavbarMenuItem::setRecentItems()) - kopie podpoložek, nesvítí *}
+                    {var $recentItems = $navbarMenu->getRecentItems($menuItem, $user, $presenter)}
+                    {if $recentItems}
+                        <div class="submenu-heading submenu-heading--recent">{_fcadmin.layout.sideMenu.recent}</div>
+                        <a n:foreach="$recentItems as $recentItem" class="item item--recent" href="{$presenter->link($recentItem->getLink(), $recentItem->getLinkArgs())}">
+                            <div class="item-title">{_$recentItem->getLabel()}</div>
+                        </a>
+                    {/if}
+                    {foreach $subMenu->getVisibleSections($user, $presenter) as $sectionKey => $section}
+                        {var $sectionCollapsed = false}
+                        {if $section['heading']}
+                            {if $subMenu->isCollapsibleHeadings()}
+                                {do $sectionCollapsed = !$section['current'] && $navbarMenu->isHeadingCollapsed($menuItem, $section['heading'])}
+                                {include '@submenuSectionToggle.latte', menuItem: $menuItem, heading: $section['heading'], sectionKey: $sectionKey, collapsed: $sectionCollapsed, class: 'submenu-heading', presenter: $presenter}
+                            {else}
+                                <div class="submenu-heading">{_$section['heading']->getLabel()}</div>
+                            {/if}
+                        {/if}
+                        {foreach $section['items'] as $subMenuItem}
                             {var $link = $presenter->link($subMenuItem->getLink(), $subMenuItem->getLinkArgs())}
                             {* Podpoložky jsou bez ikonek - stačí jim odsazení pod rodičem *}
-                            <a n:if="$subMenuItem->isVisible($user, $presenter)" n:class="item, $subMenuItem->isCurrent($presenter) ? active" href="{$link}">
+                            <a n:class="item, $subMenuItem->isCurrent($presenter) ? active" href="{$link}" data-submenu-section="{$sectionKey}" n:attr="hidden: $sectionCollapsed">
                                 <div class="item-title">{_$subMenuItem->getLabel()}</div>
                             </a>
-                        {/if}
+                        {/foreach}
                     {/foreach}
                 </div>
             {/if}

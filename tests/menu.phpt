@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use ADT\FancyAdmin\Model\Menu\NavbarMenu;
 use ADT\FancyAdmin\Model\Menu\NavbarMenuItem;
+use ADT\FancyAdmin\Model\Menu\NavbarMenuState;
 use ADT\FancyAdmin\Model\Menu\NavbarSubmenu;
 use ADT\FancyAdmin\Model\Menu\NavbarSubmenuHeading;
 use ADT\FancyAdmin\Model\Menu\NavbarSubmenuItem;
@@ -12,6 +13,7 @@ use ADT\FancyAdmin\Model\Menu\UserMenu;
 use ADT\FancyAdmin\Model\Menu\UserMenuItem;
 use ADT\FancyAdmin\Tests\Fixtures\TestComponent;
 use ADT\FancyAdmin\Tests\Fixtures\TestSecurityUser;
+use ADT\FancyAdmin\Tests\Fixtures\TestSession;
 use Nette\Security\Resource;
 use Tester\Assert;
 
@@ -432,4 +434,94 @@ test('cele SVG se vlozi, jak je, a null vrati Font Awesome', function () {
 	$item = (new NavbarMenuItem())->setFaIcon('house')->setSvgIcon($svg);
 	Assert::same($svg, (string) $item->getIconHtml());
 	Assert::same('<i class="fa-solid fa-house"></i>', (string) $item->setSvgIcon(null)->getIconHtml());
+});
+
+function createSettingsMenu(): NavbarMenu
+{
+	$menu = new NavbarMenu();
+	$menu->addMenuItem(
+		new NavbarMenuItem()
+			->setLabel('Nastavení')
+			->setupSubmenuItems(function (NavbarSubmenu $submenu) {
+				$submenu->addHeading('Obchod');
+				$submenu->addMenuItem(new NavbarSubmenuItem()->setExactLink()->setLabel('Obecné')->setLink('Settings:default'));
+				$submenu->addMenuItem(new NavbarSubmenuItem()->setExactLink()->setLabel('SEO')->setLink('Settings:seo'));
+				$submenu->addHeading('Katalog');
+				$submenu->addMenuItem(new NavbarSubmenuItem()->setExactLink()->setLabel('Produkty')->setLink('Settings:product'));
+				$submenu->addMenuItem(new NavbarSubmenuItem()->setExactLink()->setLabel('Kategorie')->setLink('Settings:category'));
+				$submenu->addMenuItem(new NavbarSubmenuItem()->setExactLink()->setLabel('Parametry')->setLink('Settings:parameter')->setAclResource(new StringResource('parameters')));
+			})
+	);
+	return $menu;
+}
+
+test('naposledy otevřené a zavírací podsekce jsou ve výchozím stavu vypnuté', function () {
+	$menu = createSettingsMenu();
+	$item = $menu->getMenuItems()[0];
+	$session = new TestSession();
+	$state = new NavbarMenuState($session->getSection(NavbarMenuState::SESSION_SECTION));
+	$menu->setState($state);
+
+	$state->recordVisit($menu, new TestComponent(['Settings:seo']));
+
+	Assert::same(0, $item->getRecentItemsLimit());
+	Assert::false($item->getSubmenu()->isCollapsibleHeadings());
+	Assert::same([], $session->data[NavbarMenuState::SESSION_SECTION], 'nic se nezapisuje do session');
+	Assert::same([], $menu->getRecentItems($item, new TestSecurityUser(isAdmin: true), new TestComponent(['Settings:default'])));
+
+	$state->setHeadingCollapsed('Nastavení', 'Obchod', true);
+	Assert::false($menu->isHeadingCollapsed($item, new NavbarSubmenuHeading('Obchod')), 'bez setCollapsibleHeadings() se stav nepoužije');
+});
+
+test('naposledy otevřené: nejnovější první, bez aktuální stránky, nejvýš limit, jen viditelné', function () {
+	$menu = createSettingsMenu();
+	$item = $menu->getMenuItems()[0]->setRecentItems(2);
+	$state = new NavbarMenuState(new TestSession()->getSection(NavbarMenuState::SESSION_SECTION));
+	$menu->setState($state);
+	$labels = fn(array $items) => array_map(fn($i) => $i->getLabel(), $items);
+	$admin = new TestSecurityUser(isAdmin: true);
+
+	foreach (['Settings:default', 'Settings:seo', 'Settings:parameter', 'Settings:product', 'Settings:seo'] as $link) {
+		$state->recordVisit($menu, new TestComponent([$link]));
+	}
+
+	Assert::same(['Produkty', 'Parametry'], $labels($menu->getRecentItems($item, $admin, new TestComponent(['Settings:seo']))));
+	Assert::same(['SEO', 'Produkty'], $labels($menu->getRecentItems($item, $admin, new TestComponent(['Settings:category']))));
+	Assert::same(['SEO', 'Produkty'], $labels($menu->getRecentItems($item, new TestSecurityUser(), new TestComponent(['Settings:category']))));
+	Assert::same(['Produkty'], $labels($menu->getRecentItems($item, new TestSecurityUser(), new TestComponent(['Settings:seo']))), 'Parametry uživatel bez práva nevidí');
+
+	// Stránka mimo podmenu seznam nemění
+	$state->recordVisit($menu, new TestComponent(['Orders:default']));
+	Assert::same(['SEO', 'Produkty'], $labels($menu->getRecentItems($item, $admin, new TestComponent(['Orders:default']))));
+});
+
+test('podsekce: rozdělení viditelných položek a zavírání přes session', function () {
+	$menu = createSettingsMenu();
+	$item = $menu->getMenuItems()[0];
+	$item->getSubmenu()->setCollapsibleHeadings();
+	$state = new NavbarMenuState(new TestSession()->getSection(NavbarMenuState::SESSION_SECTION));
+	$menu->setState($state);
+
+	$sections = $item->getSubmenu()->getVisibleSections(new TestSecurityUser(), new TestComponent(['Settings:product']));
+	Assert::same(['Obchod', 'Katalog'], array_map(fn($s) => $s['heading']->getLabel(), $sections));
+	Assert::same(['Produkty', 'Kategorie'], array_map(fn($i) => $i->getLabel(), $sections[1]['items']));
+	Assert::same([false, true], array_column($sections, 'current'));
+
+	$catalog = $sections[1]['heading'];
+	Assert::false($menu->isHeadingCollapsed($item, $catalog));
+	$state->setHeadingCollapsed('Nastavení', 'Katalog', true);
+	Assert::true($menu->isHeadingCollapsed($item, $catalog));
+	Assert::false($menu->isHeadingCollapsed($item, $sections[0]['heading']));
+	$state->setHeadingCollapsed('Nastavení', 'Katalog', false);
+	Assert::false($menu->isHeadingCollapsed($item, $catalog));
+});
+
+test('zavřených podsekcí si session pamatuje nejvýš 100', function () {
+	$session = new TestSession();
+	$state = new NavbarMenuState($session->getSection(NavbarMenuState::SESSION_SECTION));
+	for ($i = 0; $i < 150; $i++) {
+		$state->setHeadingCollapsed('Nastavení', 'Sekce ' . $i, true);
+	}
+
+	Assert::count(100, $session->data[NavbarMenuState::SESSION_SECTION]['collapsed']['Nastavení']);
 });

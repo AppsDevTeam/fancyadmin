@@ -22,6 +22,7 @@ class NavbarMenuItem
 	protected array $linkArgs = [];
 	protected ?Resource $resource = null;
 	protected ?\Closure $condition = null;
+	protected int $recentItemsLimit = 0;
 
 	/** @var \Closure(?Component): (bool|int|string|null)|bool|int|string|null */
 	protected \Closure|bool|int|string|null $badge = null;
@@ -173,6 +174,21 @@ class NavbarMenuItem
 	{
 		$this->linkArgs = $linkArgs;
 		return $this;
+	}
+
+	/**
+	 * Nahoře v podmenu ukáže naposledy otevřené podpoložky (pamatuje si je session, viz NavbarMenuState),
+	 * stránka, na které uživatel právě je, mezi nimi není. 0 = vypnuto (výchozí).
+	 */
+	public function setRecentItems(int $limit = 3): self
+	{
+		$this->recentItemsLimit = max(0, $limit);
+		return $this;
+	}
+
+	public function getRecentItemsLimit(): int
+	{
+		return $this->recentItemsLimit;
 	}
 
 	public function setupSubmenuItems(callable $setupSubmenuItem): self

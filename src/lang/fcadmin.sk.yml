@@ -220,6 +220,7 @@ layout:
   sideMenu:
     collapse: Zbaliť
     expand: Rozbaliť
+    recent: Naposledy otvorené
     user:
       logout: Odhlásiť sa
       darkMode: Tmavý režim
