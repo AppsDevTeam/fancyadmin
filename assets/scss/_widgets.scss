@@ -1,4 +1,5 @@
 @use 'variables' as *;
+@use 'card';
 
 // Widgety (docs/widgets.md): mřížka widgetů, pod lg nejvýš 2 sloupce, pod md jeden.
 // Jen proměnné --fa-* / --primaryColor - světlý i tmavý režim. Staré .dashboard-card v _theme.scss zůstávají.
@@ -160,11 +161,9 @@
 	}
 }
 
+
 .fa-widget-title {
-	margin: 0;
-	font-size: 1rem;
-	font-weight: 600;
-	color: var(--fa-heading, var(--fa-text));
+	@include card.card-title;
 }
 
 // Otazník s popisem widgetu vpravo v hlavičce, za výběrem období
