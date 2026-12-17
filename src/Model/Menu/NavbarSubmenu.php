@@ -125,11 +125,6 @@ class NavbarSubmenu
 		return $sections;
 	}
 
-	public function getParent(): NavbarMenuItem
-	{
-		return $this->parent;
-	}
-
 	public function getTitle(): ?string
 	{
 		return $this->title ?? $this->parent->getLabel();

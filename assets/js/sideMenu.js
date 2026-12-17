@@ -352,9 +352,8 @@ document.addEventListener('mouseout', function (event) {
 	}
 });
 
-// Zavírací podsekce podmenu (NavbarSubmenu::setCollapsibleHeadings()): položky se přepnou hned ve všech
-// kopiích menu (boční, mobilní, rychlá lišta) a stav jde signálem do session, další stránku pak server
-// vykreslí stejně. Na odpověď se nečeká - nepovedený zápis jen znamená, že se podsekce příště otevře.
+// Zavírací podsekce (NavbarSubmenu::setCollapsibleHeadings()): přepne se hned ve všech kopiích menu
+// (boční, mobilní, rychlá lišta), stav jde signálem do session, aby ji server vykreslil stejně.
 $(document).on('click', '[data-submenu-section-toggle]', function (e) {
 	e.preventDefault();
 	e.stopPropagation();
@@ -374,7 +373,7 @@ $(document).on('click', '[data-submenu-section-toggle]', function (e) {
 
 	const url = new URL(this.dataset.submenuSectionUrl, window.location.href);
 	url.searchParams.set('collapsed', collapse ? '1' : '0');
-	fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).catch(() => {});
+	fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
 });
 
 $(function () {

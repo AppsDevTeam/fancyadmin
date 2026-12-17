@@ -78,11 +78,6 @@ class NavbarMenu
 		return $this;
 	}
 
-	public function getState(): ?NavbarMenuState
-	{
-		return $this->state;
-	}
-
 	/** @return list<NavbarSubmenuItem> bez stavu (menu mimo požadavek) prázdné */
 	public function getRecentItems(NavbarMenuItem $menuItem, SecurityUser $user, Component $presenter): array
 	{

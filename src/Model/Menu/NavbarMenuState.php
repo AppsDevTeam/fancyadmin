@@ -35,11 +35,10 @@ class NavbarMenuState
 
 			foreach ($menuItem->getSubmenu()->getSubMenuItems() as $item) {
 				if ($item instanceof NavbarSubmenuItem && $item->isCurrent($presenter)) {
+					$id = self::getItemId($item);
 					$recent = $this->session->get('recent') ?? [];
-					$ids = array_values(array_diff($recent[$menuItem->getLabel()] ?? [], [self::getItemId($item)]));
-					array_unshift($ids, self::getItemId($item));
 					// O jednu víc, než se zobrazuje - aktuální stránka se v seznamu nevypisuje
-					$recent[$menuItem->getLabel()] = array_slice($ids, 0, $limit + 1);
+					$recent[$menuItem->getLabel()] = array_slice([$id, ...array_diff($recent[$menuItem->getLabel()] ?? [], [$id])], 0, $limit + 1);
 					$this->session->set('recent', $recent);
 					break;
 				}

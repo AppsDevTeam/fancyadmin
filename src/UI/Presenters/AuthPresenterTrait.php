@@ -419,11 +419,12 @@ trait AuthPresenterTrait
 		/** @var UserMenuFactory $userMenuFactory */
 		$userMenuFactory = $this->_container->createInstance($userMenuClassName);
 		$module = explode(':', $this->getName())[0];
+		$menuState = new NavbarMenuState($this->getSession(NavbarMenuState::SESSION_SECTION));
 		$navbarMenu = $navbarMenuFactory->create()
 			->setLinkGenerator($this->_linkGenerator)
 			->resolveAclResources($module)
-			->setState(new NavbarMenuState($this->getSession(NavbarMenuState::SESSION_SECTION)));
-		$navbarMenu->getState()->recordVisit($navbarMenu, $this);
+			->setState($menuState);
+		$menuState->recordVisit($navbarMenu, $this);
 		$this->getTemplate()->navbarMenu = $navbarMenu;
 		$this->getTemplate()->userMenu = $userMenuFactory->create()->setLinkGenerator($this->_linkGenerator);
 		$this->getTemplate()->summernoteUpload = $this->getPresenter()->link('summernoteUpload!');

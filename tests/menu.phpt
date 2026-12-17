@@ -436,7 +436,6 @@ test('cele SVG se vlozi, jak je, a null vrati Font Awesome', function () {
 	Assert::same('<i class="fa-solid fa-house"></i>', (string) $item->setSvgIcon(null)->getIconHtml());
 });
 
-
 function createSettingsMenu(): NavbarMenu
 {
 	$menu = new NavbarMenu();
@@ -456,7 +455,6 @@ function createSettingsMenu(): NavbarMenu
 	return $menu;
 }
 
-
 test('naposledy otevřené a zavírací podsekce jsou ve výchozím stavu vypnuté', function () {
 	$menu = createSettingsMenu();
 	$item = $menu->getMenuItems()[0];
@@ -474,7 +472,6 @@ test('naposledy otevřené a zavírací podsekce jsou ve výchozím stavu vypnut
 	$state->setHeadingCollapsed('Nastavení', 'Obchod', true);
 	Assert::false($menu->isHeadingCollapsed($item, new NavbarSubmenuHeading('Obchod')), 'bez setCollapsibleHeadings() se stav nepoužije');
 });
-
 
 test('naposledy otevřené: nejnovější první, bez aktuální stránky, nejvýš limit, jen viditelné', function () {
 	$menu = createSettingsMenu();
@@ -498,7 +495,6 @@ test('naposledy otevřené: nejnovější první, bez aktuální stránky, nejv�
 	Assert::same(['SEO', 'Produkty'], $labels($menu->getRecentItems($item, $admin, new TestComponent(['Orders:default']))));
 });
 
-
 test('podsekce: rozdělení viditelných položek a zavírání přes session', function () {
 	$menu = createSettingsMenu();
 	$item = $menu->getMenuItems()[0];
@@ -519,7 +515,6 @@ test('podsekce: rozdělení viditelných položek a zavírání přes session', 
 	$state->setHeadingCollapsed('Nastavení', 'Katalog', false);
 	Assert::false($menu->isHeadingCollapsed($item, $catalog));
 });
-
 
 test('zavřených podsekcí si session pamatuje nejvýš 100', function () {
 	$session = new TestSession();
