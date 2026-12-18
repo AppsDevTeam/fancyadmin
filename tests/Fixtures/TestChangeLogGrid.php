@@ -19,6 +19,8 @@ final class TestChangeLogGrid
 		ChangeLogGridTrait::initGrid as private traitInitGrid;
 	}
 
+	public bool $withoutIsActiveColumn = false;
+
 	/** @param list<string> $maskedProperties */
 	public function __construct(
 		private readonly Translator $translator,
