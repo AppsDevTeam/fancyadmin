@@ -3986,7 +3986,9 @@ pod 400 px je lišta přes celou šířku a tlačítka se dělí rovným dílem.
 od krajů, AI na celou plochu na mobilu není.
 
 **Místo pod lištou** - `.container-main` má dole rezervu, aby lišta nepřekryla konec stránky; flash zprávy jsou nad lištou,
-vodorovná lišta gridu (`.table-bottom-scroll`) pod ní u spodní hrany okna. Sticky `bottom` se měří od rezervy, proto ji odečítá.
+vodorovná lišta gridu (`.table-bottom-scroll`) pod ní u spodní hrany okna. S bočním menu scrolluje `.container-main` a sticky `bottom`
+se měří od jeho rezervy, proto ji odečítá; bez bočního menu scrolluje celá stránka a rezerva se neodečítá. Lišta má barvy
+`--fa-text-faint` (pod myší `--fa-text-muted`) na `--fa-border`, ve Firefoxu přes `scrollbar-color`.
 
 **Linky panelů** pod hlavičkou a nad patičkou se ukážou, jen když je obsah posunutý pod hlavičku
 nebo pod patičkou ještě pokračuje (třídy `quickbar-panel--scrolled` / `--more`, jako boční panel).

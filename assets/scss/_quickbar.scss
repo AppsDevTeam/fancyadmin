@@ -47,7 +47,9 @@ body {
 	$reserve: calc(var(--quickbar-bottom) + var(--quickbar-height) + 16px);
 
 	// Rezerva, aby lišta nepřekryla konec stránky („Načíst další"); konec obsahu 16 px nad lištou
-	body:has(#{$bar}) .container-main {
+	// Druhý selektor přebije padding .container-main s bočním menu z _theme.scss (vyšší specifičnost)
+	body:has(#{$bar}) .container-main,
+	body:has(#{$bar}):has(.side-panel .menu) .container-main {
 		padding-bottom: $reserve;
 	}
 
@@ -56,8 +58,13 @@ body {
 		bottom: var(--quickbar-panel-bottom);
 	}
 
-	// Vodorovný scroll gridu pod lištu, ne za ni: 9 px vysoký a 5 px mezera; sticky měří od rezervy, proto ji odečítá
+	// Vodorovný scroll gridu pod lištu, ne za ni: 9 px vysoký a 5 px mezera
 	body:has(#{$bar}) .table-bottom-scroll {
+		bottom: calc(var(--quickbar-bottom) - 14px);
+	}
+
+	// S bočním menu scrolluje .container-main a sticky měří od jeho rezervy, proto ji odečítá
+	body:has(#{$bar}):has(.side-panel .menu) .table-bottom-scroll {
 		bottom: calc(var(--quickbar-bottom) - 14px - #{$reserve});
 	}
 }
