@@ -36,3 +36,22 @@ public function handleEditCountry(int $id): void
 - Nadpis panelu je `label` z definice, jinak `getName()` záznamu (`Identifier::__toString()` vrací ID).
 - Velikost: `size: SidePanelSize::Large` pro široké formuláře.
 - Signály běží na akci seznamu, práva hlídá ona.
+
+## Práva panelu
+
+Formulář panelu se odesílá signálem komponenty (`<x>SidePanel-form-submit`) a Nette u něj ověří jen právo akce,
+ne `#[SecurityCheckAttribute]` signálu presenteru, kterým se panel otevírá. `AuthPresenterTrait` proto při signálu
+do panelu ověří i ten otevírací signál:
+
+- s `editId` (úprava záznamu) atributy `handleEdit<X>()`, bez něj (nový záznam) `handleNew<X>()`; u výchozího panelu
+  `sidePanel` traitu `SidePanel` jsou to `handleEdit()` a `handleNew()`,
+- metoda, která neexistuje, nic nevyžaduje (nový záznam v `SidePanels` otevírá `handleSidePanelNew()`, ten hlídá
+  `allowNew`).
+
+Panel, který otevírá signál s jiným názvem, si právo označí atributem na své `createComponent` metodě. Atribut
+platí místo automatické kontroly a komponentu vytvoří jen uživatel s tím právem:
+
+```php
+#[SecurityCheckAttribute(AclResourceNameEnum::TASKS)]
+public function createComponentTaskFormSidePanel(SidePanelControlFactory $factory): SidePanelControl
+```
