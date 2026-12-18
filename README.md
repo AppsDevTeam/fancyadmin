@@ -1308,7 +1308,7 @@ obecná hláška projektu o selhaném požadavku (posluchač `error`) ji má vyn
 
 Projekt odebere z `package.json` `nette.ajax.js` a `adt-nette-ajax`.
 
-### Bez jQuery (fancyadmin 3)
+### Bez jQuery (od 2.15)
 
 Fancyadmin jQuery nepotřebuje, nemá ho v závislostech a nenastavuje `window.$` ani `window.jQuery`.
 Pomocné funkce místo jQuery jsou v `@fancyadmin/js/dom`: `delegate(type, selector, (e, element) => …)` místo
@@ -1316,7 +1316,7 @@ Pomocné funkce místo jQuery jsou v `@fancyadmin/js/dom`: `delegate(type, selec
 a `onDomReady(fn)` místo `$(fn)`. Bootstrap 5 posílá nativní události (`show.bs.modal` …), jeho jQuery rozhraní
 (`$(el).modal('show')`) bez jQuery není - `Modal.getOrCreateInstance(el).show()` z `bootstrap`.
 
-**Přechod z fancyadminu 2:**
+**Přechod ze starší verze (2.14 a dřív):**
 
 - Projekt, jehož vlastní JS jQuery používá (i jako globální `$` bez importu), si ho přidá do `package.json`
   a vystaví sám, než se načtou jeho jQuery pluginy:
