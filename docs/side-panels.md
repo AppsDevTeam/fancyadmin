@@ -18,6 +18,7 @@ protected function getSidePanels(): array
 	];
 }
 
+#[SecurityCheckSignalAttribute('editCountry', newSignal: 'sidePanelNew')]
 public function createComponentCountrySidePanel(): SidePanelControl
 {
 	return $this->createSidePanel('country');
@@ -40,18 +41,16 @@ public function handleEditCountry(int $id): void
 ## Práva panelu
 
 Formulář panelu se odesílá signálem komponenty (`<x>SidePanel-form-submit`) a Nette u něj ověří jen právo akce,
-ne `#[SecurityCheckAttribute]` signálu presenteru, kterým se panel otevírá. `AuthPresenterTrait` proto při signálu
-do panelu ověří i ten otevírací signál:
+ne `#[SecurityCheckAttribute]` signálu presenteru, kterým se panel otevírá. Proto musí mít každý panel (komponenta
+`sidePanel`, `…SidePanel` nebo `createComponent` vracející `SidePanelControl`) na své `createComponent` metodě
+jeden z atributů, jinak `AuthPresenterTrait` vyhodí `LogicException`:
 
-- s `editId` (úprava záznamu) atributy `handleEdit<X>()`, bez něj (nový záznam) `handleNew<X>()`; u výchozího panelu
-  `sidePanel` traitu `SidePanel` jsou to `handleEdit()` a `handleNew()`,
-- metoda, která neexistuje, nic nevyžaduje (nový záznam v `SidePanels` otevírá `handleSidePanelNew()`, ten hlídá
-  `allowNew`).
+- `#[SecurityCheckSignalAttribute('editCountry', newSignal: 'sidePanelNew')]` - panel má právo signálu, kterým se
+  otevírá. Při signálu do panelu ověří atributy `handleEditCountry()`, bez `editId` (nový záznam)
+  `handleSidePanelNew()`. Bez `newSignal` platí pro nový záznam stejný signál. Signál, který neexistuje, panel
+  neotevře, a tak je odeslání formuláře 403. Výchozí panel traitu `SidePanel` ho má s `edit` / `new`.
+- `#[SecurityCheckAttribute(AclResourceNameEnum::TASKS)]` - vlastní právo; komponentu vytvoří jen uživatel s ním.
+- `#[NoSecurityCheckAttribute]` - panel nepotřebuje víc než právo stránky, případně si ho ověří sám.
 
-Panel, který otevírá signál s jiným názvem, si právo označí atributem na své `createComponent` metodě. Atribut
-platí místo automatické kontroly a komponentu vytvoří jen uživatel s tím právem:
-
-```php
-#[SecurityCheckAttribute(AclResourceNameEnum::TASKS)]
-public function createComponentTaskFormSidePanel(SidePanelControlFactory $factory): SidePanelControl
-```
+Nový záznam od úpravy rozlišuje `editId` z adresy formuláře. `getEntity()` u traitu `SidePanel` proto bez `editId`
+nesmí vracet uložený záznam - formulář by ho upravil s právem nového záznamu.

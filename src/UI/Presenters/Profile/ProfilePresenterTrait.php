@@ -20,6 +20,7 @@ use ADT\FancyAdmin\UI\Components\Grids\Passkey\PasskeyGrid;
 use ADT\FancyAdmin\UI\Components\Grids\Passkey\PasskeyGridFactory;
 use ADT\FancyAdmin\UI\Components\Grids\Session\SessionGrid;
 use ADT\FancyAdmin\UI\Components\Grids\Session\SessionGridFactory;
+use ADT\FancyAdmin\UI\Presenters\NoSecurityCheckAttribute;
 use ADT\FancyAdmin\UI\Presenters\PresenterTrait;
 use Nette\Application\ForbiddenRequestException;
 use Nette\Utils\Json;
@@ -94,6 +95,7 @@ trait ProfilePresenterTrait
 	}
 
 	// Signál odeslaného formuláře míří sem přímo a handleEditPersonalData() obchází.
+	#[NoSecurityCheckAttribute]
 	public function createComponentPersonalDataSidePanel(SidePanelControlFactory $factory): SidePanelControl
 	{
 		if (!$this->_securityUser->isAllowedPersonalData()) {
@@ -105,6 +107,7 @@ trait ProfilePresenterTrait
 				->setEntity($this->_securityUser->getIdentity()));
 	}
 
+	#[NoSecurityCheckAttribute]
 	public function createComponentChangePasswordSidePanel(SidePanelControlFactory $factory): SidePanelControl
 	{
 		return $factory->create()
@@ -200,6 +203,7 @@ trait ProfilePresenterTrait
 		$this->getPresenter()->redirect('this');
 	}
 
+	#[NoSecurityCheckAttribute]
 	public function createComponentAddPasskeySidePanel(SidePanelControlFactory $factory, ?PasskeyFormFactory $passkeyFormFactory = null): SidePanelControl
 	{
 		if ($passkeyFormFactory === null) {

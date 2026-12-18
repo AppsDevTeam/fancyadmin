@@ -7,7 +7,10 @@ use ADT\FancyAdmin\Model\Menu\StringResource;
 use ADT\FancyAdmin\Model\Security\SecurityUser;
 use ADT\FancyAdmin\UI\Presenters\AuthPresenterTrait;
 use ADT\FancyAdmin\UI\Presenters\BasePresenterTrait;
+use ADT\FancyAdmin\UI\Components\Controls\SidePanel\SidePanelControl;
+use ADT\FancyAdmin\UI\Presenters\NoSecurityCheckAttribute;
 use ADT\FancyAdmin\UI\Presenters\SecurityCheckAttribute;
+use ADT\FancyAdmin\UI\Presenters\SecurityCheckSignalAttribute;
 use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\Component;
 use Nette\Application\UI\Control;
@@ -20,7 +23,7 @@ use Tester\Assert;
 
 /**
  * AuthPresenterTrait::validateSecurityAttributes() - #[SecurityCheckAttribute] na action/render/handle metodach,
- * AuthPresenterTrait::createComponent() - na createComponent metodach a signal, ktery otevira panel zprava.
+ * AuthPresenterTrait::createComponent() - na createComponent metodach a povinny atribut panelu zprava.
  */
 
 require __DIR__ . '/bootstrap.php';
@@ -161,11 +164,23 @@ final class SecuredPresenter extends SecuredBasePresenter
 		return new TestControl();
 	}
 
+	public function createComponentPlainSidePanel(): Control
+	{
+		return new TestControl();
+	}
+
+	public function createComponentTaskForm(): SidePanelControl
+	{
+		throw new LogicException('Panel bez atributu se nema vytvorit');
+	}
+
+	#[SecurityCheckSignalAttribute('edit', newSignal: 'new')]
 	public function createComponentSidePanel(): Control
 	{
 		return new TestControl();
 	}
 
+	#[SecurityCheckSignalAttribute('editTask')]
 	public function createComponentTaskSidePanel(): Control
 	{
 		return new TestControl();
@@ -173,6 +188,18 @@ final class SecuredPresenter extends SecuredBasePresenter
 
 	#[SecurityCheckAttribute(new StringResource('admin.tasks'))]
 	public function createComponentNoteSidePanel(): Control
+	{
+		return new TestControl();
+	}
+
+	#[NoSecurityCheckAttribute]
+	public function createComponentProfileSidePanel(): Control
+	{
+		return new TestControl();
+	}
+
+	#[SecurityCheckSignalAttribute('edit', newSignal: 'missing')]
+	public function createComponentImportSidePanel(): Control
 	{
 		return new TestControl();
 	}
@@ -275,7 +302,20 @@ test('komponenta s atributem na createComponent metode vyzaduje pravo', function
 	);
 });
 
-test('vychozi panel zprava: odeslani formulare overi signal, ktery panel otevira', function () {
+test('panel zprava bez atributu spadne, i kdyz se jmenuje jinak a vraci SidePanelControl', function () {
+	Assert::exception(
+		fn() => SecuredPresenter::create('plain', ['admin.edit'])->withSignal(null, null)->getComponent('plainSidePanel'),
+		LogicException::class,
+		'%a%createComponentPlainSidePanel() nemá atribut s právem%a%',
+	);
+	Assert::exception(
+		fn() => SecuredPresenter::create('plain')->withSignal('taskForm-form', 'submit')->getComponent('taskForm'),
+		LogicException::class,
+		'%a%createComponentTaskForm() nemá atribut s právem%a%',
+	);
+});
+
+test('panel se signalem: odeslani formulare overi signal, ktery panel otevira', function () {
 	// s editId uprava (handleEdit), bez nej novy zaznam (handleNew)
 	Assert::type(TestControl::class, SecuredPresenter::create('plain', ['admin.edit'])->withSignal('sidePanel-form', 'submit', ['editId' => 5])->getComponent('sidePanel'));
 	Assert::type(TestControl::class, SecuredPresenter::create('plain', ['admin.new'])->withSignal('sidePanel-form', 'submit')->getComponent('sidePanel'));
@@ -290,29 +330,41 @@ test('vychozi panel zprava: odeslani formulare overi signal, ktery panel otevira
 	);
 });
 
-test('panel vytvoreny mimo signal do panelu se neoveruje', function () {
+test('panel vytvoreny mimo signal do panelu signal neoveruje', function () {
 	// vykresleni stranky, signal presenteru (handleEdit si pravo overil sam) ani signal jine komponenty
 	Assert::type(TestControl::class, SecuredPresenter::create('plain')->withSignal(null, null)->getComponent('sidePanel'));
 	Assert::type(TestControl::class, SecuredPresenter::create('plain')->withSignal('', 'edit')->getComponent('sidePanel'));
 	Assert::type(TestControl::class, SecuredPresenter::create('plain')->withSignal('sidePanelOther', 'submit')->getComponent('sidePanel'));
 });
 
-test('pojmenovany panel overi handleEdit<X>, chybejici handleNew<X> nic nevyzaduje', function () {
+test('bez newSignal plati pro novy zaznam stejny signal jako pro upravu', function () {
 	Assert::type(TestControl::class, SecuredPresenter::create('plain', ['admin.tasks'])->withSignal('taskSidePanel-form', 'submit', ['editId' => 5])->getComponent('taskSidePanel'));
-	Assert::type(TestControl::class, SecuredPresenter::create('plain')->withSignal('taskSidePanel-form', 'submit')->getComponent('taskSidePanel'));
+	Assert::type(TestControl::class, SecuredPresenter::create('plain', ['admin.tasks'])->withSignal('taskSidePanel-form', 'submit')->getComponent('taskSidePanel'));
 
 	Assert::exception(
-		fn() => SecuredPresenter::create('plain')->withSignal('taskSidePanel-form', 'submit', ['editId' => 5])->getComponent('taskSidePanel'),
+		fn() => SecuredPresenter::create('plain')->withSignal('taskSidePanel-form', 'submit')->getComponent('taskSidePanel'),
 		ForbiddenRequestException::class,
 	);
 });
 
-test('panel s atributem na createComponent metode overi jen atribut', function () {
-	// handleEditNote neexistuje, pravo panelu urcuje atribut - bez nej by se neoverilo nic
+test('signal, ktery neexistuje, panel neotevre a formular neodesle nikdo', function () {
+	Assert::type(TestControl::class, SecuredPresenter::create('plain', ['admin.edit'])->withSignal('importSidePanel-form', 'submit', ['editId' => 5])->getComponent('importSidePanel'));
+
+	Assert::exception(
+		fn() => SecuredPresenter::create('plain', ['admin.edit', 'admin.new'])->withSignal('importSidePanel-form', 'submit')->getComponent('importSidePanel'),
+		ForbiddenRequestException::class,
+	);
+});
+
+test('panel s atributem na createComponent metode overi atribut', function () {
 	Assert::type(TestControl::class, SecuredPresenter::create('plain', ['admin.tasks'])->withSignal('noteSidePanel-form', 'submit', ['editId' => 5])->getComponent('noteSidePanel'));
 
 	Assert::exception(
 		fn() => SecuredPresenter::create('plain', ['admin.edit'])->withSignal('noteSidePanel-form', 'submit', ['editId' => 5])->getComponent('noteSidePanel'),
 		ForbiddenRequestException::class,
 	);
+});
+
+test('panel s NoSecurityCheckAttribute nevyzaduje nic navic k pravu stranky', function () {
+	Assert::type(TestControl::class, SecuredPresenter::create('plain')->withSignal('profileSidePanel-form', 'submit', ['editId' => 5])->getComponent('profileSidePanel'));
 });

@@ -32,6 +32,7 @@ use Nette\Utils\Strings;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
+use ReflectionNamedType;
 
 trait AuthPresenterTrait
 {
@@ -326,15 +327,19 @@ trait AuthPresenterTrait
 
 	/**
 	 * Komponentu s #[SecurityCheckAttribute] na createComponent<Name>() vytvoří jen uživatel s tím právem.
-	 * Bez atributu ověří panel zprava signál, kterým se otevírá (validateSidePanelSignal()).
+	 * Panel zprava musí mít na createComponent metodě atribut vždycky (validateSidePanelSecurity()).
 	 *
 	 * @throws ForbiddenRequestException
 	 */
 	protected function createComponent(string $name): ?IComponent
 	{
 		$method = 'createComponent' . ucfirst($name);
-		if (method_exists($this, $method) && !$this->validateSecurityAttributesOfMethod(new ReflectionMethod($this, $method))) {
-			$this->validateSidePanelSignal($name);
+		if (method_exists($this, $method)) {
+			$reflection = new ReflectionMethod($this, $method);
+			$found = $this->validateSecurityAttributesOfMethod($reflection);
+			if ($this->isSidePanel($name, $reflection)) {
+				$this->validateSidePanelSecurity($name, $reflection, $found);
+			}
 		}
 
 		return parent::createComponent($name);
@@ -343,29 +348,45 @@ trait AuthPresenterTrait
 	/**
 	 * Formulář panelu zprava se odesílá signálem komponenty (`sidePanel-form-submit`) a u něj se ověří jen
 	 * právo akce, ne signálu presenteru, kterým se panel otevírá. Kdo stránku vidí, ale panel otevřít nesmí,
-	 * by formulář jinak přesto odeslal. Panel `<x>SidePanel` (výchozí `sidePanel`) otevírá handleEdit<X>()
-	 * nebo handleNew<X>(), signál mířící do panelu proto ověří i atributy toho z nich, který odpovídá
-	 * formuláři: s `editId` úpravě, bez něj novému záznamu. Panel otevíraný jinak si právo označí
-	 * atributem na createComponent<X>SidePanel().
+	 * by formulář jinak přesto odeslal. Proto panel bez atributu spadne - právo musí určit vývojář:
+	 * #[SecurityCheckAttribute], #[SecurityCheckSignalAttribute] (právo otevíracího signálu, ověří se při
+	 * signálu do panelu), nebo #[NoSecurityCheckAttribute] (stačí právo stránky).
 	 *
 	 * @throws ForbiddenRequestException
 	 */
-	private function validateSidePanelSignal(string $name): void
+	private function validateSidePanelSecurity(string $name, ReflectionMethod $method, bool $found): void
 	{
-		if ($name !== 'sidePanel' && !str_ends_with($name, 'SidePanel')) {
+		$signalAttributes = $method->getAttributes(SecurityCheckSignalAttribute::class);
+		if (!$found && !$signalAttributes && !$method->getAttributes(NoSecurityCheckAttribute::class)) {
+			throw new LogicException(
+				'Panel zprava ' . static::class . '::' . $method->getName() . '() nemá atribut s právem: přidejte '
+				. '#[SecurityCheckAttribute], #[SecurityCheckSignalAttribute] nebo #[NoSecurityCheckAttribute].'
+			);
+		}
+
+		$receiver = (string) ($this->getSignal()[0] ?? '');
+		if (!$signalAttributes || ($receiver !== $name && !str_starts_with($receiver, $name . IComponent::NameSeparator))) {
 			return;
 		}
 
-		$receiver = $this->getSignal()[0] ?? null;
-		if ($receiver !== $name && !str_starts_with((string) $receiver, $name . IComponent::NameSeparator)) {
-			return;
+		$attribute = $signalAttributes[0]->newInstance();
+		$signal = $this->getParameter('editId') ? $attribute->getSignal() : $attribute->getNewSignal();
+		$handler = static::formatSignalMethod($signal);
+		// Signál, který neexistuje, panel neotevře, a tak ho nesmí odeslat nikdo
+		if (!method_exists($this, $handler)) {
+			throw new ForbiddenRequestException();
 		}
 
-		$panel = $name === 'sidePanel' ? '' : ucfirst(substr($name, 0, -strlen('SidePanel')));
-		$method = self::SIGNAL_METHOD_PREFIX . ($this->getParameter('editId') ? 'Edit' : 'New') . $panel;
-		if (method_exists($this, $method)) {
-			$this->validateSecurityAttributesOfMethod(new ReflectionMethod($this, $method));
-		}
+		$this->validateSecurityAttributesOfMethod(new ReflectionMethod($this, $handler));
+	}
+
+	private function isSidePanel(string $name, ReflectionMethod $method): bool
+	{
+		$type = $method->getReturnType();
+
+		return $name === 'sidePanel'
+			|| str_ends_with($name, 'SidePanel')
+			|| ($type instanceof ReflectionNamedType && is_a($type->getName(), SidePanelControl::class, true));
 	}
 
 	/**

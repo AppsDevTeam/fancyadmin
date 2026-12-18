@@ -410,10 +410,11 @@ public function actionExport(): void {}
 - Atribut jde opakovat - akce pak vyžaduje všechna uvedená práva (např. resource presenteru i jemné právo).
 - Atribut na `createComponent<Name>()` omezí komponentu: vytvoří ji (vykreslí i přijme její signál) jen
   uživatel s tím právem.
-- Panel zprava bez atributu na `createComponent…SidePanel()` ověří při odeslání formuláře i signál, kterým
-  se otevírá: `handleEdit<X>()` s `editId`, jinak `handleNew<X>()` (výchozí panel `sidePanel` tedy
-  `handleEdit()` / `handleNew()`). Bez toho by formulář odeslal i ten, kdo stránku vidí, ale panel otevřít
-  nesmí. Viz [docs/side-panels.md](docs/side-panels.md).
+- Panel zprava (`sidePanel`, `…SidePanel` nebo `createComponent` vracející `SidePanelControl`) musí mít na
+  `createComponent` metodě atribut s právem, jinak vyhodí `LogicException`: `#[SecurityCheckAttribute]`,
+  `#[SecurityCheckSignalAttribute]` (právo signálu, kterým se otevírá) nebo `#[NoSecurityCheckAttribute]`
+  (stačí právo stránky). Formulář panelu se odesílá signálem komponenty a bez toho by ho odeslal i ten, kdo
+  stránku vidí, ale panel otevřít nesmí. Viz [docs/side-panels.md](docs/side-panels.md).
 
 ---
 
