@@ -414,9 +414,11 @@ input[type="color"]::-webkit-color-swatch {
 // Pole s lupou. Ikona se zarovnává na střed pole a odsazuje se stejnou proměnnou
 // jako text, takže drží u jakékoli velikosti prvku — dřív visela na pevných 12px
 // od spodní hrany a při jiné výšce pole seděla mimo.
-// Výběrový filtr (Tom Select) má uvnitř taky textový input, lupa by mu přes popisek
-// vypadala jako další pole hledání a odsazení by mu posunulo text - proto bez něj.
-.form-group-filter:has(input[type="text"], input[type="search"]):not(:has(.ts-wrapper)) {
+// Lupa patří jen hledání (.grid-filter-search) a textovému filtru (.form-group-filter-text,
+// adt/datagrid-components). Textové pole mají uvnitř i filtr data, rozsahu dat a výběrový
+// filtr (Tom Select) - podle typu inputu se rozlišit nedají, lupa by jim přes popisek
+// vypadala jako další pole hledání a odsazení by jim posunulo text (#178 vynechal jen Tom Select).
+.form-group-filter:is(.grid-filter-search, .form-group-filter-text) {
 	position: relative;
 
 	&::before {
