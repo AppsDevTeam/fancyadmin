@@ -42,11 +42,17 @@ export default defineConfig(({ mode }) => {
 			assetsDir: '',
 			emptyOutDir: true,
 			sourcemap: !isProduction,
-			minify: isProduction ? 'esbuild' : false,
+			minify: isProduction,
 			cssMinify: isProduction,
 			manifest: true,
-			rollupOptions: {
+			rolldownOptions: {
 				input: path.resolve(__dirname, 'assets/js/admin.js'),
+			},
+		},
+
+		dev: {
+			sourcemap: {
+				css: !isProduction,
 			},
 		},
 
@@ -58,7 +64,6 @@ export default defineConfig(({ mode }) => {
 		},
 
 		css: {
-			devSourcemap: !isProduction,
 			preprocessorOptions: {
 				scss: {
 					quietDeps: true,
