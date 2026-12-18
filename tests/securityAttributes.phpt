@@ -11,6 +11,7 @@ use ADT\FancyAdmin\UI\Components\Controls\SidePanel\SidePanelControl;
 use ADT\FancyAdmin\UI\Presenters\NoSecurityCheckAttribute;
 use ADT\FancyAdmin\UI\Presenters\SecurityCheckAttribute;
 use ADT\FancyAdmin\UI\Presenters\SecurityCheckSignalAttribute;
+use ADT\FancyAdmin\UI\Presenters\SidePanelSecurity;
 use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\Component;
 use Nette\Application\UI\Control;
@@ -438,4 +439,21 @@ test('signal presenteru a neexistujici komponenta se tu neoveruji', function () 
 	SecuredPresenter::create('plain')->withSignal('', 'delete')->checkSignal();
 	SecuredPresenter::create('plain')->withSignal('missing-form', 'submit')->checkSignal();
 	Assert::true(true);
+});
+
+test('processSignal() overi signal komponenty driv, nez ho preda Nette', function () {
+	Assert::exception(
+		fn() => SecuredPresenter::create('plain')->withSignal('grid', 'delete')->processSignal(),
+		ForbiddenRequestException::class,
+	);
+});
+
+test('findUnsecuredPanels() najde panely bez atributu, presenter bez AuthPresenterTrait preskoci', function () {
+	Assert::same(
+		[
+			SecuredPresenter::class . '::createComponentPlainSidePanel()',
+			SecuredPresenter::class . '::createComponentTaskForm()',
+		],
+		SidePanelSecurity::findUnsecuredPanels([SecuredPresenter::class, SecuredBasePresenter::class]),
+	);
 });

@@ -52,6 +52,14 @@ jeden z atributů, jinak `AuthPresenterTrait` vyhodí `LogicException`:
 - `#[SecurityCheckAttribute(AclResourceNameEnum::TASKS)]` - vlastní právo; komponentu vytvoří jen uživatel s ním.
 - `#[NoSecurityCheckAttribute]` - panel nepotřebuje víc než právo stránky, případně si ho ověří sám.
 
+Panel bez atributu spadne až při otevření. Test projektu ho najde předem (presentery bez `AuthPresenterTrait`
+přeskočí):
+
+```php
+$presenters = array_map($container->getServiceType(...), $container->findByType(Presenter::class));
+Assert::same([], SidePanelSecurity::findUnsecuredPanels($presenters));
+```
+
 `#[SecurityCheckSignalAttribute]` přebírá jen atributy signálu. Kontrolu, kterou otevírací signál dělá v těle
 (`if (!...) throw new ForbiddenRequestException`), musí panel zopakovat sám - v `createComponent` metodě nebo
 v `getForm()` traitu `SidePanel`, které se volají i při odeslání formuláře.

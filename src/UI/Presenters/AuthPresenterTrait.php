@@ -33,7 +33,6 @@ use Nette\Utils\Strings;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
-use ReflectionNamedType;
 
 trait AuthPresenterTrait
 {
@@ -337,9 +336,9 @@ trait AuthPresenterTrait
 		$method = 'createComponent' . ucfirst($name);
 		if (method_exists($this, $method)) {
 			$reflection = new ReflectionMethod($this, $method);
-			$found = $this->validateSecurityAttributesOfMethod($reflection);
-			if ($this->isSidePanel($name, $reflection)) {
-				$this->validateSidePanelSecurity($name, $reflection, $found);
+			$this->validateSecurityAttributesOfMethod($reflection);
+			if (SidePanelSecurity::isSidePanel($name, $reflection)) {
+				$this->validateSidePanelSecurity($name, $reflection);
 			}
 		}
 
@@ -355,16 +354,16 @@ trait AuthPresenterTrait
 	 *
 	 * @throws ForbiddenRequestException
 	 */
-	private function validateSidePanelSecurity(string $name, ReflectionMethod $method, bool $found): void
+	private function validateSidePanelSecurity(string $name, ReflectionMethod $method): void
 	{
-		$signalAttributes = $method->getAttributes(SecurityCheckSignalAttribute::class);
-		if (!$found && !$signalAttributes && !$method->getAttributes(NoSecurityCheckAttribute::class)) {
+		if (!SidePanelSecurity::hasSecurityAttribute($method)) {
 			throw new LogicException(
 				'Panel zprava ' . static::class . '::' . $method->getName() . '() nemá atribut s právem: přidejte '
 				. '#[SecurityCheckAttribute], #[SecurityCheckSignalAttribute] nebo #[NoSecurityCheckAttribute].'
 			);
 		}
 
+		$signalAttributes = $method->getAttributes(SecurityCheckSignalAttribute::class);
 		$receiver = (string) ($this->getSignal()[0] ?? '');
 		if (!$signalAttributes || ($receiver !== $name && !str_starts_with($receiver, $name . IComponent::NameSeparator))) {
 			return;
@@ -424,15 +423,6 @@ trait AuthPresenterTrait
 		if ($component !== null && method_exists($component, $handler)) {
 			$this->validateSecurityAttributesOfMethod(new ReflectionMethod($component, $handler));
 		}
-	}
-
-	private function isSidePanel(string $name, ReflectionMethod $method): bool
-	{
-		$type = $method->getReturnType();
-
-		return $name === 'sidePanel'
-			|| str_ends_with($name, 'SidePanel')
-			|| ($type instanceof ReflectionNamedType && is_a($type->getName(), SidePanelControl::class, true));
 	}
 
 	/**
