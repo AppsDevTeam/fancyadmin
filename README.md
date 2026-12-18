@@ -417,7 +417,8 @@ public function actionExport(): void {}
   `createComponent` metodě atribut s právem, jinak vyhodí `LogicException`: `#[SecurityCheckAttribute]`,
   `#[SecurityCheckSignalAttribute]` (právo signálu, kterým se otevírá) nebo `#[NoSecurityCheckAttribute]`
   (stačí právo stránky). Formulář panelu se odesílá signálem komponenty a bez toho by ho odeslal i ten, kdo
-  stránku vidí, ale panel otevřít nesmí. Viz [docs/side-panels.md](docs/side-panels.md).
+  stránku vidí, ale panel otevřít nesmí. Panely bez atributu najde předem test projektu přes
+  `SidePanelSecurity::findUnsecuredPanels()`. Viz [docs/side-panels.md](docs/side-panels.md).
 
 ---
 
