@@ -24,6 +24,15 @@ final class TestSession extends Session
 	{
 	}
 
+	public function start(): void
+	{
+	}
+
+	public function isStarted(): bool
+	{
+		return true;
+	}
+
 	public function getSection(string $section, string $class = SessionSection::class): SessionSection
 	{
 		return $this->sections[$section] ??= new TestSessionSection($this, $section);
