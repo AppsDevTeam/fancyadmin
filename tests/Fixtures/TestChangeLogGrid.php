@@ -19,7 +19,6 @@ final class TestChangeLogGrid
 		ChangeLogGridTrait::initGrid as private traitInitGrid;
 	}
 
-	/** Nastavuje ChangeLogGridTrait::initGrid() (grid bez sloupce Aktivní). */
 	public bool $withoutIsActiveColumn = false;
 
 	/** @param list<string> $maskedProperties */
