@@ -1908,17 +1908,22 @@ body:not(:fullscreen) {
 	overflow-x: auto;
 	z-index: 9;
 
+	// Ne secondaryColor projektu: bývá barvou pozadí stránky a lišta pak nebyla vidět
 	&::-webkit-scrollbar {
 		border-radius: var(--bs-border-radius-pill);
-		background: $secondary;
+		background: var(--fa-border);
 		height: $height;
 	}
 
 	&::-webkit-scrollbar-thumb {
 		border-radius: var(--bs-border-radius-pill);
-		background-color: $secondary-darker;
-		border: $padding solid $secondary;
+		background-color: var(--fa-text-faint);
+		border: $padding solid var(--fa-border);
 		cursor: pointer;
+
+		&:hover {
+			background-color: var(--fa-text-muted);
+		}
 	}
 
 	&::-webkit-scrollbar-corner {
