@@ -18,7 +18,7 @@
   "devDependencies": {
     "jsdom": "^26.1.0",
     "sass-embedded": "^1.95.1",
-    "vite": "^6.4.6",
+    "vite": "^8.4.4",
     "vitest": "^5.1.0",
     "yarn-upgrade-all": "^0.7.4"
   },
