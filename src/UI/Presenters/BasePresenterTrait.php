@@ -313,11 +313,16 @@ trait BasePresenterTrait
 		if (!$this->isControlInvalid()) {
 			$this->redrawControl('title');
 			$this->redrawControl('body');
-			// Rychlá lišta je mimo body, překresluje se jen zvýraznění položek menu v ní
-			$this->redrawControl('quickbar');
-			$this->redrawControl('quickbarMenu');
-			$this->redrawControl('quickbarNav');
-			$this->redrawControl('quickbarNavPanels');
+			// Rychlá lišta je mimo body, překresluje se jen zvýraznění položek menu v ní. Je jen
+			// v primární šabloně (@layout.latte, {if $primaryTemplate}{snippetArea quickbar}); mimo ni
+			// (přihlášení, zapomenuté heslo) by její snippety ajax vykreslil bez přihlášeného
+			// uživatele a @quickbarMenu.latte by spadl na getRoles() nad null identitou.
+			if ($this->primaryTemplate) {
+				$this->redrawControl('quickbar');
+				$this->redrawControl('quickbarMenu');
+				$this->redrawControl('quickbarNav');
+				$this->redrawControl('quickbarNavPanels');
+			}
 			$this->redrawControl('modals');
 		} elseif ($this->primaryTemplate && $this->isPersistentNoticeChangedBySignal()) {
 			// Ajax, ktery prekresluje jen cast stranky (pretazeny radek gridu, ulozeny bocni panel),
