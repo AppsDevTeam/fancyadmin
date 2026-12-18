@@ -11,6 +11,9 @@
 const THRESHOLD = 4;
 const SCROLL_EDGE = 40;
 const SCROLL_STEP = 12;
+// Držení u kraje posun zrychluje až na tolik násobků za tolik ms (dlouhé formuláře s vysokými řádky)
+const SCROLL_MAX_SPEEDUP = 8;
+const SCROLL_SPEEDUP_MS = 2000;
 
 const HELPER_PROPS = ['position', 'top', 'left', 'width', 'height', 'z-index', 'pointer-events', 'box-sizing'];
 
@@ -56,6 +59,10 @@ export function sortable(config) {
 		let placeholder = null;
 		let offset = null;
 		let lockedCells = [];
+		// Posouvá se nejbližší posouvatelný předek kontejneru (administrace posouvá .container-main, ne okno)
+		let scroller = null;
+		let pointerAt = null;
+		let scrollFrame = null;
 
 		const begin = () => {
 			const rect = item.getBoundingClientRect();
@@ -77,6 +84,7 @@ export function sortable(config) {
 				boxSizing: 'border-box',
 			});
 			document.body.classList.add('sortable-active');
+			scroller = scrollParent(from);
 
 			config.onStart?.(item, from);
 		};
@@ -89,7 +97,29 @@ export function sortable(config) {
 
 			const x = config.axis === 'y' ? horizontalProbe(placeholder) : event.clientX;
 			placePlaceholder(x, event.clientY);
-			autoScroll(event.clientY);
+			pointerAt = { x, y: event.clientY };
+			if (autoScroll(scroller, event.clientY)) {
+				keepScrolling();
+			}
+		};
+
+		// Ukazatel stojící u kraje posouvá dál: bez pohybu myši nepřijde pointermove a dlouhý seznam
+		// by šel projít jen popojížděním. Po posunu se pod ukazatelem objeví jiná položka.
+		const keepScrolling = () => {
+			if (scrollFrame !== null) {
+				return;
+			}
+			const started = performance.now();
+			const frame = (now) => {
+				const speedup = 1 + (SCROLL_MAX_SPEEDUP - 1) * Math.min(Math.max(now - started, 0) / SCROLL_SPEEDUP_MS, 1);
+				if (placeholder && autoScroll(scroller, pointerAt.y, Math.round(SCROLL_STEP * speedup))) {
+					placePlaceholder(pointerAt.x, pointerAt.y);
+					scrollFrame = requestAnimationFrame(frame);
+				} else {
+					scrollFrame = null;
+				}
+			};
+			scrollFrame = requestAnimationFrame(frame);
 		};
 
 		const placePlaceholder = (x, y) => {
@@ -128,6 +158,10 @@ export function sortable(config) {
 			document.removeEventListener('pointerup', onUp);
 			document.removeEventListener('pointercancel', onCancel);
 			document.removeEventListener('keydown', onKeyDown, true);
+			if (scrollFrame !== null) {
+				cancelAnimationFrame(scrollFrame);
+				scrollFrame = null;
+			}
 
 			if (!placeholder) {
 				return;
@@ -238,12 +272,52 @@ function horizontalProbe(placeholder) {
 	return Math.max(rect.left, 0) + Math.min(rect.width / 2, 40);
 }
 
-function autoScroll(y) {
-	if (y < SCROLL_EDGE) {
-		window.scrollBy(0, -SCROLL_STEP);
-	} else if (y > window.innerHeight - SCROLL_EDGE) {
-		window.scrollBy(0, SCROLL_STEP);
+/**
+ * Nejbližší svisle posouvatelný předek, null = posouvá se okno.
+ *
+ * @param {HTMLElement} element
+ * @returns {HTMLElement|null}
+ */
+function scrollParent(element) {
+	for (let el = element; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+		if (/(auto|scroll|overlay)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight) {
+			return el;
+		}
 	}
+	return null;
+}
+
+/**
+ * Ukazatel u horního nebo dolního kraje viditelné části posouvaného prvku (okna) ho posune.
+ *
+ * @param {HTMLElement|null} scroller
+ * @param {number} y
+ * @param {number} [step] o kolik px
+ * @returns {boolean} posunulo se
+ */
+function autoScroll(scroller, y, step = SCROLL_STEP) {
+	let top = 0;
+	let bottom = window.innerHeight;
+	if (scroller) {
+		const rect = scroller.getBoundingClientRect();
+		top = Math.max(rect.top, 0);
+		bottom = Math.min(rect.bottom, window.innerHeight);
+	}
+
+	const delta = y < top + SCROLL_EDGE ? -step : (y > bottom - SCROLL_EDGE ? step : 0);
+	if (!delta) {
+		return false;
+	}
+
+	if (!scroller) {
+		const before = window.scrollY;
+		window.scrollBy(0, delta);
+		return window.scrollY !== before;
+	}
+
+	const before = scroller.scrollTop;
+	scroller.scrollTop += delta;
+	return scroller.scrollTop !== before;
 }
 
 export default sortable;
