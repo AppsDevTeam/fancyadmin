@@ -10,11 +10,6 @@ use Tester\Assert;
 
 /**
  * Sloupce a filtry gridu Logy zmen (ChangeLogGridTrait::initGrid()).
- *
- * Datagrid dava kazdemu sloupci tridu `col-<klic>` a `col-action` patri sloupci s akcemi radku
- * (_datagrid.scss: sticky vpravo, `> div` jako inline-flex). Sloupec akce zmeny s klicem `action`
- * ji dostal taky a panel jeho filtru v hlavicce pak neslo zavrit. Klic je proto `changeAction`,
- * hodnota se dal cte z property `action`.
  */
 
 require __DIR__ . '/bootstrap.php';
