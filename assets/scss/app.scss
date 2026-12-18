@@ -1,7 +1,6 @@
 @use 'variables';
 @forward 'fontawesome';
 
-@use 'jquery-ui/datepicker';
 // Kalendář flatpickru (pole data a času, výběr období); základní CSS flatpickru si natahuje sám
 @use 'flatpickr';
 @use 'dateRange';

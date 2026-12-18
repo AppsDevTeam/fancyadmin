@@ -3,7 +3,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 beforeAll(async () => {
-	await import('../../assets/js/_jquery-global.js');
 	await import('../../assets/js/naja.js');
 	await import('../../assets/js/datagrid.js');
 });

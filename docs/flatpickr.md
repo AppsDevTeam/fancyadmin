@@ -183,8 +183,8 @@ $form->addText('dateRange')
   jako od půlnoci do konce dne (`FilterPeriod`, `DateRangeFilterForm` v projektech to umí).
 - Hranice předvolby (`range`) jsou text ve formátu `locale.format`, nebo PHP `DateTime`
   serializovaný do JSON (`{date: 'Y-m-d H:i:s.u'}`).
-- Po výběru dostane pole nativní `change` (bublá), takže funguje `data-autosubmit-change` i jQuery
-  handler `$(…).on('change')`.
+- Po výběru dostane pole nativní `change` (bublá), takže funguje `data-autosubmit-change` i vlastní
+  posluchač projektu.
 - Názvy dnů a měsíců a první den týdne bere z `Intl` podle `<html lang>`, projekt nic nenastavuje.
 - Esc picker zavře a do panelu ani modalu kolem pole se nedostane (`preventDefault`, viz `formFocus.js`).
 - Pole už inicializované (i vlastním kódem projektu, `input._dateRange`) se přeskakuje; init volá

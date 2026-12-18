@@ -1,6 +1,7 @@
 import naja from 'naja';
 import { onBeforeSnippetUpdate, onContentLoaded } from './naja';
 import { fitPopover, isAimingAt } from './popoverPosition';
+import { delegate, onDomReady } from './dom';
 // Boční menu (wide layout) - toggle sbaleno/rozbaleno, toggleable skupiny, otevírání has-submenu itemů.
 // Stav se persistuje v localStorage. V sbaleném režimu otevírá popovery skupin a položek s podmenu JS
 // (třída menu-popover-open) a polohuje je přes CSS proměnnou --group-top / --item-top.
@@ -21,12 +22,22 @@ function writeState(state) {
 	} catch (e) {}
 }
 
+// Klíče skupin ukládalo jQuery .data(), které z číselného data-heading udělalo číslo - starý stav v localStorage
+// je proto potřeba porovnávat jako text
+function headingIndex(headings, key) {
+	return headings.findIndex(heading => String(heading) === key);
+}
+
+function submenuLabel(item) {
+	return [...item.querySelectorAll('.title')].map(title => title.textContent).join('').trim();
+}
+
 function applyState() {
 	const state = readState();
 	// default = zabalené menu, aby uživatel viděl přehled skupin s ikonami; rozbalí si přes toggle
 	const collapsed = state.collapsed !== false;
-	const wasCollapsed = $('body').hasClass('menu-collapsed');
-	$('body').toggleClass('menu-collapsed', collapsed);
+	const wasCollapsed = document.body.classList.contains('menu-collapsed');
+	document.body.classList.toggle('menu-collapsed', collapsed);
 	// Chrome bug: po toggle body třídy sidebar width ani descendant styly (item
 	// layout, group heading, submenu popovery) se nezinvalidují - uživatel musí
 	// F5. Fix má dvě části:
@@ -52,10 +63,8 @@ function applyState() {
 
 	// toggleable skupiny - sbalitelnost v rozbaleném menu
 	const collapsedHeadings = state.collapsedHeadings || [];
-	$('.side-panel-wide .group.toggleable').each(function () {
-		const key = $(this).data('heading');
-		const isCollapsed = collapsedHeadings.includes(key);
-		$(this).toggleClass('collapsed', isCollapsed);
+	document.querySelectorAll('.side-panel-wide .group.toggleable').forEach((group) => {
+		group.classList.toggle('collapsed', headingIndex(collapsedHeadings, group.dataset.heading) !== -1);
 	});
 
 	// Rozbalené submenu (level 3 inline v rozbaleném režimu).
@@ -63,9 +72,9 @@ function applyState() {
 	// zavřít (uloží se do closedSubmenus). Explicitní open má přednost nad active-default.
 	const openSubmenus = state.openSubmenus || [];
 	const closedSubmenus = state.closedSubmenus || [];
-	$('.side-panel-wide .item.has-submenu').each(function () {
-		const label = $(this).find('.title').text().trim();
-		const isActive = $(this).hasClass('active');
+	document.querySelectorAll('.side-panel-wide .item.has-submenu').forEach((item) => {
+		const label = submenuLabel(item);
+		const isActive = item.classList.contains('active');
 		let isOpen;
 		if (openSubmenus.includes(label)) {
 			isOpen = true;
@@ -74,7 +83,7 @@ function applyState() {
 		} else {
 			isOpen = isActive;
 		}
-		$(this).toggleClass('open', isOpen);
+		item.classList.toggle('open', isOpen);
 	});
 
 	// Kulaté tlačítko na hraně menu (sideMenuToggle: edge) - popisek podle toho, co klik udělá
@@ -109,10 +118,10 @@ function setCollapsed(collapsed) {
 // před sbalením zmizí nadpisy skupin (--menu-wide-toggle-fade-out-duration), pak se přepne režim
 // a panel mění šířku, nový obsah najede (--menu-wide-toggle-content-in-*). S nulovými délkami
 // (výchozí) se režim přepne hned jako dřív.
-$(document).on('click', '.side-panel-toggle', function () {
+delegate('click', '.side-panel-toggle', function () {
 	const sidebar = document.querySelector('.side-panel-wide');
 	// Přepnutí šířky menu mění layout skupin a podmenu - nemá se animovat
-	$('.side-panel-wide').removeClass('menu-animate');
+	document.querySelectorAll('.side-panel-wide').forEach(panel => panel.classList.remove('menu-animate'));
 	const collapse = !document.body.classList.contains('menu-collapsed');
 
 	if (!sidebar || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -177,7 +186,7 @@ $(document).on('click', '.side-panel-toggle', function () {
 
 // Animace rozbalování jen po kliku uživatele, ne při načtení stránky (viz _sidepanel.scss)
 function enableMenuAnimation() {
-	$('.side-panel-wide').addClass('menu-animate');
+	document.querySelectorAll('.side-panel-wide').forEach(panel => panel.classList.add('menu-animate'));
 }
 
 // Rozbalené podmenu u spodního okraje (malý notebook) se doroluje do pohledu, nadpis ale nahoru neodjede.
@@ -199,12 +208,12 @@ function revealInMenu(el) {
 	timer = setTimeout(reveal, 300);
 }
 
-$(document).on('click', '.side-panel-wide .group.toggleable .group-heading', function () {
+delegate('click', '.side-panel-wide .group.toggleable .group-heading', function (e, heading) {
 	enableMenuAnimation();
-	const key = $(this).closest('.group').data('heading');
+	const key = heading.closest('.group').dataset.heading;
 	const state = readState();
 	const collapsed = state.collapsedHeadings || [];
-	const idx = collapsed.indexOf(key);
+	const idx = headingIndex(collapsed, key);
 	if (idx === -1) {
 		collapsed.push(key);
 	} else {
@@ -213,25 +222,23 @@ $(document).on('click', '.side-panel-wide .group.toggleable .group-heading', fun
 	state.collapsedHeadings = collapsed;
 	writeState(state);
 	applyState();
-	if (idx !== -1 && !$('body').hasClass('menu-collapsed')) {
-		revealInMenu(this.closest('.group'));
+	if (idx !== -1 && !document.body.classList.contains('menu-collapsed')) {
+		revealInMenu(heading.closest('.group'));
 	}
 });
 
 // Klik na header má-submenu itemu = toggle open/closed. Persistuje se do dvou seznamů
 // (openSubmenus / closedSubmenus), aby šlo přepsat active-default z applyState.
-$(document).on('click', '.side-panel-wide .item.has-submenu > .item-header', function (e) {
-	if ($('body').hasClass('menu-collapsed')) {
+delegate('click', '.side-panel-wide .item.has-submenu > .item-header', function (e, header) {
+	if (document.body.classList.contains('menu-collapsed')) {
 		return;
 	}
-	if (e && e.preventDefault) {
-		e.preventDefault();
-		e.stopPropagation();
-	}
+	e.preventDefault();
+	e.stopPropagation();
 	enableMenuAnimation();
-	const $item = $(this).closest('.item.has-submenu');
-	const label = $item.find('.title').text().trim();
-	const isCurrentlyOpen = $item.hasClass('open');
+	const item = header.closest('.item.has-submenu');
+	const label = submenuLabel(item);
+	const isCurrentlyOpen = item.classList.contains('open');
 
 	const state = readState();
 	state.openSubmenus = (state.openSubmenus || []).filter(l => l !== label);
@@ -244,12 +251,12 @@ $(document).on('click', '.side-panel-wide .item.has-submenu > .item-header', fun
 	writeState(state);
 	applyState();
 	if (!isCurrentlyOpen) {
-		revealInMenu($item.get(0));
+		revealInMenu(item);
 	}
 });
 
 // Popover sbaleného menu otevírá JS, ne :hover: myš jedoucí šikmo do otevřeného popoveru přejede
-// cestou jiné položky a ty ho nesmí přepnout (princip jquery-menu-aim, ale k opravdové poloze popoveru).
+// cestou jiné položky a ty ho nesmí přepnout (princip menu-aim od Amazonu, ale k opravdové poloze popoveru).
 const POPOVER_OPEN_CLASS = 'menu-popover-open';
 const POPOVER_OWNERS = '.side-panel-wide .menu-body > .item.has-submenu, .side-panel-wide .group';
 // Jak dlouho smí myš stát nad jinou položkou, než se popover přepne
@@ -354,12 +361,12 @@ document.addEventListener('mouseout', function (event) {
 
 // Zavírací podsekce (NavbarSubmenu::setCollapsibleHeadings()): přepne se hned ve všech kopiích menu
 // (boční, mobilní, rychlá lišta), stav jde signálem do session, aby ji server vykreslil stejně.
-$(document).on('click', '[data-submenu-section-toggle]', function (e) {
+delegate('click', '[data-submenu-section-toggle]', function (e, clicked) {
 	e.preventDefault();
 	e.stopPropagation();
-	const collapse = this.getAttribute('aria-expanded') === 'true';
+	const collapse = clicked.getAttribute('aria-expanded') === 'true';
 	document.querySelectorAll('[data-submenu-section-toggle]').forEach((toggle) => {
-		if (toggle.dataset.submenuSectionUrl !== this.dataset.submenuSectionUrl) {
+		if (toggle.dataset.submenuSectionUrl !== clicked.dataset.submenuSectionUrl) {
 			return;
 		}
 		toggle.setAttribute('aria-expanded', collapse ? 'false' : 'true');
@@ -371,16 +378,14 @@ $(document).on('click', '[data-submenu-section-toggle]', function (e) {
 		positionPopover(openOwner);
 	}
 
-	const url = new URL(this.dataset.submenuSectionUrl, window.location.href);
+	const url = new URL(clicked.dataset.submenuSectionUrl, window.location.href);
 	url.searchParams.set('collapsed', collapse ? '1' : '0');
 	fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
 });
 
-$(function () {
-	applyState();
-});
+onDomReady(applyState);
 
-$(window).on('resize', function () {
+window.addEventListener('resize', function () {
 	if (openOwner?.isConnected) {
 		positionPopover(openOwner);
 	}
@@ -395,15 +400,15 @@ onContentLoaded(function () {
 // a jen se mu vrátí scroll.
 let menuScrollTop = null;
 
-onBeforeSnippetUpdate(function ($el) {
-	const menuBody = $el.find('.side-panel-wide .menu-body').get(0);
+onBeforeSnippetUpdate(function (snippet) {
+	const menuBody = snippet.querySelector(':scope .side-panel-wide .menu-body');
 	if (menuBody) {
 		menuScrollTop = menuBody.scrollTop;
 	}
 });
 
 naja.snippetHandler.addEventListener('afterUpdate', function (e) {
-	const menuBody = $(e.detail.snippet).find('.side-panel-wide .menu-body').get(0);
+	const menuBody = e.detail.snippet.querySelector(':scope .side-panel-wide .menu-body');
 	if (menuBody && menuScrollTop !== null) {
 		menuBody.scrollTop = menuScrollTop;
 		menuScrollTop = null;

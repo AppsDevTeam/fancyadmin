@@ -22,7 +22,6 @@ function choose(select, value) {
 }
 
 beforeAll(async () => {
-	await import('../../assets/js/_jquery-global.js');
 	({ default: naja } = await import('../../assets/js/naja.js'));
 	({ periodUrls } = await import('../../assets/js/widgets.js'));
 });

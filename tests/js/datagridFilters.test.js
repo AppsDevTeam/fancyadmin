@@ -17,7 +17,6 @@ const filters = () => document.querySelector('.grid-filters-orderGrid');
 const bar = () => document.querySelector('.datagrid-filters-bar');
 
 beforeAll(async () => {
-	await import('../../assets/js/_jquery-global.js');
 	({ default: naja } = await import('../../assets/js/naja.js'));
 	await import('../../assets/js/datagrid.js');
 });
@@ -30,7 +29,7 @@ describe('sbalené filtry gridu', () => {
 	it('neaktivní filtr: řádek ztratí show a lišta stav ze serveru', async () => {
 		const { initCollapsedFilters } = await import('../../assets/js/datagrid.js');
 		document.body.innerHTML = grid(true);
-		initCollapsedFilters($(document));
+		initCollapsedFilters(document);
 
 		expect(filters().classList.contains('show')).toBe(false);
 		expect(filters().classList.contains('collapse')).toBe(true);
@@ -40,7 +39,7 @@ describe('sbalené filtry gridu', () => {
 	it('aktivní filtr: řádek zůstane rozbalený', async () => {
 		const { initCollapsedFilters } = await import('../../assets/js/datagrid.js');
 		document.body.innerHTML = grid(false);
-		initCollapsedFilters($(document));
+		initCollapsedFilters(document);
 
 		expect(filters().classList.contains('show')).toBe(true);
 	});
@@ -57,7 +56,7 @@ describe('sbalené filtry gridu', () => {
 	it('řádek filtrů jiného gridu na stránce nesbalí', async () => {
 		const { initCollapsedFilters } = await import('../../assets/js/datagrid.js');
 		document.body.innerHTML = grid(true) + '<form><div class="grid-filters-otherGrid collapse show"></div></form>';
-		initCollapsedFilters($(document));
+		initCollapsedFilters(document);
 
 		expect(document.querySelector('.grid-filters-otherGrid').classList.contains('show')).toBe(true);
 	});
@@ -70,8 +69,7 @@ describe('sbalené filtry gridu', () => {
 			clicked++;
 		});
 
-		// Bootstrap s jQuery na stránce spouští i jQuery událost, na kterou datagrid.js slyší
-		$(filters()).trigger('hidden.bs.collapse');
+		filters().dispatchEvent(new Event('hidden.bs.collapse', { bubbles: true }));
 
 		expect(clicked).toBe(1);
 	});

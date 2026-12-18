@@ -11,8 +11,10 @@
 //
 // Změnu, kterou udělala tahle stránka, si stránka obnoví sama (např. kalendář po uložení) - push
 // o ní by obnovil podruhé (kalendář by dvakrát problikl). Stránka má proto své ID, posílá ho
-// s každým AJAXem přes jQuery (hlavička X-Fancyadmin-Push-Client), server ho dá do zprávy
+// s každým požadavkem Naja (hlavička X-Fancyadmin-Push-Client), server ho dá do zprávy
 // (`origin`) a zprávy s vlastním ID se přeskočí. Ostatní stránky a záložky je dostanou.
+
+import naja from 'naja';
 
 const CLIENT_HEADER = 'X-Fancyadmin-Push-Client';
 const clientId = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -163,9 +165,9 @@ function start() {
 	}
 	started = true;
 	// Jen požadavky na vlastní server - cizí doména by kvůli hlavičce chtěla CORS preflight
-	window.jQuery?.ajaxPrefilter((options, originalOptions, xhr) => {
-		if (!options.crossDomain) {
-			xhr.setRequestHeader(CLIENT_HEADER, clientId);
+	naja.addEventListener('before', (e) => {
+		if (new URL(e.detail.request.url, window.location.href).origin === window.location.origin) {
+			e.detail.request.headers.set(CLIENT_HEADER, clientId);
 		}
 	});
 	read(config);

@@ -1,10 +1,4 @@
 //
-// jQuery as a global — MUST be first so it is set before the legacy plugins below
-// are evaluated. Imports are hoisted.
-//
-import $ from './_jquery-global';
-
-//
 // CSRF token pro signaly — doplnuje ho do formularu a uklizi z adresniho radku.
 // Driv nez cokoliv, co odesila formulare nebo meni historii prohlizece.
 //
@@ -20,15 +14,10 @@ import './_registerFancyadminComponents';
 //
 import '../scss/app.scss';
 
-//
-// Legacy non-modular jQuery plugins (rely on the global set above).
-//
-import '@regru/jquery-menu-aim';
-
 // import {Chart} from "chart.js/auto";
 // nette-forms a window.Nette nastavuje builtin Form z adt-js-components; vlastní kopie by formuláře
 // inicializovala dřív a jeho chyby u polí by se při odeslání nepoužily
-import './dependentSelectBox'
+import { initDependentSelectBoxes } from './dependentSelectBox';
 // window.Chart = Chart;
 
 // AJAX přes Naja - všechny odkazy a formuláře (naja.js)
@@ -38,9 +27,9 @@ import './toggleMenu';
 
 import './pageReady';
 
-onContentLoaded(function($el) {
-	$('[data-dependentselectbox]').dependentSelectBox();
-	initDateRange($el);
+onContentLoaded(function(root) {
+	initDependentSelectBoxes(root);
+	initDateRange(root);
 });
 
 //

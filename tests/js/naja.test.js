@@ -36,7 +36,6 @@ function click(selector) {
 
 beforeAll(async () => {
 	document.body.innerHTML = '<div id="snippet--content"></div>';
-	await import('../../assets/js/_jquery-global.js');
 	({ default: naja, ajax, onContentLoaded } = await import('../../assets/js/naja.js'));
 	respond();
 });
@@ -163,7 +162,7 @@ describe('z kódu', () => {
 	it('ajax() překreslí snippety a adresu nemění', async () => {
 		responses['/connector/grid'] = { snippets: { 'snippet--content': '<p id="redrawn">Nový obsah</p>' } };
 		const loaded = [];
-		onContentLoaded(($el) => loaded.push($el[0]));
+		onContentLoaded((root) => loaded.push(root));
 
 		await ajax('/connector/grid', { page: 2 });
 

@@ -8,7 +8,7 @@ function snippetUpdated(snippet) {
 }
 
 function openModal(modal) {
-	$(modal).trigger('show.bs.modal');
+	modal.dispatchEvent(new Event('show.bs.modal', { bubbles: true }));
 	document.body.insertAdjacentHTML('beforeend', '<div class="modal-backdrop fade show"></div>');
 	document.body.classList.add('modal-open');
 	document.body.style.overflow = 'hidden';
@@ -17,7 +17,6 @@ function openModal(modal) {
 beforeAll(async () => {
 	// formFocus.js čte při načtení matchMedia, jsdom ho nemá
 	window.matchMedia = vi.fn((query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
-	await import('../../assets/js/_jquery-global.js');
 	({ default: naja } = await import('../../assets/js/naja.js'));
 	await import('../../assets/js/lazyModal.js');
 });
@@ -51,13 +50,13 @@ describe('úklid po překreslení modalu', () => {
 		expect(document.querySelector('.modal-backdrop')).not.toBeNull();
 		expect(document.body.classList.contains('modal-open')).toBe(true);
 
-		$(modal).trigger('hidden.bs.modal');
+		modal.dispatchEvent(new Event('hidden.bs.modal', { bubbles: true }));
 	});
 
 	it('zavřený modal se nepočítá', () => {
 		const modal = document.getElementById('edit');
 		openModal(modal);
-		$(modal).trigger('hidden.bs.modal');
+		modal.dispatchEvent(new Event('hidden.bs.modal', { bubbles: true }));
 		document.body.insertAdjacentHTML('beforeend', '<div class="modal-backdrop"></div>');
 
 		snippetUpdated(document.getElementById('snippet--content'));

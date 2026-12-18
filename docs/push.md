@@ -71,7 +71,7 @@ onPushState((connected) => { if (!connected) refresh(); });   // po výpadku doh
 ```
 
 **Vlastní změny stránka nedostane.** Stránka, která změnu udělala, si ji obnoví sama (kalendář po
-uložení) - push o ní by ji obnovil podruhé. `push.js` posílá s každým AJAXem přes jQuery ID stránky
+uložení) - push o ní by ji obnovil podruhé. `push.js` posílá s každým požadavkem Naja ID stránky
 (hlavička `X-Fancyadmin-Push-Client`), `MercurePush` ho přidá do zprávy (`origin`) a stránka zprávu
 se svým ID přeskočí. Ostatní stránky a záložky téhož uživatele ji dostanou. Požadavky přes `fetch`
 hlavičku nemají - po nich přijde push i stránce, která změnu udělala.

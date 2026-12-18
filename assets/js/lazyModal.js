@@ -4,6 +4,7 @@
 // data-lazy-state="loaded" a událost lazy-modal:loaded; kód, který formulář v modalu předvyplňuje,
 // na ni počká přes whenLazyModalLoaded().
 
+import { delegate } from './dom';
 import { ajax, onContentLoaded } from './naja';
 import { focusFirstField, keepTabInside, leaveFieldOnEscape } from './formFocus';
 
@@ -12,11 +13,10 @@ export function whenLazyModalLoaded(modal, callback) {
 		callback();
 		return;
 	}
-	$(modal).one('lazy-modal:loaded', callback);
+	modal.addEventListener('lazy-modal:loaded', () => callback(), { once: true });
 }
 
-$(document).on('show.bs.modal', '.modal[data-lazy-url]', function () {
-	const modal = this;
+delegate('show.bs.modal', '.modal[data-lazy-url]', (e, modal) => {
 	if (modal.dataset.lazyState) {
 		return;
 	}
@@ -24,7 +24,7 @@ $(document).on('show.bs.modal', '.modal[data-lazy-url]', function () {
 	ajax(modal.dataset.lazyUrl, null, { history: false })
 		.then(() => {
 			modal.dataset.lazyState = 'loaded';
-			$(modal).trigger('lazy-modal:loaded');
+			modal.dispatchEvent(new CustomEvent('lazy-modal:loaded', { bubbles: true }));
 		})
 		.catch(() => {
 			// Další otevření to zkusí znovu
@@ -33,8 +33,7 @@ $(document).on('show.bs.modal', '.modal[data-lazy-url]', function () {
 });
 
 // Kurzor do prvního pole; obsah líného modalu se na Tom Select napojí až po vložení
-$(document).on('shown.bs.modal', '.modal', function () {
-	const modal = this;
+delegate('shown.bs.modal', '.modal', (e, modal) => {
 	whenLazyModalLoaded(modal, () => requestAnimationFrame(() => focusFirstField(modal)));
 });
 
@@ -47,8 +46,7 @@ document.addEventListener('keydown', (e) => {
 // Bootstrap zavírá modal na Esc posluchačem přímo na .modal, Esc z pole proto zastaví už .modal-dialog
 const escapeDialogs = new WeakSet();
 
-$(document).on('show.bs.modal', '.modal', function () {
-	const modal = this;
+delegate('show.bs.modal', '.modal', (e, modal) => {
 	const dialog = modal.querySelector('.modal-dialog');
 	if (!dialog || escapeDialogs.has(dialog)) return;
 	escapeDialogs.add(dialog);
@@ -61,12 +59,12 @@ $(document).on('show.bs.modal', '.modal', function () {
 // Backdrop a zámek posunu stránky by pak zůstaly viset, protože je už nemá kdo zavřít.
 const openModals = new Set();
 
-$(document).on('show.bs.modal', '.modal', function () {
-	openModals.add(this);
+delegate('show.bs.modal', '.modal', (e, modal) => {
+	openModals.add(modal);
 });
 
-$(document).on('hidden.bs.modal', '.modal', function () {
-	openModals.delete(this);
+delegate('hidden.bs.modal', '.modal', (e, modal) => {
+	openModals.delete(modal);
 });
 
 onContentLoaded(() => {

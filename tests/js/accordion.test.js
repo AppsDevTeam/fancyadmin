@@ -34,7 +34,6 @@ const openIds = (wrap) => [...wrap.querySelectorAll('.accordion-section > .colla
 beforeAll(async () => {
 	// jsdom nemá scrollIntoView, ?section= na něj sekci posouvá
 	Element.prototype.scrollIntoView = vi.fn();
-	await import('../../assets/js/_jquery-global.js');
 	({ default: naja } = await import('../../assets/js/naja.js'));
 	({ stopObserving } = await import('../../assets/js/accordion.js'));
 });

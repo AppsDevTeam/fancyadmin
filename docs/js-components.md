@@ -1,6 +1,6 @@
 # JS komponenty (adt-js-components 3.4) a Tom Select
 
-Fancyadmin stojí na `adt-js-components` ^3.4 - bez jQuery pluginů, AJAX přes Naja, rozbalovací pole
+Fancyadmin stojí na `adt-js-components` ^3.7 - bez jQuery, AJAX přes Naja, rozbalovací pole
 přes [Tom Select](https://tom-select.js.org) místo Select2. Tady je, co se spouští samo, jak se to nastavuje
 a jak převést projekt ze Select2.
 
@@ -81,7 +81,7 @@ klíč, který je v `jsComponentsConfig` nebo `DEFAULTS` (`select`), se přepí�
 
 - `adt-js-components` na `^3.4`; `naja` jako peer dependency (fancyadmin ji inicializuje sám, viz README, AJAX).
 - Pryč: `select2`, `select2-bootstrap-5-theme`, `nette.ajax.js`, `adt-nette-ajax`, `forms-replicator` - pokud
-  je nepoužívá jiná část projektu. jQuery zůstává jen kvůli vlastnímu kódu projektu, knihovny ho nepotřebují.
+  je nepoužívá jiná část projektu. Fancyadmin ani knihovny jQuery nepotřebují, viz README, Bez jQuery.
 
 ### Atributy a volby
 

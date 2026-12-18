@@ -207,7 +207,7 @@ function buildStickyThead(grid) {
 	}
 	sticky?.remove();
 
-	const clone = $(parts.thead).clone(true, true)[0];
+	const clone = parts.thead.cloneNode(true);
 	clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
 	proxyCloneInputs(clone, parts.thead);
 
@@ -303,9 +303,9 @@ window.addEventListener('resize', () => {
 	scheduleUpdate();
 });
 
-onContentLoaded(function ($el) {
+onContentLoaded(function (root) {
 	widthsDirty = true;
-	observeLoadMore($el[0] || document);
+	observeLoadMore(root);
 	bindScroll();
 	scheduleUpdate();
 });

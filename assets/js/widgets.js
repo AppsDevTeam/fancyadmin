@@ -18,7 +18,7 @@ export function applyHeaderImages(root) {
 	});
 }
 
-onContentLoaded(($root) => applyHeaderImages($root[0]));
+onContentLoaded(applyHeaderImages);
 
 /** Adresa stránky se zvoleným obdobím a adresa požadavku, která navíc žádá překreslení widgetu. */
 export function periodUrls(select, location = window.location) {

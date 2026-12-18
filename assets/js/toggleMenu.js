@@ -1,42 +1,60 @@
 import { onContentLoaded } from './naja';
 
-onContentLoaded(function (el, data) {
+function isSubMenuLink(link) {
+	const href = link.getAttribute('href');
+
+	return href.startsWith('#') || href.startsWith('.');
+}
+
+// Výška obsahu jako dřív jQuery .height() - clientHeight by navíc odečetl vodorovný posuvník
+function contentHeight(element) {
+	const style = getComputedStyle(element);
+	const height = parseFloat(style.height);
+	if (style.boxSizing !== 'border-box') {
+		return height;
+	}
+
+	return height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+		- parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
+}
+
+onContentLoaded(function (el) {
 
 	setTimeout(() => {
-		$(el).find('.delay-animate').removeClass('delay-animate');
+		el.querySelectorAll('.delay-animate').forEach(element => element.classList.remove('delay-animate'));
 	}, 250)
 
-	$(el).find('.bottom-mobile-menu a').on('click', (e) => {
+	el.querySelectorAll('.bottom-mobile-menu a').forEach(link => link.addEventListener('click', (e) => {
 		e.stopPropagation();
-		const selector = $(e.currentTarget).attr('href');
-		const hasSubMenu = selector.startsWith('#') || selector.startsWith('.');
-		const currentIsOpened = $(e.currentTarget).hasClass('isOpened');
+		const selector = e.currentTarget.getAttribute('href');
+		const hasSubMenu = isSubMenuLink(e.currentTarget);
+		const currentIsOpened = e.currentTarget.classList.contains('isOpened');
 
-		$('.bottom-mobile-menu a').map((i, el) => {
-			if ($(el).attr('href').startsWith('#') || $(el).attr('href').startsWith('.')) {
-				$($(el).attr('href')).toggleClass('opened', false);
+		document.querySelectorAll('.bottom-mobile-menu a').forEach((menuLink) => {
+			if (isSubMenuLink(menuLink)) {
+				document.querySelectorAll(menuLink.getAttribute('href')).forEach(subMenu => subMenu.classList.remove('opened'));
 			}
-			$(el).toggleClass('isOpened', false);
+			menuLink.classList.remove('isOpened');
 		});
 
 		if (hasSubMenu && !currentIsOpened) {
-			const $subMenu = $(selector);
-			const isOpened = $subMenu.hasClass('opened');
+			const subMenus = document.querySelectorAll(selector);
+			const isOpened = [...subMenus].some(subMenu => subMenu.classList.contains('opened'));
 
-			$subMenu.toggleClass('opened', !isOpened);
-			$(e.currentTarget).toggleClass('isOpened', !isOpened);
+			subMenus.forEach(subMenu => subMenu.classList.toggle('opened', !isOpened));
+			e.currentTarget.classList.toggle('isOpened', !isOpened);
 		}
 
-	})
+	}))
 
-	$(el).find('[data-app-container]').map((i, el) => {
-		let prevScrollPos = $(el).scrollTop();
+	el.querySelectorAll('[data-app-container]').forEach((el) => {
+		let prevScrollPos = el.scrollTop;
 		let top = 0;
-		$(el).on('scroll', (e) => {
-			if ($(window).width() < 575) {
-				const innerHeight = $(el)[0].scrollHeight;
-				const outerHeight = $(el).height();
-				let currentScrollPos = Math.min(Math.max($(el).scrollTop(), 0), (innerHeight - outerHeight - 80));
+		el.addEventListener('scroll', (e) => {
+			if (document.documentElement.clientWidth < 575) {
+				const innerHeight = el.scrollHeight;
+				const outerHeight = contentHeight(el);
+				let currentScrollPos = Math.min(Math.max(el.scrollTop, 0), (innerHeight - outerHeight - 80));
 				let diff = currentScrollPos - prevScrollPos;
 
 				if ((innerHeight - outerHeight) > 15 && Math.abs(diff) > 0) {
@@ -44,11 +62,11 @@ onContentLoaded(function (el, data) {
 					prevScrollPos = currentScrollPos;
 				}
 			} else {
-				prevScrollPos = $(el).scrollTop();
+				prevScrollPos = el.scrollTop;
 				top = 0;
 			}
 
-			$('.navbar').css({top: `${0 - top}px`});
+			document.querySelectorAll('.navbar').forEach(navbar => navbar.style.top = `${0 - top}px`);
 		});
 	})
 });

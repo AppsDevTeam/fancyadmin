@@ -45,7 +45,6 @@ beforeAll(async () => {
 	window.matchMedia = vi.fn((query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
 	Element.prototype.scrollIntoView = vi.fn();
 	globalThis.fetch = vi.fn((url) => respond(String(url)));
-	await import('../../assets/js/_jquery-global.js');
 	({ openQuickbarAi } = await import('../../assets/js/quickbar.js'));
 
 	document.body.innerHTML = quickbarHtml();

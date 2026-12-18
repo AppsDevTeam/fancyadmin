@@ -12,7 +12,6 @@ const option = (name, value, fallback, active) => `<a href="/admin/?stale=1" cla
 	data-widget-switch="dashboard-trend-switch[${name}]" data-widget-value="${value}" data-widget-default="${fallback}" data-widget-redraw="dashboard-trend-redraw">${value}</a>`;
 
 beforeAll(async () => {
-	await import('../../assets/js/_jquery-global.js');
 	({ default: naja } = await import('../../assets/js/naja.js'));
 	({ switchUrls } = await import('../../assets/js/widgets.js'));
 });

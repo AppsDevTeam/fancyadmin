@@ -6,7 +6,6 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import autoprefixer from 'autoprefixer';
-import inject from '@rollup/plugin-inject';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -80,21 +79,8 @@ export default defineConfig(({ mode }) => {
 		},
 
 		plugins: [
-			// Inject jQuery globally (replaces webpack ProvidePlugin / expose-loader).
-			// select2's UMD self-registers on the global jQuery, so don't rewrite it there.
-			inject({
-				include: ['**/*.js'],
-				exclude: [/select2/],
-				$: 'jquery',
-				jQuery: 'jquery',
-			}),
-
 			copyFonts(),
 		],
-
-		optimizeDeps: {
-			include: ['jquery'],
-		},
 
 		define: {
 			'process.env.NODE_ENV': JSON.stringify(mode),

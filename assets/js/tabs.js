@@ -1,3 +1,4 @@
+import { onDomReady } from './dom';
 import { onContentLoaded } from './naja';
 // Záložky (.nav-tabs) — přejíždějící podtržení aktivní záložky, přetečení do „Další“
 // (Bootstrap dropdown) a pod 992 px posuvná lišta se šipkami (.nav-tabs-sm jen lišta).
@@ -196,7 +197,7 @@ document.addEventListener('click', (e) => {
 NARROW.addEventListener('change', relayoutAll);
 document.fonts?.ready.then(relayoutAll);
 
-$(initTabs);
+onDomReady(initTabs);
 onContentLoaded(initTabs);
 
 export { initTabs, relayoutAll };

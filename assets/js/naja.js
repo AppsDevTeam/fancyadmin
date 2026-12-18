@@ -14,10 +14,10 @@
 // Zpět / Vpřed vrátí i pozici ve stránce: před přechodem se uloží do stavu historie (stránka
 // se posouvá v kontejneru aplikace, ne v okně - prohlížeč by ji sám neobnovil).
 
-import $ from 'jquery';
 import naja from 'naja';
 import { cleanUrl } from './signalCsrf';
 import './submitLock';
+import { onDomReady } from './dom';
 
 // datagrid/datagrid.js a projekty hledají globální naja
 window.naja = naja;
@@ -30,14 +30,6 @@ naja.uiHandler.selector = '[data-fancyadmin-naja-never]';
 
 function isSameOrigin(url) {
 	return new URL(url, window.location.href).origin === window.location.origin;
-}
-
-function onDomReady(callback) {
-	if (document.readyState === 'loading') {
-		document.addEventListener('DOMContentLoaded', callback, { once: true });
-	} else {
-		callback();
-	}
 }
 
 const ignoreErrors = () => {
@@ -185,18 +177,22 @@ naja.addEventListener('complete', () => {
 
 /**
  * Zavolá callback pro celý dokument a pak pro každý snippet překreslený ajaxem
- * (náhrada $.nette.ext('live').after). Callback dostane jQuery objekt.
+ * (náhrada $.nette.ext('live').after). Callback dostane document, pak element snippetu.
+ *
+ * @param {function(Element|Document): void} callback
  */
 export function onContentLoaded(callback) {
-	naja.snippetHandler.addEventListener('afterUpdate', (e) => callback($(e.detail.snippet)));
-	callback($(document));
+	naja.snippetHandler.addEventListener('afterUpdate', (e) => callback(e.detail.snippet));
+	callback(document);
 }
 
 /**
  * Zavolá callback pro snippet těsně před jeho překreslením (náhrada $.nette.ext('snippets').before).
+ *
+ * @param {function(Element): void} callback
  */
 export function onBeforeSnippetUpdate(callback) {
-	naja.snippetHandler.addEventListener('beforeUpdate', (e) => callback($(e.detail.snippet)));
+	naja.snippetHandler.addEventListener('beforeUpdate', (e) => callback(e.detail.snippet));
 }
 
 /**
