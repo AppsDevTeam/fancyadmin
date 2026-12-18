@@ -63,6 +63,7 @@
 // vedle Chatu v liště, vidět i se zavřeným panelem; null obojí odebere. openQuickbarChat(chatId) otevře panel v konverzaci.
 //
 // Na mobilu je v liště i Menu (@quickbarMenu.latte) místo bočního menu a AI se neroztahuje na celou plochu.
+// Vypnutá lišta je na mobilu navigace: položky menu (podmenu v okně nav-<index>) a Menu.
 //
 // AI asistent zdroj nepotřebuje - panel hostí widget adt-ai-chat (assets/js/aiChat.js), konfiguraci dá AiPresenter.
 // Konverzace můžou nést volitelně `preview` (náhled poslední zprávy) a `unread` (nepřečtená odpověď).
@@ -2889,12 +2890,12 @@ document.addEventListener('click', (e) => {
 	}
 }, true);
 
-// Menu na desktopu není, ostatní okna zůstanou otevřená
+// Menu a podmenu položek lišty (nav-*) na desktopu nejsou, ostatní okna zůstanou otevřená
 mobileQuery.addEventListener('change', () => {
 	if (!bar()) {
 		return;
 	}
-	if (!mobileQuery.matches && state.open === 'menu') {
+	if (!mobileQuery.matches && (state.open === 'menu' || state.open?.startsWith('nav-'))) {
 		close();
 	} else {
 		render();

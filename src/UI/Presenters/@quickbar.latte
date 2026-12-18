@@ -167,11 +167,9 @@
 	</section>
 {/foreach}
 
-{* Bez položek jen Menu na mobilu (QuickbarSettings::isMobileMenu()), na širší obrazovce se lišta nekreslí *}
-<div n:class="quickbar, $hasSearch ? quickbar--with-search, !$quickbarItems ? quickbar--menu-only" data-quickbar>
-	{* Menu a ikonové hledání jen na mobilu, viz _quickbar.scss *}
-	<button type="button" class="btn btn-icon btn-sm btn-glass quickbar-button quickbar-menu-button" title="{_fcadmin.layout.quickbar.menu.label}" aria-label="{_fcadmin.layout.quickbar.menu.label}"
-		aria-controls="quickbar-panel-menu" aria-expanded="false" data-quickbar-toggle="menu"><i class="fa-solid fa-bars"></i></button>
+{* Vypnutá lišta (bez položek) je na mobilu navigace - položky menu a Menu, na širší obrazovce se nekreslí *}
+<div n:class="quickbar, $hasSearch ? quickbar--with-search, !$quickbarItems ? quickbar--nav" data-quickbar>
+	{* Ikonové hledání, položky menu a Menu jen na mobilu, viz _quickbar.scss *}
 	<button n:if="$hasSearch" type="button" class="btn btn-icon btn-sm btn-glass quickbar-button quickbar-search-button" title="{_fcadmin.layout.quickbar.search.placeholder}" aria-label="{_fcadmin.layout.quickbar.search.placeholder}"
 		aria-controls="quickbar-panel-search" data-quickbar-toggle="search"><i class="fa-solid fa-magnifying-glass"></i></button>
 	<label n:if="$hasSearch" class="quickbar-search">
@@ -193,6 +191,29 @@
 			<span n:if="$item->getBadgeClass()" class="badge {$item->getBadgeClass()} quickbar-badge" data-quickbar-count="{$item->value}" hidden></span>
 		</button>
 	</div>
+	{* Zvýraznění aktuální stránky se překresluje i při ajaxovém přechodu (BasePresenterTrait::afterRender()) *}
+	<div n:if="!$quickbarItems" class="quickbar-nav" n:snippet="quickbarNav">
+		{foreach $navbarMenu->getMobileBarItems($user, $presenter) as $key => $menuItem}
+			{var $badge = $menuItem->getBadge($presenter)}
+			{var $label = ($menuItem->getLabel()|translate)}
+			{if $menuItem->getLink()}
+				<a href="{$presenter->link($menuItem->getLink(), $menuItem->getLinkArgs())}" n:class="btn, btn-icon, btn-sm, btn-glass, quickbar-button, quickbar-nav-item, $menuItem->isCurrent($presenter) ? quickbar-nav-item--current"
+					title="{$label}" aria-label="{$label}" n:attr="['aria-current' => $menuItem->isCurrent($presenter) ? 'page' : null] + $menuItem->getLinkAttributes()">
+					{$menuItem->getIconHtml()}
+					<span n:if="$badge !== null" n:class="menu-item-badge, $badge === true ? menu-item-badge--dot">{if $badge !== true}{$badge}{/if}</span>
+				</a>
+			{else}
+				<button type="button" n:class="btn, btn-icon, btn-sm, btn-glass, quickbar-button, quickbar-nav-item, $menuItem->isCurrent($presenter) ? quickbar-nav-item--current"
+					title="{$label}" aria-label="{$label}" aria-expanded="false" data-quickbar-toggle="nav-{$key}">
+					{$menuItem->getIconHtml()}
+					<span n:if="$badge !== null" n:class="menu-item-badge, $badge === true ? menu-item-badge--dot">{if $badge !== true}{$badge}{/if}</span>
+				</button>
+			{/if}
+		{/foreach}
+	</div>
+	{* Menu vpravo, vlevo bývá úvodní stránka *}
+	<button type="button" class="btn btn-icon btn-sm btn-glass quickbar-button quickbar-menu-button" title="{_fcadmin.layout.quickbar.menu.label}" aria-label="{_fcadmin.layout.quickbar.menu.label}"
+		aria-controls="quickbar-panel-menu" aria-expanded="false" data-quickbar-toggle="menu"><i class="fa-solid fa-bars"></i></button>
 </div>
 
 {* Připnutí sloupce (od md) - stav a popisek přepíná quickbar.js *}

@@ -120,11 +120,8 @@
 
 	{if $primaryTemplate}
 		{block menu}
+			{* Na mobilu je místo bočního menu navigace v rychlé liště (i vypnuté) *}
 			{include @sideMenu.latte}
-			{* S rychlou lištou je navigace na mobilu v jejím okně Menu *}
-			{if empty($quickbarItems) && empty($quickbarMobileMenu)}
-				{include @mobileMenu.latte}
-			{/if}
 		{/block}
 
 		<div class="container-fluid delay-animate container-main" data-app-container>
@@ -240,9 +237,12 @@
 </div>
 {* Rychlá lišta mimo snippet body - ajaxový přechod na jinou stránku ji nepřekreslí, takže
    otevřený panel (AI asistent, chat) i rozepsaný text zůstanou. Zvýraznění aktuální položky
-   menu lišty má vlastní snippet quickbarMenu. *}
-{if $primaryTemplate && (!empty($quickbarItems) || !empty($quickbarMobileMenu))}
-	{include @quickbar.latte}
+   menu lišty má vlastní snippety quickbarMenu, quickbarNav a quickbarNavPanels - snippety
+   vložené šablony pošle ajax jen přes snippetArea. *}
+{if $primaryTemplate}
+	{snippetArea quickbar}
+		{include @quickbar.latte}
+	{/snippetArea}
 {/if}
 {* Flash zprávy mimo snippet body - ajaxový přechod je nezavře *}
 <div class="flash-stack" aria-live="polite" data-action-label="{_fcadmin.global.flashes.close}" data-close-label="{_fcadmin.global.flashes.dismiss}" data-sortable-error="{_fcadmin.global.flashes.sortableError}"></div>

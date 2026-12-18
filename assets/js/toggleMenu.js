@@ -1,11 +1,5 @@
 import { onContentLoaded } from './naja';
 
-function isSubMenuLink(link) {
-	const href = link.getAttribute('href');
-
-	return href.startsWith('#') || href.startsWith('.');
-}
-
 // Výška obsahu jako dřív jQuery .height() - clientHeight by navíc odečetl vodorovný posuvník
 function contentHeight(element) {
 	const style = getComputedStyle(element);
@@ -23,29 +17,6 @@ onContentLoaded(function (el) {
 	setTimeout(() => {
 		el.querySelectorAll('.delay-animate').forEach(element => element.classList.remove('delay-animate'));
 	}, 250)
-
-	el.querySelectorAll('.bottom-mobile-menu a').forEach(link => link.addEventListener('click', (e) => {
-		e.stopPropagation();
-		const selector = e.currentTarget.getAttribute('href');
-		const hasSubMenu = isSubMenuLink(e.currentTarget);
-		const currentIsOpened = e.currentTarget.classList.contains('isOpened');
-
-		document.querySelectorAll('.bottom-mobile-menu a').forEach((menuLink) => {
-			if (isSubMenuLink(menuLink)) {
-				document.querySelectorAll(menuLink.getAttribute('href')).forEach(subMenu => subMenu.classList.remove('opened'));
-			}
-			menuLink.classList.remove('isOpened');
-		});
-
-		if (hasSubMenu && !currentIsOpened) {
-			const subMenus = document.querySelectorAll(selector);
-			const isOpened = [...subMenus].some(subMenu => subMenu.classList.contains('opened'));
-
-			subMenus.forEach(subMenu => subMenu.classList.toggle('opened', !isOpened));
-			e.currentTarget.classList.toggle('isOpened', !isOpened);
-		}
-
-	}))
 
 	el.querySelectorAll('[data-app-container]').forEach((el) => {
 		let prevScrollPos = el.scrollTop;

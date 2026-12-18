@@ -77,7 +77,6 @@ trait BasePresenterTrait
 		$this->getTemplate()->darkColors = $this->_fancyAdmin->getDarkColors();
 		$this->getTemplate()->quickbarItems = $this->primaryTemplate ? $this->getQuickbarItems() : [];
 		$this->getTemplate()->quickbarAiUrl = in_array(QuickbarItem::Ai, $this->getTemplate()->quickbarItems, true) ? $this->getQuickbarAiUrl() : null;
-		$this->getTemplate()->quickbarMobileMenu = $this->primaryTemplate && !$this->getTemplate()->quickbarItems && $this->isQuickbarMobileMenu();
 		$pushSubscription = $this->getPushSubscription();
 		$this->getTemplate()->pushSubscription = $pushSubscription !== null
 			? Json::encode($pushSubscription + ['refreshUrl' => $this->link('this', ['do' => 'pushSubscription'])])
@@ -188,12 +187,6 @@ trait BasePresenterTrait
 		return in_array(QuickbarItem::Ai, $items, true) && $this->getQuickbarAiUrl() === null
 			? array_values(array_filter($items, fn(QuickbarItem $item) => $item !== QuickbarItem::Ai))
 			: $items;
-	}
-
-	/** Vypnutá lišta jen s tlačítkem Menu na mobilu (QuickbarSettings::isMobileMenu()); projekt může přepsat. */
-	protected function isQuickbarMobileMenu(): bool
-	{
-		return $this->_quickbarSettings->isMobileMenu();
 	}
 
 	/**
@@ -320,8 +313,11 @@ trait BasePresenterTrait
 		if (!$this->isControlInvalid()) {
 			$this->redrawControl('title');
 			$this->redrawControl('body');
-			// Rychlá lišta je mimo body, překresluje se jen zvýraznění položky v jejím menu
+			// Rychlá lišta je mimo body, překresluje se jen zvýraznění položek menu v ní
+			$this->redrawControl('quickbar');
 			$this->redrawControl('quickbarMenu');
+			$this->redrawControl('quickbarNav');
+			$this->redrawControl('quickbarNavPanels');
 			$this->redrawControl('modals');
 		} elseif ($this->primaryTemplate && $this->isPersistentNoticeChangedBySignal()) {
 			// Ajax, ktery prekresluje jen cast stranky (pretazeny radek gridu, ulozeny bocni panel),
