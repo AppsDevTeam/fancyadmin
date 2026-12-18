@@ -392,6 +392,22 @@ fancyadmin:
 	personalDataAclResource: App\Model\Entities\Enums\AclResourceNameEnum::PERSONAL_DATA
 ```
 
+### 4.1 Práva akcí, signálů, komponent a panelů zprava (`#[SecurityCheckAttribute]`)
+
+- Atribut na `action<Akce>()` nahradí resource presenteru, atribut na `handle<Signál>()` se kontroluje navíc k akci.
+- Atribut na `createComponent<Name>()` omezí komponentu: vytvoří ji (vykreslí i přijme její signál) jen
+  uživatel s tím právem.
+- Formulář panelu zprava se odesílá signálem komponenty (`<x>SidePanel-form-submit`), u něj se ověří jen právo akce,
+  ne signálu presenteru, kterým se panel otevírá. Panel bez atributu na `createComponent…SidePanel()` proto při
+  signálu do panelu ověří i ten otevírací signál: s `editId` `handleEdit<X>()`, jinak `handleNew<X>()` (výchozí panel
+  `sidePanel` traitu `SidePanel` tedy `handleEdit()` / `handleNew()`). Metoda, která neexistuje, nic nevyžaduje.
+- Panel, který otevírá signál s jiným názvem, si právo označí atributem na své `createComponent` metodě:
+
+```php
+#[SecurityCheckAttribute(AclResourceNameEnum::TASKS)]
+public function createComponentTaskFormSidePanel(SidePanelControlFactory $factory): SidePanelControl
+```
+
 ---
 
 ## 5. Query třídy

@@ -23,6 +23,7 @@ use Nette\Application\Attributes\Persistent;
 use Nette\Application\BadRequestException;
 use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\InvalidLinkException;
+use Nette\ComponentModel\IComponent;
 use Nette\Http\FileUpload;
 use Nette\Security\AuthenticationException;
 use Nette\Utils\Strings;
@@ -310,6 +311,50 @@ trait AuthPresenterTrait
 		}
 
 		return $found;
+	}
+
+	/**
+	 * Komponentu s #[SecurityCheckAttribute] na createComponent<Name>() vytvoří jen uživatel s tím právem.
+	 * Bez atributu ověří panel zprava signál, kterým se otevírá (validateSidePanelSignal()).
+	 *
+	 * @throws ForbiddenRequestException
+	 */
+	protected function createComponent(string $name): ?IComponent
+	{
+		$method = 'createComponent' . ucfirst($name);
+		if (method_exists($this, $method) && !$this->validateSecurityAttributesOfMethod(new ReflectionMethod($this, $method))) {
+			$this->validateSidePanelSignal($name);
+		}
+
+		return parent::createComponent($name);
+	}
+
+	/**
+	 * Formulář panelu zprava se odesílá signálem komponenty (`sidePanel-form-submit`) a u něj se ověří jen
+	 * právo akce, ne signálu presenteru, kterým se panel otevírá. Kdo stránku vidí, ale panel otevřít nesmí,
+	 * by formulář jinak přesto odeslal. Panel `<x>SidePanel` (výchozí `sidePanel`) otevírá handleEdit<X>()
+	 * nebo handleNew<X>(), signál mířící do panelu proto ověří i atributy toho z nich, který odpovídá
+	 * formuláři: s `editId` úpravě, bez něj novému záznamu. Panel otevíraný jinak si právo označí
+	 * atributem na createComponent<X>SidePanel().
+	 *
+	 * @throws ForbiddenRequestException
+	 */
+	private function validateSidePanelSignal(string $name): void
+	{
+		if ($name !== 'sidePanel' && !str_ends_with($name, 'SidePanel')) {
+			return;
+		}
+
+		$receiver = $this->getSignal()[0] ?? null;
+		if ($receiver !== $name && !str_starts_with((string) $receiver, $name . IComponent::NameSeparator)) {
+			return;
+		}
+
+		$panel = $name === 'sidePanel' ? '' : ucfirst(substr($name, 0, -strlen('SidePanel')));
+		$method = self::SIGNAL_METHOD_PREFIX . ($this->getParameter('editId') ? 'Edit' : 'New') . $panel;
+		if (method_exists($this, $method)) {
+			$this->validateSecurityAttributesOfMethod(new ReflectionMethod($this, $method));
+		}
 	}
 
 	/**
