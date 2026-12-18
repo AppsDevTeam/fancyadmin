@@ -1,5 +1,5 @@
-import $ from 'jquery';
 import naja from 'naja';
+import { onDomReady } from './dom';
 
 // Rozměry a časy balíčku zpráv (docs/flashes.md)
 const GAP = 8;
@@ -293,7 +293,7 @@ export const showSortableError = () => {
 	showFlash(getStack()?.dataset.sortableError);
 };
 
-$(document).ready(adoptServerFlashes);
+onDomReady(adoptServerFlashes);
 
 // po překreslení snippetů - SnippetHandler poslouchá success dřív
 naja.addEventListener('success', adoptServerFlashes);

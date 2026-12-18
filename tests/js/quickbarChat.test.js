@@ -136,7 +136,6 @@ async function openThread() {
 beforeAll(async () => {
 	window.matchMedia = vi.fn((query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
 	Element.prototype.scrollIntoView = vi.fn();
-	await import('../../assets/js/_jquery-global.js');
 	({ setQuickbarSource, pickInQuickbar, refreshQuickbarChat, setQuickbarChatBar, setQuickbarIndicator, openQuickbarChat } = await import('../../assets/js/quickbar.js'));
 
 	document.body.innerHTML = quickbarHtml();

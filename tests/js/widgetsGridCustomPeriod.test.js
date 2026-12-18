@@ -6,7 +6,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 let validateCustomPeriod;
 
 beforeAll(async () => {
-	await import('../../assets/js/_jquery-global.js');
 	({ validateCustomPeriod } = await import('../../assets/js/widgets.js'));
 });
 

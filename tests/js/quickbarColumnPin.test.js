@@ -29,7 +29,6 @@ beforeAll(async () => {
 	// Desktop: panel je sloupec vpravo (min-width: 768px), ne mobil
 	window.matchMedia = vi.fn((query) => ({ matches: query.includes('min-width'), media: query, addEventListener() {}, removeEventListener() {} }));
 	Element.prototype.scrollIntoView = vi.fn();
-	await import('../../assets/js/_jquery-global.js');
 	({ setQuickbarSource } = await import('../../assets/js/quickbar.js'));
 
 	document.body.innerHTML = quickbarHtml();

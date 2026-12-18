@@ -111,8 +111,7 @@ document.addEventListener('keydown', (e) => {
 	}
 }, true);
 
-onBeforeSnippetUpdate(($snippet) => {
-	const snippet = $snippet[0];
+onBeforeSnippetUpdate((snippet) => {
 	if (current && snippet.contains(current)) {
 		hide();
 	}

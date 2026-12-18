@@ -3,27 +3,28 @@ import { interceptServerFlashes, showServerFlash, splitMessage } from './flashes
 import { onBeforeSnippetUpdate } from './naja';
 import { focusFirstField, keepTabInside, leaveFieldOnEscape } from './formFocus';
 import { showConfirm } from './dialog';
+import { delegate, onDomReady } from './dom';
 
-$(function () {
+onDomReady(() => {
 	const panels = {
 		'snippet--sidePanel': { isDirty: false },
 		'snippet--sidePanelStacked': { isDirty: false },
 	};
 
-	let $stackedTarget = null;
+	let stackedTarget = null;
 
 	const hasContent = (container) => !!container && !!container.querySelector('[id^="snippet--sidePanel"] :is(form, .side-panel-body, .side-panel-loading)');
 
 	function getPanelId(el) {
-		const $snippet = $(el).closest('.side-panel-template-container').find('[id^="snippet--sidePanel"]').first();
-		return $snippet.length ? $snippet.attr('id') : null;
+		const snippet = el.closest('.side-panel-template-container')?.querySelector('[id^="snippet--sidePanel"]');
+		return snippet ? snippet.id : null;
 	}
 
 	function closeSidePanel(panelId) {
-		$('#' + panelId).html('');
+		document.getElementById(panelId)?.replaceChildren();
 		panels[panelId].isDirty = false;
 		if (panelId === 'snippet--sidePanelStacked') {
-			$stackedTarget = null;
+			stackedTarget = null;
 		}
 	}
 
@@ -35,7 +36,7 @@ $(function () {
 		}
 
 		// Primarni je zustat v uprave - zahozeni rozdelane prace je ta mene obvykla volba.
-		const config = $('#' + panelId + ' .side-panel-config').data();
+		const config = document.querySelector('#' + panelId + ' .side-panel-config')?.dataset || {};
 		showConfirm({
 			title: config.closeConfirm || 'Close without saving?',
 			text: config.closeConfirmText || null,
@@ -66,26 +67,24 @@ $(function () {
 	}
 
 	function fillStackedTarget(result) {
-		if (!result || !$stackedTarget || !$stackedTarget.length) return;
+		if (!result || !stackedTarget) return;
 
-		if ($stackedTarget.is('select')) {
+		if (stackedTarget instanceof HTMLSelectElement) {
 			const value = String(result.value);
-			let $option = $stackedTarget.find('option').filter(function () {
-				return this.value === value;
-			});
-			if (!$option.length) {
-				$option = $(new Option(result.label, value));
-				$stackedTarget.append($option);
+			let option = [...stackedTarget.options].find((el) => el.value === value);
+			if (!option) {
+				option = new Option(result.label, value);
+				stackedTarget.append(option);
 			}
-			if ($stackedTarget.prop('multiple')) {
-				$option.prop('selected', true);
+			if (stackedTarget.multiple) {
+				option.selected = true;
 			} else {
-				$stackedTarget.val(value);
+				stackedTarget.value = value;
 			}
 		} else {
-			$stackedTarget.val(result.value);
+			stackedTarget.value = result.value ?? '';
 		}
-		$stackedTarget.trigger('change');
+		stackedTarget.dispatchEvent(new Event('change', { bubbles: true }));
 	}
 
 	// Reset dirty řešíme už v "before" fázi odeslání formuláře z panelu.
@@ -128,7 +127,7 @@ $(function () {
 		if (payload && payload.sidePanelStackedResult) {
 			fillStackedTarget(payload.sidePanelStackedResult);
 			panels['snippet--sidePanel'].isDirty = true;
-			$stackedTarget = null;
+			stackedTarget = null;
 		}
 	});
 
@@ -137,11 +136,11 @@ $(function () {
 	let pendingSave = null;
 	let saved = null;
 
-	onBeforeSnippetUpdate(function ($el) {
+	onBeforeSnippetUpdate(function (el) {
 		// Po přesměrování se čeká až na následný požadavek
 		if (!pendingSave || saved || Date.now() - pendingSave.at > 15000) return;
 		const container = pendingSave.container;
-		if (!$el[0].contains(container) && !container.contains($el[0])) return;
+		if (!el.contains(container) && !container.contains(el)) return;
 
 		// Bez obsahu - klonovaný formulář by zdvojil pole i komponenty; šířka z něj se drží inline
 		const ghost = container.cloneNode(true);
@@ -203,12 +202,15 @@ $(function () {
 		if (!el || !el.matches('[data-fancyadmin-side-panel-stacked]')) {
 			return;
 		}
-		$stackedTarget = $(el).closest('.input-group').find('select, input:not([type="hidden"]), textarea').first();
-		$('#snippet--sidePanelStacked').html('<div class="side-panel-loading"><div class="spinner-border" role="status"></div></div>');
+		stackedTarget = el.closest('.input-group')?.querySelector('select, input:not([type="hidden"]), textarea') || null;
+		const stacked = document.getElementById('snippet--sidePanelStacked');
+		if (stacked) {
+			stacked.innerHTML = '<div class="side-panel-loading"><div class="spinner-border" role="status"></div></div>';
+		}
 	});
 
 	naja.addEventListener('complete', function () {
-		$('#snippet--sidePanelStacked > .side-panel-loading').remove();
+		document.querySelectorAll('#snippet--sidePanelStacked > .side-panel-loading').forEach((el) => el.remove());
 	});
 
 	// Nadpis nového záznamu je text tlačítka, které panel otevřelo; ikonové tlačítko dá svůj popisek
@@ -294,19 +296,21 @@ $(function () {
 
 	// Změna hodnoty v inputu → dirty. Obsah, který si ukládá sám (např. AI chat),
 	// se z toho vyjímá atributem data-fancyadmin-side-panel-no-dirty.
-	$(document).on('change input', '[id^="snippet--sidePanel"] form :input', function () {
-		if ($(this).closest('[data-fancyadmin-side-panel-no-dirty]').length) {
+	const markDirty = (e, input) => {
+		if (input.closest('[data-fancyadmin-side-panel-no-dirty]')) {
 			return;
 		}
-		const panelId = getPanelId(this);
+		const panelId = getPanelId(input);
 		if (panelId && panels[panelId]) {
 			panels[panelId].isDirty = true;
 		}
-	});
+	};
+	delegate('change', '[id^="snippet--sidePanel"] form :is(input, select, textarea, button)', markDirty);
+	delegate('input', '[id^="snippet--sidePanel"] form :is(input, select, textarea, button)', markDirty);
 
 	// Přidání / odebrání řádku replikátorem → dirty
-	$(document).on('click', '[id^="snippet--sidePanel"] [data-adt-replicator-add], [id^="snippet--sidePanel"] [data-adt-replicator-remove]', function () {
-		const panelId = getPanelId(this);
+	delegate('click', '[id^="snippet--sidePanel"] [data-adt-replicator-add], [id^="snippet--sidePanel"] [data-adt-replicator-remove]', (e, button) => {
+		const panelId = getPanelId(button);
 		if (panelId && panels[panelId]) {
 			panels[panelId].isDirty = true;
 		}
@@ -473,12 +477,12 @@ $(function () {
 		if (container) updateLines(container);
 	}, true);
 	// Přepnutí záložky v hlavičce začne nový obsah od začátku
-	$(document).on('shown.bs.tab', '.side-panel-template-container', function (e) {
+	delegate('shown.bs.tab', '.side-panel-template-container', (e, container) => {
 		if (e.target.closest('.side-panel-template-tabs')) {
-			const scroller = this.querySelector('.side-panel-scroll') || this.querySelector('[id^="snippet--sidePanel"]');
+			const scroller = container.querySelector('.side-panel-scroll') || container.querySelector('[id^="snippet--sidePanel"]');
 			if (scroller) scroller.scrollTop = 0;
 		}
-		updateLines(this);
+		updateLines(container);
 	});
 	// Klientská validace neodešle formulář, chybu ale může mít v jiné záložce; capture, aby to běželo před odesláním
 	document.addEventListener('click', (e) => {
@@ -504,9 +508,7 @@ $(function () {
 	});
 	applyPanelState();
 
-	$(document).on('click', '.side-panel-template-backdrop:not(.side-panel-template-backdrop--stacked)', () => tryClose('snippet--sidePanel'));
-	$(document).on('click', '.side-panel-template-backdrop--stacked', () => tryClose('snippet--sidePanelStacked'));
-	$(document).on('click', '.side-panel-template-close', function () {
-		tryClose(getPanelId(this));
-	});
+	delegate('click', '.side-panel-template-backdrop:not(.side-panel-template-backdrop--stacked)', () => tryClose('snippet--sidePanel'));
+	delegate('click', '.side-panel-template-backdrop--stacked', () => tryClose('snippet--sidePanelStacked'));
+	delegate('click', '.side-panel-template-close', (e, button) => tryClose(getPanelId(button)));
 });

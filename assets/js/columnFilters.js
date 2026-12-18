@@ -1015,8 +1015,8 @@ document.addEventListener('click', (e) => {
 PHONE.addEventListener('change', () => document.querySelectorAll('.fa-filters-chip-scroll').forEach(updateChipArrows));
 
 // Panel uvnitř .table-responsive by se ořízl, Popper ho proto pozicuje vůči oknu
-export function initColumnFilters($el) {
-	$el[0].querySelectorAll(TOGGLE).forEach((toggle) => {
+export function initColumnFilters(root) {
+	root.querySelectorAll(TOGGLE).forEach((toggle) => {
 		// Panel všech filtrů začíná na levé hraně hledání, ne u ikony
 		const search = toggle.closest('[data-part="search"]');
 		Dropdown.getOrCreateInstance(toggle, {
@@ -1027,9 +1027,9 @@ export function initColumnFilters($el) {
 		});
 	});
 
-	$el[0].querySelectorAll('.fa-filters-chip-scroll').forEach(initChipArrows);
+	root.querySelectorAll('.fa-filters-chip-scroll').forEach(initChipArrows);
 
-	const revealed = $el[0].querySelector('[data-fa-filters-revealed]');
+	const revealed = root.querySelector('[data-fa-filters-revealed]');
 	if (revealed) {
 		const table = revealed.closest('.datagrid')?.querySelector('table');
 		table?.querySelectorAll(`.col-${CSS.escape(revealed.dataset.faFiltersRevealed)}`).forEach((cell) => cell.classList.add('fa-filters-col-new'));

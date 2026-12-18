@@ -6,7 +6,6 @@ import { beforeAll, describe, expect, it } from 'vitest';
 let applyHeaderImages;
 
 beforeAll(async () => {
-	await import('../../assets/js/_jquery-global.js');
 	({ applyHeaderImages } = await import('../../assets/js/widgets.js'));
 });
 

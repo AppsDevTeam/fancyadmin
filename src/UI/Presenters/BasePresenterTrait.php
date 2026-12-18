@@ -83,7 +83,7 @@ trait BasePresenterTrait
 			? Json::encode($pushSubscription + ['refreshUrl' => $this->link('this', ['do' => 'pushSubscription'])])
 			: null;
 		$this->getTemplate()->persistentNotice = $this->loadRenderedPersistentNotice();
-		$this->_jsComponents->setProjectComponents($this->_fancyAdmin->getJsComponentsConfig());
+		$this->_jsComponents->setProjectComponents($this->getJsComponentsConfig());
 		$this->getTemplate()->jsComponentsConfig = $this->_jsComponents->generateConfig();
 
 		// Keycloak — dynamický frame-src CSP header pro silent SSO iframe
@@ -155,6 +155,12 @@ trait BasePresenterTrait
 	 * presenter dostává přes `injectPrimary()` jinou vrstvu uživatelů (zákazníky webu), by jinak
 	 * kontroloval práva zákazníka.
 	 */
+	/** Nastavení builtinů adt-js-components z `jsComponentsConfig` projektu (přes výchozí JsComponents::DEFAULTS) */
+	protected function getJsComponentsConfig(): array
+	{
+		return $this->_fancyAdmin->getJsComponentsConfig();
+	}
+
 	protected function getPortalUser(): SecurityUser
 	{
 		return $this->_securityUser;

@@ -1,4 +1,5 @@
 import { showSortableError } from './flashes';
+import { delegate, queryAll } from './dom';
 import { ajax, onContentLoaded } from './naja';
 import { sortable } from './sortable';
 
@@ -85,8 +86,8 @@ sortable({
  * Bez pole Hledat kreslí knihovna řádek filtrů rozbalený (`collapse show`). Lišta s tlačítkem Filtry
  * (DataGridFilters.latte) nese stav ze serveru; do načtení JS řádek schová CSS, tady ho předáme Bootstrapu.
  */
-export function initCollapsedFilters($el) {
-	$el.find('.datagrid-filters-bar--collapsed').addBack('.datagrid-filters-bar--collapsed').each((index, bar) => {
+export function initCollapsedFilters(root) {
+	queryAll(root, '.datagrid-filters-bar--collapsed').forEach((bar) => {
 		const target = bar.querySelector('[data-bs-target]')?.dataset.bsTarget;
 		bar.parentElement.querySelectorAll(':scope > ' + target).forEach((filters) => filters.classList.remove('show'));
 		bar.classList.remove('datagrid-filters-bar--collapsed');
@@ -95,18 +96,21 @@ export function initCollapsedFilters($el) {
 
 onContentLoaded(initCollapsedFilters);
 
-// Nativní klik: jQuery .click() na odkazu spustí jen jQuery handlery, Naja na něj neslyší
-$(document).on('hidden.bs.collapse', '.datagrid form > .collapse', (e) => {
-	$(e.currentTarget).closest('form').find('.reset-filter').get(0)?.click();
+delegate('hidden.bs.collapse', '.datagrid form > .collapse', (e, collapse) => {
+	collapse.closest('form').querySelector('.reset-filter')?.click();
 });
+
+const clickDetailLink = (row) => row.querySelector('.col-name > a')?.click();
 
 /**
  * Funkce zajistuje proklik na detail, pokud je na radku jenom jeden sloupec s odkazem ve sloupci col-name (musime mit
  * name pokazde i kdyby slo o id nebo jiny identifikator) Je klikatelny cely radek az na bunky obsahujici tlacitka, selecty
  * nebo inputy, stejne tak ignoruje sloupec col-action
  */
-$(document).on('click', '.click-line-detail table tbody td:not(.col-action):not(:has(button, input, select))', (e) => {
-	$(e.currentTarget).closest('tr').find('.col-name > a').click();
+delegate('click', '.click-line-detail table tbody td:not(.col-action)', (e, cell) => {
+	if (!cell.querySelector('button, input, select')) {
+		clickDetailLink(cell.closest('tr'));
+	}
 });
 
 /**
@@ -114,16 +118,20 @@ $(document).on('click', '.click-line-detail table tbody td:not(.col-action):not(
  * o id nebo jiny identifikator) a ignoruje kliknuti na bunky obsahujici odkaz, select, tlacitka ci inputy, steje tak
  * ignoruje sloupec col-action. Sloupcum s odkazem (i col-name) je treba pridat tridu click-line-detail-no-link-im-the-link.
  */
-$(document).on('click', '.click-line-detail-no-link table tbody td:not(.col-action):not(:has(a, button, input, select))', (e) => {
-	$(e.currentTarget).closest('tr').find('.col-name > a').click();
+delegate('click', '.click-line-detail-no-link table tbody td:not(.col-action)', (e, cell) => {
+	if (!cell.querySelector('a, button, input, select')) {
+		clickDetailLink(cell.closest('tr'));
+	}
 });
 
 /**
  * Funkce slouzi k prokliku pres bunku, ktera obsahuje link. Napriklad pokud budeme mit moznost se prokliknout jak na detail
  * zarizeni, tak platby. Musime ale na bunku dat classu click-line-detail-no-link-im-the-link
  */
-$(document).on('click', '.click-line-detail-no-link-im-the-link', (e) => {
-	$(e.currentTarget).find('a').click();
+delegate('click', '.click-line-detail-no-link-im-the-link', (e, cell) => {
+	if (!e.target.closest('a')) {
+		cell.querySelector('a')?.click();
+	}
 });
 
 /**
@@ -134,51 +142,53 @@ $(document).on('click', '.click-line-detail-no-link-im-the-link', (e) => {
  * Klik na odkaz (i sipku), tlacitko, input, select nebo akce (.datagrid-tree-item-right-actions) dela dal svoje.
  * Stejne jako u tabulky click-line-detail ignoruje sloupce s tlacitky, inputy a selecty, click-line-detail-no-link
  * navic i sloupce s odkazem.
- *
- * Odkaz se klika nativne (link.click()), jQuery .click() na <a> nenaviguje.
  */
 const treeRowSelector = '.datagrid-tree-item:not(.datagrid-tree-header) > .datagrid-tree-item-content';
 
-const openTreeRowDetail = (e, ignoredColumnSelector) => {
-	const $target = $(e.target);
-	if ($target.closest('a, button, input, select, textarea, label, .datagrid-tree-item-right-actions', e.currentTarget).length) {
+const openTreeRowDetail = (e, row, ignoredColumnContent) => {
+	const interactive = e.target.closest('a, button, input, select, textarea, label, .datagrid-tree-item-right-actions');
+	if (interactive && row.contains(interactive)) {
 		return;
 	}
-	if ($target.closest('.datagrid-tree-item-right-columns-column', e.currentTarget).is(ignoredColumnSelector)) {
+	const column = e.target.closest('.datagrid-tree-item-right-columns-column');
+	if (column && row.contains(column) && column.querySelector(ignoredColumnContent)) {
 		return;
 	}
-	const link = $(e.currentTarget).find('.datagrid-tree-item-left a:not([data-toggle-tree])').get(0);
-	if (link) {
-		link.click();
-	}
+	row.querySelector('.datagrid-tree-item-left a:not([data-toggle-tree])')?.click();
 };
 
-$(document).on('click', '.click-line-detail ' + treeRowSelector, (e) => {
-	openTreeRowDetail(e, ':has(button, input, select)');
+delegate('click', '.click-line-detail ' + treeRowSelector, (e, row) => {
+	openTreeRowDetail(e, row, 'button, input, select');
 });
 
-$(document).on('click', '.click-line-detail-no-link ' + treeRowSelector, (e) => {
-	openTreeRowDetail(e, ':has(a, button, input, select)');
+delegate('click', '.click-line-detail-no-link ' + treeRowSelector, (e, row) => {
+	openTreeRowDetail(e, row, 'a, button, input, select');
 });
 
-$(document).on('click', 'tbody tr:not(.row-item-detail) td:not(.col-action)', function (event) {
+delegate('click', 'tbody tr:not(.row-item-detail) td:not(.col-action)', (e, cell) => {
 	// Odkaz, tlačítko i prvek formuláře dělá své, detail řádku nepřepíná - ani klik na ikonu uvnitř nich
-	if ($(event.target).closest('a, button, input, select, textarea, label, .dropdown-menu, .menu-open-button', this).length) {
+	const interactive = e.target.closest('a, button, input, select, textarea, label, .dropdown-menu, .menu-open-button');
+	if (interactive && cell.contains(interactive)) {
 		return;
 	}
 
-	let $tr = $(this).parent();
+	const tr = cell.parentElement;
+	const detail = tr.nextElementSibling;
+	const showDetail = (row, show) => {
+		row.classList.toggle('toggled', show);
+		row.querySelectorAll('.item-detail-content').forEach((content) => {
+			content.style.display = show ? 'block' : 'none';
+		});
+	};
 
 	// Rozbalený smí být jen jeden detail — ostatní v tabulce zavřeme
-	$tr.closest('tbody').find('tr.row-item-detail.toggled').not($tr.next())
-		.removeClass('toggled')
-		.find('.item-detail-content').css('display', 'none');
+	tr.closest('tbody')?.querySelectorAll('tr.row-item-detail.toggled').forEach((row) => {
+		if (row !== detail) {
+			showDetail(row, false);
+		}
+	});
 
-	if ($tr.next().hasClass('toggled')) {
-		$tr.next().removeClass('toggled');
-		$tr.next().find('.item-detail-content').css('display', 'none');
-	} else {
-		$tr.next().addClass('toggled');
-		$tr.next().find('.item-detail-content').css('display', 'block');
+	if (detail) {
+		showDetail(detail, !detail.classList.contains('toggled'));
 	}
 });

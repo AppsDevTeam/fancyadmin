@@ -11,7 +11,7 @@ export function fitPopover(anchorTop, popoverHeight, viewportHeight, margin = 8)
 }
 
 // Míří myš z bodu from do bodu to k popoveru vpravo od menu? Musí jet doprava a vejít se do klínu
-// mezi from a levými rohy popoveru (jquery-menu-aim počítá totéž k rohům celého menu).
+// mezi from a levými rohy popoveru (menu-aim od Amazonu počítá totéž k rohům celého menu).
 export function isAimingAt(from, to, popoverRect, tolerance = 20) {
 	const dx = to.x - from.x;
 	const distance = popoverRect.left - from.x;

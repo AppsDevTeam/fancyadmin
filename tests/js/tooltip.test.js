@@ -22,7 +22,6 @@ function escape() {
 const tooltips = () => document.querySelectorAll('.tooltip');
 
 beforeAll(async () => {
-	await import('../../assets/js/_jquery-global.js');
 	({ default: naja } = await import('../../assets/js/naja.js'));
 	await import('../../assets/js/tooltip.js');
 });

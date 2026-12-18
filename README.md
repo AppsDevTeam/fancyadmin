@@ -1268,12 +1268,13 @@ předchozí stránky (po přihlášení chyběla lišta). `forceRedirect: true` 
 ```js
 import naja from 'naja';
 import { ajax, onBeforeSnippetUpdate, onContentLoaded } from '@fancyadmin/js/naja';
+import { queryAll } from '@fancyadmin/js/dom';
 
-// pro dokument a pak pro každý překreslený snippet (jQuery objekt)
-onContentLoaded(($el) => $el.find('[data-tooltip]').tooltip());
+// pro document a pak pro každý překreslený snippet (element); queryAll vrátí i snippet sám, když selektoru odpovídá
+onContentLoaded((root) => queryAll(root, '[data-chart]').forEach(initChart));
 
-// snippet těsně před překreslením
-onBeforeSnippetUpdate(($el) => { /* ... */ });
+// element snippetu těsně před překreslením
+onBeforeSnippetUpdate((snippet) => { /* ... */ });
 
 // GET z kódu: překreslí snippety, nezruší jiný běžící požadavek, adresu nemění
 ajax(url, { page: 2 }).then((payload) => { /* ... */ });
@@ -1306,6 +1307,62 @@ obecná hláška projektu o selhaném požadavku (posluchač `error`) ji má vyn
 | `$(document).on('ajaxComplete', …)` | `naja.addEventListener('complete', …)` |
 
 Projekt odebere z `package.json` `nette.ajax.js` a `adt-nette-ajax`.
+
+### Bez jQuery (fancyadmin 3)
+
+Fancyadmin jQuery nepotřebuje, nemá ho v závislostech a nenastavuje `window.$` ani `window.jQuery`.
+Pomocné funkce místo jQuery jsou v `@fancyadmin/js/dom`: `delegate(type, selector, (e, element) => …)` místo
+`$(document).on(type, selector, fn)`, `queryAll(root, selector)` místo `$el.find(selector).addBack(selector)`
+a `onDomReady(fn)` místo `$(fn)`. Bootstrap 5 posílá nativní události (`show.bs.modal` …), jeho jQuery rozhraní
+(`$(el).modal('show')`) bez jQuery není - `Modal.getOrCreateInstance(el).show()` z `bootstrap`.
+
+**Přechod z fancyadminu 2:**
+
+- Projekt, jehož vlastní JS jQuery používá (i jako globální `$` bez importu), si ho přidá do `package.json`
+  a vystaví sám, než se načtou jeho jQuery pluginy:
+
+  ```js
+  // assets/js/jquery-global.js, importovat v projektu jako první
+  import jQuery from 'jquery';
+  window.$ = window.jQuery = jQuery;
+  ```
+
+- `onContentLoaded()` a `onBeforeSnippetUpdate()` dávají callbacku element (`document`, element snippetu)
+  místo jQuery objektu: `$el.find(s)` → `queryAll(root, s)`, `$el[0]` / `$el.get(0)` → `root`.
+- Závislé selecty (`data-dependentselectbox`) spouští `app.js` sám přes `initDependentSelectBoxes(root)`
+  z `@fancyadmin/js/dependentSelectBox`; jQuery plugin `$(…).dependentSelectBox(options)` už není. Selecty
+  s Tom Selectem se po načtení položek synchronizují, bootstrap-select (`selectpicker`) ne.
+- Summernote (`@fancyadmin/js/summernote`, pluginy pro soubory a čištění vloženého textu) z fancyadminu
+  zmizel, editor je builtin HugeRte z `adt-js-components`, viz [Editor](#editor-hugerte-data-adt-huge-rte).
+  Styly `_summernote.scss` zůstávají pro projekt, který si Summernote zavádí sám.
+- Pryč jsou i `@regru/jquery-menu-aim` (menu ho už nepoužívalo), `codemirror` a styly jQuery UI datepickeru.
+- Proklik řádku gridu (`click-line-detail`, `click-line-detail-no-link`, `…-im-the-link`) teď opravdu otevře
+  detail: kliká na odkaz nativně, takže ho převezme Naja. Dřív ho jQuery `.click()` neotevřel.
+- `push.js` posílá ID stránky (`X-Fancyadmin-Push-Client`) s každým požadavkem Naja - dřív jen s jQuery
+  AJAXem, který fancyadmin 2 už nepoužíval, a stránka proto dostávala push i o vlastních změnách.
+
+### Editor (HugeRte, `data-adt-huge-rte`)
+
+WYSIWYG editor je builtin HugeRte z `adt-js-components` ≥ 3.7 (MIT fork TinyMCE 6, bez jQuery, vše
+v balíku), spouští se sám na `textarea[data-adt-huge-rte]` - místo třídy `summernote` je potřeba atribut
+(`->setHtmlAttribute('data-adt-huge-rte')`). Nastavení (TinyMCE 6) jde přes `fancyadmin.jsComponentsConfig`
+pod klíčem `huge-rte`, pro jedno pole v atributu, viz README `adt-js-components`. Obdoba dřívější lišty Summernote:
+
+```neon
+fancyadmin:
+	jsComponentsConfig:
+		huge-rte:
+			toolbar: 'blocks | bold italic underline strikethrough | bullist numlist | link image | nonbreaking | code fullscreen'
+			block_formats: 'Paragraph=p; Heading 2=h2; Heading 3=h3'
+			# TinyMCE jinak přepisuje adresy na relativní k administraci, na webu by nevedly nikam
+			convert_urls: false
+			images_upload_url: true
+```
+
+`images_upload_url: true` nahradí `AuthPresenterTrait` adresou signálu `editorUpload!` (dřív `summernoteUpload!`):
+obrázek vložený, přetažený nebo vybraný v dialogu se uloží jako entita `File` (povolené typy a velikost
+`FileUploadRules`) a do obsahu jde jeho adresa. Bez něj zůstane obrázek v obsahu jako `data:` (`pickLocalImage`).
+Jiné soubory než obrázky (odkaz na PDF, audio, video), které uměl plugin Summernote, editor nenahrává.
 
 ### JS komponenty a Tom Select (`adt-js-components` 3.4)
 
@@ -1715,8 +1772,7 @@ z `adt-js-components` podle atributu `data-adt-errors-for`. Projekt musí volat 
 `style-src: "'self' 'nonce'"`. Prohlížeč pak zahodí každý atribut `style` z HTML (šablony, `innerHTML`,
 `setAttribute('style', …)`) i `<style>` bez nonce nebo z AJAX snippetu - v projektu je nahraďte třídou, dynamickou
 hodnotu nastavte přes CSSOM (`el.style.…`, `setProperty()`), to CSP neblokuje. Zbývají místa v jiných balíčcích:
-komponenty Recaptcha, Map a GLightbox z `adt-js-components` a nástroje barvy a písma Summernote (fancyadmin je
-nezapíná).
+komponenty Recaptcha, Map, GLightbox a editor HugeRte z `adt-js-components`.
 
 Vite dev server vkládá CSS jako `<style>` s nonce z `<meta property="csp-nonce">`, který layout fancyadminu
 vykresluje - lokálně s HMR tedy stačí do `style-src` přidat adresu dev serveru, `'unsafe-inline'` není potřeba.
@@ -4700,7 +4756,7 @@ nastavuje ještě přes `$fa-font-path`); ikony přidané až v 7 v něm ale nej
 
 - **PHP** (Nette Tester, `tests/*.phpt`): `composer test`.
 - **JS** (vitest + jsdom, `tests/js/*.test.js`): `bin/yarn test` (Node z `NODE_VERSION` v `.env`).
-  Testy načtou skutečné jQuery, Naja a skripty z `assets/js` a odpovědi serveru
+  Testy načtou skutečnou Naja a skripty z `assets/js` a odpovědi serveru
   simulují přes `window.fetch`. jsdom nemá layout, takže co závisí na rozměrech (scroll),
   si test emuluje sám. Chování v opravdovém prohlížeči pokrývají akceptační testy projektů
   (např. `AjaxNavigationCest` v adt-dent).

@@ -11,7 +11,6 @@ function escape(target) {
 
 beforeAll(async () => {
 	window.matchMedia = vi.fn((query) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }));
-	await import('../../assets/js/_jquery-global.js');
 	({ leaveFieldOnEscape } = await import('../../assets/js/formFocus.js'));
 	await import('../../assets/js/lazyModal.js');
 });
@@ -64,7 +63,7 @@ describe('Esc v modalu', () => {
 	it('Esc v poli se k .modal nedostane (Bootstrap by modal zavřel), další Esc ano', () => {
 		const modal = document.querySelector('.modal');
 		const input = modal.querySelector('input');
-		$(modal).trigger('show.bs.modal');
+		modal.dispatchEvent(new Event('show.bs.modal', { bubbles: true }));
 		const reachedModal = vi.fn();
 		modal.addEventListener('keydown', reachedModal);
 
@@ -76,6 +75,6 @@ describe('Esc v modalu', () => {
 		escape(modal);
 		expect(reachedModal).toHaveBeenCalledTimes(1);
 
-		$(modal).trigger('hidden.bs.modal');
+		modal.dispatchEvent(new Event('hidden.bs.modal', { bubbles: true }));
 	});
 });

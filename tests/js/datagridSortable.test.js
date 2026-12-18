@@ -10,7 +10,6 @@ const ROW = 30;
 const nextTick = () => new Promise((resolve) => setTimeout(resolve));
 
 beforeAll(async () => {
-	await import('../../assets/js/_jquery-global.js');
 	({ default: naja } = await import('../../assets/js/naja.js'));
 	await import('../../assets/js/datagrid.js');
 });

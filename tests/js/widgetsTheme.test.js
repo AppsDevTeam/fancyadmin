@@ -35,7 +35,6 @@ function init(chart) {
 }
 
 beforeAll(async () => {
-	await import('../../assets/js/_jquery-global.js');
 	await import('../../assets/js/naja.js');
 	theme = await import('../../assets/js/widgetsTheme.js');
 	({ chartUpdateOperation } = await import('../../assets/js/widgets.js'));

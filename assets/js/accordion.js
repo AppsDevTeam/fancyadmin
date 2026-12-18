@@ -152,13 +152,11 @@ document.addEventListener('click', (e) => {
 });
 
 // Chyby z AJAXového odeslání formuláře přijdou překreslením snippetu `…-errors` uvnitř sekce
-onContentLoaded(($snippet) => {
-	$snippet.each((_, element) => {
-		const section = element.closest?.(SECTION);
-		if (section && element.matches?.(ERROR) && !body(section)?.classList.contains('show')) {
-			openSection(section);
-		}
-	});
+onContentLoaded((element) => {
+	const section = element.closest?.(SECTION);
+	if (section && element.matches?.(ERROR) && !body(section)?.classList.contains('show')) {
+		openSection(section);
+	}
 });
 
 export const stopObserving = observe('.accordion-sections', init);

@@ -1,216 +1,201 @@
 /**
- * DependentSelectBox
- * @author Dusan Hudak <admin@dusan-hudak.com>
+ * Klientská část NasExt DependentSelectBox (původně jQuery plugin Dušana Hudáka): po změně rodičovského
+ * pole si select vyžádá ze serveru (signál z data-dependentselectbox) nové položky a vymění je.
  */
+import { queryAll } from './dom';
 
-(function ($) {
-	$.fn.dependentSelectBox = function (options, listener) {
+const SELECTOR = '[data-dependentselectbox]';
+const SUGGEST_TIMEOUT = 350;
 
-		var callback = function () {};
-		if(typeof( options ) === 'function' ) {
-			callback = options;
-			options = null;
+// rodičovské pole -> id závislých selectů; rodič i select se může překreslit každý zvlášť, proto vazba
+// na id a select se hledá až při události
+const bound = new WeakMap();
+const timeouts = new Map();
+const requests = new Map();
+
+function parseJson(value) {
+	try {
+		return JSON.parse(value || '{}') ?? {};
+	} catch {
+		return {};
+	}
+}
+
+function isTextField(el) {
+	return el.type === 'text' || el.nodeName === 'TEXTAREA';
+}
+
+function fieldValue(el) {
+	return el.multiple ? [...el.selectedOptions].map(option => option.value) : el.value;
+}
+
+function signalLink(select) {
+	let link = select.dataset.dependentselectbox;
+	if (!link) {
+		return null;
+	}
+
+	for (const [name, id] of Object.entries(parseJson(select.dataset.dependentselectboxParams))) {
+		const el = document.getElementById(id);
+		if (!el) {
+			continue;
 		}
-		if(typeof( listener ) === 'function' ) {
-			callback = listener;
+
+		const value = el.type === 'checkbox' ? (el.checked ? 1 : 0) : fieldValue(el);
+		if (value === '') {
+			continue;
 		}
 
-		var dsb = this;
-		dsb.timeout = [];
-		dsb.settings = $.extend({
-			suggestTimeout: 350,
-			dataLinkName: 'dependentselectbox',
-			dataParentsName: 'dependentselectboxParents',
-			dataParamsName: 'dependentselectboxParams'
-		}, options);
+		for (const item of Array.isArray(value) ? value : [value]) {
+			link += (link.includes('?') ? '&' : '?') + encodeURIComponent(name) + (Array.isArray(value) ? '[]' : '') + '=' + encodeURIComponent(item);
+		}
+	}
 
+	return link;
+}
 
-		/**
-		 * Get link to signal
-		 * @param element
-		 * @returns {*}
-		 */
-		this.getSignalLink = function (element) {
-			var signalLink = element.data(dsb.settings.dataLinkName);
-			var params = element.data(dsb.settings.dataParamsName);
+function isSelected(key, value) {
+	if (value === null || value === undefined) {
+		return false;
+	}
 
-			if (signalLink === undefined) {
-				return false;
+	return (Array.isArray(value) ? value : [value]).some(item => String(item) === String(key));
+}
+
+function createOption(key, item, value) {
+	const option = document.createElement('option');
+	option.value = key;
+	option.textContent = item.value;
+
+	for (const [name, attrValue] of Object.entries(item.attributes ?? {})) {
+		if (attrValue !== null && attrValue !== false) {
+			option.setAttribute(name, attrValue === true ? '' : attrValue);
+		}
+	}
+
+	if (isSelected(key, value)) {
+		option.defaultSelected = true;
+	}
+
+	return option;
+}
+
+// Tom Select si položky pamatuje sám; clear() před výměnou, protože při odebrání vybrané položky přepisuje
+// <option> v původním selectu (případně přidá prázdnou), a sync() až po ní, kdy převezme položky i výběr
+function replaceOptions(select, options) {
+	const tomSelect = select.tomselect;
+	tomSelect?.clear(true);
+	tomSelect?.clearOptions();
+	select.replaceChildren(...options);
+	tomSelect?.sync();
+	select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function fill(data) {
+	const select = document.getElementById(data.id);
+	if (!select) {
+		return;
+	}
+
+	const options = [];
+	if (data.prompt !== false && data.prompt !== undefined) {
+		const prompt = document.createElement('option');
+		prompt.value = '';
+		prompt.textContent = data.prompt ?? '';
+		options.push(prompt);
+	}
+
+	const items = Object.values(data.items ?? {});
+	for (const item of items) {
+		if (item.value !== null && typeof item.value === 'object') {
+			const group = document.createElement('optgroup');
+			group.label = item.key;
+			for (const [key, groupItem] of Object.entries(item.value)) {
+				group.append(createOption(key, groupItem, data.value));
 			}
+			options.push(group);
+		} else {
+			options.push(createOption(item.key, item, data.value));
+		}
+	}
 
-			$.each(params, function (name, id) {
-				var paramElement = $('#' + id);
+	if (data.disabledWhenEmpty) {
+		select.disabled = items.length === 0;
+	}
 
-				if (paramElement.length > 0) {
-					var val;
+	replaceOptions(select, options);
+}
 
-					if (paramElement.prop('type') === 'checkbox') {
-						val = paramElement.prop('checked') ? 1 : 0;
+function load(parent, select) {
+	const link = signalLink(select);
+	if (!link) {
+		return;
+	}
 
-					} else {
-						val = $(paramElement).val();
-						if (!val) {
-							return;
-						}
-					}
+	// novější požadavek (i vyprázdnění) přebíjí odpověď staršího, která by mohla dorazit později
+	const request = (requests.get(select.id) ?? 0) + 1;
+	requests.set(select.id, request);
 
+	const value = fieldValue(parent);
+	if (!value) {
+		const empty = document.createElement('option');
+		empty.value = '';
+		replaceOptions(select, [empty]);
+		return;
+	}
 
-					if (val instanceof Array) {
-						$.each(val, function (key, value) {
-							signalLink += '&' + name + '[]=' + value;
-						});
+	fetch(link, { headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' } })
+		.then(response => response.ok ? response.json() : null)
+		.then(payload => {
+			if (requests.get(select.id) === request && payload?.dependentselectbox) {
+				fill(payload.dependentselectbox);
+			}
+		})
+		.catch(() => {});
+}
 
-					} else {
-						signalLink += '&' + name + '=' + val;
-					}
-				}
-			});
-
-			return signalLink;
+function onParentEvent(e) {
+	const parent = e.currentTarget;
+	for (const id of bound.get(parent)) {
+		const run = () => {
+			const select = document.getElementById(id);
+			if (select) {
+				load(parent, select);
+			}
 		};
 
+		if (e.type === 'keyup') {
+			clearTimeout(timeouts.get(id));
+			timeouts.set(id, setTimeout(run, SUGGEST_TIMEOUT));
+		} else {
+			run();
+		}
+	}
+}
 
-		/**
-		 * process
-		 * @param e
-		 * @param parentElement
-		 */
-		this.process = function (e, parentElement, dependentSelect) {
+/**
+ * Naváže závislé selecty (data-dependentselectbox) v kořeni i kořen sám na jejich rodičovská pole.
+ * Opakované volání nad stejnými prvky (onContentLoaded po každém snippetu) nic nenaváže dvakrát.
+ *
+ * @param {Element|Document} root
+ */
+export function initDependentSelectBoxes(root = document) {
+	for (const select of queryAll(root, SELECTOR)) {
+		if (!select.id) {
+			continue;
+		}
 
-			// Validate if signalLink exist
-			var signalLink = dsb.getSignalLink(dependentSelect);
-			if (signalLink == false) {
-				return false;
-			}
-			// skip cascaded data loading if parentEl is not yet set, empty dependentSelect & add empty prompt
-			var parentElVal = parentElement.val();
-			if (!parentElVal) {
-				dependentSelect.empty().append('<option value="" />').change();
-				dependentSelect.selectpicker && dependentSelect.selectpicker('refresh');
-				return false;
-			}
-			// Send ajax request
-			$.ajax(signalLink, {
-				async: false,
-				success: function (payload) {
-					var data = payload.dependentselectbox;
-					if (data !== undefined) {
-
-						var $select = $('#' + data.id);
-						$select.empty();
-
-						// prompt set
-						if (data.prompt !== false && data.prompt !== undefined) {
-							$('<option>').attr('value', '').text(data.prompt).appendTo($select);
-						}
-
-						if (Object.keys(data.items).length > 0) {
-							// set disabled, when control haven not choices
-							if (data.disabledWhenEmpty === true) {
-								$select.prop('disabled', false);
-							}
-
-							$.each(data.items, function (i, item) {
-
-								if (typeof item.value === 'object') {
-									var otpGroup = $('<optgroup>')
-										.attr('label', item.key);
-
-									$.each(item.value, function (objI, objItem) {
-										var option = $('<option>')
-											.attr('value', objI).text(objItem.value);
-										if (data.value !== null && objI == data.value) {
-											option.attr('selected', true);
-										}
-										otpGroup.append(option);
-									});
-									otpGroup.appendTo($select);
-								}
-								else {
-									var option = $('<option>')
-										.attr('value', item.key).text(item.value);
-
-									if ('attributes' in item) {
-										$.each(item.attributes, function (attr, attrValue) {
-											option.attr(attr, attrValue);
-										});
-									}
-
-									if (data.value !== null && item.key == data.value) {
-										option.attr('selected', true);
-									}
-
-									option.appendTo($select);
-								}
-
-
-
-							});
-						} else {
-							if (data.disabledWhenEmpty) {
-								$select.prop('disabled', true);
-							}
-						}
-
-						$select.change();
-					}
-				},
-				complete: callback
-			});
-		};
-
-
-		/**
-		 * Event onChange
-		 * @param e
-		 * @param parentElement
-		 * @returns {boolean}
-		 */
-		this.onChange = function (e, parentElement, dependentSelect) {
-			dsb.process(e, parentElement, dependentSelect);
-		};
-
-
-		/**
-		 * Event onKeyup
-		 * @param e
-		 * @param parentElement
-		 * @returns {boolean}
-		 */
-		this.onKeyup = function (e, parentElement, dependentSelect) {
-			// reset timeout
-			var timeoutKey = dependentSelect.attr('id');
-			if (dsb.timeout[timeoutKey] != undefined && dsb.timeout[timeoutKey] != false) {
-				clearTimeout(dsb.timeout[timeoutKey]);
+		for (const id of Object.values(parseJson(select.dataset.dependentselectboxParents))) {
+			const parent = document.getElementById(id);
+			if (!parent) {
+				continue;
 			}
 
-			dsb.timeout[timeoutKey] = setTimeout(function () {
-				dsb.process(e, parentElement, dependentSelect);
-			}, dsb.settings.suggestTimeout);
-		};
-
-		/**
-		 * Process
-		 */
-		return this.each(function () {
-			var $dependentSelect = $(this);
-
-			var parents = $($dependentSelect).data(dsb.settings.dataParentsName);
-			$.each(parents, function (name, id) {
-				var parentElement = $('#' + id);
-
-				if (parentElement.length > 0) {
-					if (parentElement.prop('type') === 'text' || parentElement.prop('nodeName').toLowerCase() === 'textarea') {
-						$(parentElement).on("keyup", function (e) {
-							dsb.onKeyup(e, $(this), $dependentSelect);
-						});
-					} else {
-						$(parentElement).on("change", function (e) {
-							dsb.onChange(e, $(this), $dependentSelect);
-						});
-					}
-				}
-			});
-		});
-	};
-})(jQuery);
+			if (!bound.has(parent)) {
+				bound.set(parent, new Set());
+				parent.addEventListener(isTextField(parent) ? 'keyup' : 'change', onParentEvent);
+			}
+			bound.get(parent).add(select.id);
+		}
+	}
+}

@@ -36,7 +36,6 @@ function load() {
 
 beforeAll(async () => {
 	globalThis.ResizeObserver = FakeResizeObserver;
-	await import('../../assets/js/_jquery-global.js');
 	({ default: naja } = await import('../../assets/js/naja.js'));
 	await import('../../assets/js/tableActionsShadow.js');
 });

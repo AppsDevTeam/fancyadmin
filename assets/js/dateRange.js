@@ -13,6 +13,7 @@
 import flatpickr from 'flatpickr';
 
 import { enhanceCalendar } from './dateInput';
+import { queryAll } from './dom';
 import { placeVertically } from './flatpickrDropdown';
 import timeSelect from './flatpickrTimeSelect';
 import yearSelect from './flatpickrYearSelect';
@@ -443,20 +444,10 @@ function createDateRange(input) {
 /**
  * Nasadí výběr období na pole s data-adt-daterange. Volá app.js pro každý načtený obsah (stránka i překreslený snippet).
  *
- * @param {Element|Document|{get: function(number): Element}} el kořen (i jQuery objekt z onContentLoaded)
+ * @param {Element|Document} root
  */
-export function initDateRange(el = document) {
-	const root = typeof el?.get === 'function' ? el.get(0) : el;
-	if (!root?.querySelectorAll) {
-		return;
-	}
-
-	const inputs = [...root.querySelectorAll(SELECTOR)];
-	if (root.matches?.(SELECTOR)) {
-		inputs.unshift(root);
-	}
-
-	inputs.forEach((input) => {
+export function initDateRange(root = document) {
+	queryAll(root, SELECTOR).forEach((input) => {
 		// Aplikace může mít ještě vlastní inicializaci, pole už s pickerem necháme být
 		if (!input._dateRange) {
 			input._dateRange = createDateRange(input);

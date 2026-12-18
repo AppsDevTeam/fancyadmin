@@ -25,7 +25,7 @@ class FileUploadRules
 	];
 
 	/**
-	 * Soubory z editoru (summernote) se ukladaji do verejneho adresare a serviruji z originu aplikace, takze
+	 * Soubory z editoru (HugeRte) se ukladaji do verejneho adresare a serviruji z originu aplikace, takze
 	 * nesmi byt nic, co prohlizec spusti: bez SVG (muze nest skript) a s priponou podle obsahu souboru, ne podle
 	 * jmena od uzivatele (HTML rozpoznane jako text/plain by se jinak ulozilo jako .html).
 	 *

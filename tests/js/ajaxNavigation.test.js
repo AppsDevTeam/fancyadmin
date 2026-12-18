@@ -2,7 +2,6 @@
 // body ze serveru a JS ho nesmí přepsat; odscrollované boční menu po výměně snippetu zůstane, kde bylo.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-let $;
 let naja;
 
 // Stránka, jak by ji poslal server: položka menu svítí na všech akcích svého presenteru,
@@ -47,9 +46,11 @@ function emulateScrollTop() {
 	});
 }
 
+const hrefs = (selector) => [...document.querySelectorAll(selector)].map((el) => el.getAttribute('href'));
+
 async function clickAndWait(selector) {
 	const done = new Promise(resolve => naja.addEventListener('complete', () => setTimeout(resolve), { once: true }));
-	$(selector).get(0).click();
+	document.querySelector(selector).click();
 	await done;
 }
 
@@ -57,7 +58,6 @@ beforeAll(async () => {
 	emulateScrollTop();
 	document.body.innerHTML = `<div id="snippet--body">${page('/connector')}</div>`;
 
-	$ = (await import('../../assets/js/_jquery-global.js')).default;
 	naja = (await import('../../assets/js/naja.js')).default;
 	await import('../../assets/js/sideMenu.js');
 	respondWithPage();
@@ -76,8 +76,8 @@ describe('ajaxový přechod', () => {
 		await clickAndWait('.nav-tabs a[href="/connector/files"]');
 
 		expect(window.location.pathname).toBe('/connector/files');
-		expect($('.nav-tabs .nav-link.active').map((i, el) => el.getAttribute('href')).get()).toEqual(['/connector/files']);
-		expect($('.menu-body .item.active').map((i, el) => el.getAttribute('href')).get()).toEqual(['/connector']);
+		expect(hrefs('.nav-tabs .nav-link.active')).toEqual(['/connector/files']);
+		expect(hrefs('.menu-body .item.active')).toEqual(['/connector']);
 	});
 
 	it('vrátí odscrollovanému menu jeho scroll', async () => {

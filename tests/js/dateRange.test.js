@@ -17,7 +17,6 @@ const OPTIONS = {
 
 beforeAll(async () => {
 	document.documentElement.lang = 'cs';
-	await import('../../assets/js/_jquery-global.js');
 	dateRange = await import('../../assets/js/dateRange.js');
 });
 
@@ -182,11 +181,11 @@ describe('otevření a zavření', () => {
 		expect(document.querySelectorAll('.date-range-picker')).toHaveLength(1);
 	});
 
-	it('initDateRange bere i jQuery objekt a samotné pole', () => {
+	it('initDateRange bere kořen obsahu i samotné pole', () => {
 		document.body.innerHTML = `<input id="a" data-adt-daterange='${JSON.stringify(OPTIONS)}'><input id="b" data-adt-daterange='${JSON.stringify(OPTIONS)}'>`;
 		const [a, b] = document.querySelectorAll('input');
 
-		dateRange.initDateRange(window.jQuery(document.body));
+		dateRange.initDateRange(document.body);
 		expect(a._dateRange).toBeTruthy();
 		expect(b._dateRange).toBeTruthy();
 
@@ -220,16 +219,12 @@ describe('předvolená období', () => {
 		const input = field('Posledních 7 dní');
 		const change = vi.fn();
 		input.closest('form').addEventListener('change', change);
-		const jqueryChange = vi.fn();
-		window.jQuery(document).on('change.dateRangeTest', '[data-autosubmit-change]', jqueryChange);
 		input.click();
 
 		rangeButtons()[0].click();
-		window.jQuery(document).off('change.dateRangeTest');
 
 		expect(input.value).toBe('Poslední den');
 		expect(change).toHaveBeenCalledTimes(1);
-		expect(jqueryChange).toHaveBeenCalledTimes(1);
 		expect(popup()).toBeNull();
 		expect(document.activeElement).toBe(input);
 	});

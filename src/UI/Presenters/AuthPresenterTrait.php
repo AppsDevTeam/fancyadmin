@@ -24,7 +24,7 @@ use Nette\Application\Attributes\Persistent;
 use Nette\Application\BadRequestException;
 use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\InvalidLinkException;
-use Nette\Http\FileUpload;
+use Nette\Http\IResponse;
 use Nette\Security\AuthenticationException;
 use LogicException;
 use Nette\Utils\Strings;
@@ -374,21 +374,18 @@ trait AuthPresenterTrait
 		}
 	}
 
-	public function handleSummernoteUpload(): void
+	/**
+	 * Obrázek z editoru HugeRte (`images_upload_url`, viz getJsComponentsConfig()). Editor posílá pole `file`
+	 * a čeká JSON `{location}`, chybu pozná podle stavového kódu - požadavek není ajaxový, payload by nedostal.
+	 */
+	public function handleEditorUpload(): void
 	{
-		/** @var FileUpload[] $files */
-		$files = $this->getHttpRequest()->getFiles();
-		if (!isset($files['file'])) {
-			$this->payload->status = false;
-			$this->sendPayload();
-		}
-
-		$file = $files['file'];
+		$file = $this->getHttpRequest()->getFile('file');
 		// pripona podle obsahu, ne podle jmena od uzivatele - viz FileUploadRules::EDITOR_EXTENSIONS
-		$extension = FileUploadRules::EDITOR_EXTENSIONS[(string) $file->getContentType()] ?? null;
-		if (!$file->isOk() || $file->getSize() > FileUploadRules::MAX_FILE_SIZE || $extension === null) {
-			$this->payload->status = false;
-			$this->sendPayload();
+		$extension = FileUploadRules::EDITOR_EXTENSIONS[(string) $file?->getContentType()] ?? null;
+		if (!$file || !$file->isOk() || $file->getSize() > FileUploadRules::MAX_FILE_SIZE || $extension === null) {
+			$this->getHttpResponse()->setCode(IResponse::S400_BadRequest);
+			$this->sendJson([]);
 		}
 
 		// Jmeno jen z casti pred priponou, webalize primo - FileUpload::getSanitizedName() vola isImage(),
@@ -402,8 +399,18 @@ trait AuthPresenterTrait
 		$this->_em->persist($fileEntity);
 		$this->_em->flush();
 
-		$this->payload->status = true;
-		$this->payload->filename = $fileEntity->getUrl();
+		$this->sendJson(['location' => $fileEntity->getUrl()]);
+	}
+
+	/** `images_upload_url: true` v nastavení huge-rte projektu = obrázky z editoru nahrává handleEditorUpload() */
+	protected function getJsComponentsConfig(): array
+	{
+		$config = parent::getJsComponentsConfig();
+		if (($config['huge-rte']['images_upload_url'] ?? null) === true) {
+			$config['huge-rte']['images_upload_url'] = $this->link('editorUpload!');
+		}
+
+		return $config;
 	}
 
 	public function beforeRender(): void
@@ -427,7 +434,6 @@ trait AuthPresenterTrait
 		$menuState->recordVisit($navbarMenu, $this);
 		$this->getTemplate()->navbarMenu = $navbarMenu;
 		$this->getTemplate()->userMenu = $userMenuFactory->create()->setLinkGenerator($this->_linkGenerator);
-		$this->getTemplate()->summernoteUpload = $this->getPresenter()->link('summernoteUpload!');
 	}
 
 	/** Zavření / otevření podsekce podmenu (NavbarSubmenu::setCollapsibleHeadings()), volá sideMenu.js. */

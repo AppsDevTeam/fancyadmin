@@ -1,5 +1,6 @@
 
 import clamp from 'clamp-js';
+import { queryAll } from './dom';
 import { onContentLoaded } from './naja';
 
 // Klon přilepené hlavičky (datagridInfiniteScroll.js) je taky .table-responsive, stíny mu nastavuje tabulka
@@ -7,12 +8,9 @@ const TABLE_SELECTOR = '.table-responsive:not(.datagrid-sticky-thead__inner)';
 // Buňka přes celý řádek (prázdný výsledek) není první sloupec
 const FIRST_COLUMN_SELECTOR = '.table-responsive tr > td:first-child:not([colspan]) > div:not(.item-detail-content)';
 
-onContentLoaded(function ($el) {
-	// Snippet bývá i řádek tabulky; nativní querySelectorAll najde prvky i podle předka mimo snippet (jQuery find ne)
-	const find = (selector) => $el.get().flatMap((root) => [
-		...(root.matches?.(selector) ? [root] : []),
-		...root.querySelectorAll(selector),
-	]);
+onContentLoaded(function (root) {
+	// Snippet bývá i řádek tabulky; querySelectorAll najde prvky i podle předka mimo snippet
+	const find = (selector) => queryAll(root, selector);
 
 	find(TABLE_SELECTOR).forEach(bindShadows);
 	find('.table-responsive-wrapper').forEach(bindBottomScroll);

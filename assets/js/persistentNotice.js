@@ -1,5 +1,5 @@
-import $ from 'jquery';
 import naja from 'naja';
+import { onDomReady } from './dom';
 
 /**
  * Trvaly panel s platnosti (PersistentNotice::$expiresAt, v sablone `data-expires-at` jako unix cas
@@ -31,7 +31,7 @@ const check = () => {
 	timer = setTimeout(check, Math.min(remaining, 2147483647));
 };
 
-$(document).ready(check);
+onDomReady(check);
 
 document.addEventListener('visibilitychange', () => {
 	if (!document.hidden) {
