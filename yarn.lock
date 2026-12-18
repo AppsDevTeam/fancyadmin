@@ -1298,7 +1298,7 @@ __metadata:
     sass: ^1.79.4
     sass-embedded: ^1.95.1
     ua-parser-js: ^1.0.39
-    vite: ^6.4.0
+    vite: ^6.4.6
     yarn-upgrade-all: ^0.7.4
   languageName: unknown
   linkType: soft
@@ -4097,9 +4097,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vite@npm:^6.4.0":
-  version: 6.4.5
-  resolution: "vite@npm:6.4.5"
+"vite@npm:^6.4.6":
+  version: 6.4.6
+  resolution: "vite@npm:6.4.6"
   dependencies:
     esbuild: ^0.25.0
     fdir: ^6.4.4
@@ -4148,7 +4148,7 @@ __metadata:
       optional: true
   bin:
     vite: bin/vite.js
-  checksum: e9bb246caa72197d2cac0ad05cf2c7c2f71d0affa45ce981e555176b26028db5769b98fc919ca7ff368499ae95c534710e56c4e4adfd8d57ea4b41c396ccd7b0
+  checksum: 7b548e73b4bea00a0d16e7669f0062e2c8832e410ed70f08bc54b8217becbe837ddd85f9bbf0f49225109f7c0bf32e113407e9c6a63dfb5e1289daf963cf7f28
   languageName: node
   linkType: hard
 
