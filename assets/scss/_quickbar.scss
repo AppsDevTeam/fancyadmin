@@ -42,7 +42,7 @@ body {
 	}
 }
 
-// Lišta jen s Menu (.quickbar--menu-only) je vidět jen na mobilu, rezervy pod ní tedy taky
+// Navigace vypnuté lišty (.quickbar--nav) je vidět jen na mobilu, rezervy pod ní tedy taky
 @mixin quickbar-reserve($bar) {
 	$reserve: calc(var(--quickbar-bottom) + var(--quickbar-height) + 16px);
 
@@ -69,10 +69,10 @@ body {
 	}
 }
 
-@include quickbar-reserve('.quickbar:not(.quickbar--menu-only)');
+@include quickbar-reserve('.quickbar:not(.quickbar--nav)');
 
 @include media-breakpoint-down(sm) {
-	@include quickbar-reserve('.quickbar--menu-only');
+	@include quickbar-reserve('.quickbar--nav');
 }
 
 .quickbar {
@@ -116,8 +116,8 @@ body {
 				display: none;
 			}
 
-			// Tlačítka AI-Chat jako přímé položky lišty, jinak by se pod 400 px nedělila rovným dílem
-			.quickbar-buttons {
+			// Tlačítka AI-Chat a položky menu jako přímé položky lišty, jinak by se pod 400 px nedělila rovným dílem
+			:is(.quickbar-buttons, .quickbar-nav) {
 				display: contents;
 			}
 		}
@@ -164,22 +164,31 @@ body {
 	}
 }
 
-// Menu a ikonové hledání jsou jen na mobilu, lišta bez položek s nimi celá
+// Menu a ikonové hledání jsou jen na mobilu, navigace vypnuté lišty s nimi celá
 @include media-breakpoint-up(sm) {
 	.quickbar :is(.quickbar-menu-button, .quickbar-search-button),
-	.quickbar.quickbar--menu-only {
+	.quickbar.quickbar--nav {
 		display: none;
 	}
 }
 
-// Jen Menu: pilulka s jedním tlačítkem, ani pod 400 px se neroztahuje přes celou šířku
-.quickbar.quickbar--menu-only {
-	width: auto;
+// Navigace: pilulka podle počtu položek, ani pod 400 px se neroztahuje; na úzkém telefonu tlačítka ubírají šířku.
+// max-content, protože auto by u lišty posunuté o left: 50% stačilo jen na polovinu okna
+.quickbar.quickbar--nav:not(.quickbar--open-search) {
+	width: max-content;
 
-	.quickbar-button.btn.quickbar-menu-button {
-		flex: none;
+	.quickbar-button.btn:is(.btn-glass, .btn-primary) {
+		flex: 0 1 auto;
 		width: 52px;
+		min-width: 0;
 	}
+}
+
+// Jen Menu bez položek k pravému okraji jako hamburger v aplikacích, uprostřed by visel sám
+.quickbar.quickbar--nav:not(:has(.quickbar-nav-item)) {
+	left: auto;
+	right: 16px;
+	transform: none;
 }
 
 .quickbar-search {
@@ -339,7 +348,8 @@ body {
 			transform: scale(0.94);
 		}
 
-		&.btn-primary {
+		// Aktuální stránka v navigaci vypnuté lišty jako otevřené tlačítko
+		&:is(.btn-primary, .quickbar-nav-item--current) {
 			--bs-btn-color: var(--quickbar-primary);
 			--bs-btn-bg: var(--quickbar-tint);
 			--bs-btn-hover-color: var(--quickbar-primary);
@@ -354,11 +364,16 @@ body {
 			--bs-btn-active-color: var(--quickbar-primary);
 		}
 
-		// Odznak u ikony, ať leží celý v podbarvení
-		.quickbar-badge {
+		// Odznak u ikony, ať leží celý v podbarvení; štítek položky menu (setBadge) stejně
+		:is(.quickbar-badge, .menu-item-badge) {
 			top: 3px;
 			right: auto;
 			left: calc(50% + 3px);
+		}
+
+		.menu-item-badge--dot {
+			top: 6px;
+			left: calc(50% + 5px);
 		}
 	}
 }
@@ -2847,6 +2862,29 @@ body {
 .quickbar-panel-body.quickbar-menu {
 	gap: 2px;
 	padding: 8px;
+}
+
+// Okno podmenu položky lišty: rodič je nadpis okna, podpoložky jsou v něm 1. úrovní, proto písmem jako sekce v Menu
+.quickbar-menu--submenu {
+	.quickbar-menu-sub-heading {
+		padding-left: 10px;
+	}
+
+	.quickbar-menu-sub-item {
+		gap: 12px;
+		min-height: 44px;
+		padding-left: 10px;
+		font-size: 15px;
+		font-weight: 500;
+
+		&:not(.quickbar-menu-sub-item--active) {
+			&,
+			&:hover,
+			&:focus-visible {
+				color: var(--quickbar-text-strong);
+			}
+		}
+	}
 }
 
 // Řádek 1. úrovně; ikony ve sloupci 20 px, aby texty lícovaly i s avatarem a podmenu

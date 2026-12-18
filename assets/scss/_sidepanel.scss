@@ -1243,7 +1243,7 @@ body.menu-wide .user-dropdown {
 }
 
 // Štítek položky menu (NavbarMenuItem::setBadge): tečka (nepřečtené) nebo bublina s číslem vpravo nahoře
-// u ikony - vidět i ve sbaleném menu, v menu rychlé lišty a na mobilu
+// u ikony - vidět i ve sbaleném menu, v menu rychlé lišty a v liště na mobilu
 .menu-item-badge {
 	position: absolute;
 	top: -4px;
@@ -1274,8 +1274,7 @@ body.menu-wide .user-dropdown {
 }
 
 .side-panel .item .icon,
-.quickbar-menu-item,
-.bottom-mobile-menu a {
+.quickbar-menu-item {
 	position: relative;
 }
 

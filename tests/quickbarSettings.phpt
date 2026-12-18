@@ -7,7 +7,7 @@ use ADT\FancyAdmin\Model\Quickbar\QuickbarSettings;
 use Tester\Assert;
 
 /**
- * Nastavení rychlé lišty (QuickbarSettings, README kap. 29): položky a režim „jen Menu na mobilu“ (mobileMenu).
+ * Nastavení rychlé lišty (QuickbarSettings, README kap. 29): vypínač a položky.
  */
 
 require __DIR__ . '/bootstrap.php';
@@ -28,18 +28,13 @@ function quickbarSettings(array $values): QuickbarSettings
 	};
 }
 
-test('bez nastavení je lišta vypnutá a jen Menu na mobilu taky', function () {
-	$settings = quickbarSettings([]);
-
-	Assert::same([], $settings->getItems());
-	Assert::false($settings->isMobileMenu());
+test('bez nastavení je lišta vypnutá', function () {
+	Assert::same([], quickbarSettings([])->getItems());
 });
 
-test('vypnutá lišta s mobileMenu: žádné položky, jen Menu na mobilu', function () {
-	$settings = quickbarSettings(['enabled' => false, 'mobileMenu' => true]);
 
-	Assert::same([], $settings->getItems());
-	Assert::true($settings->isMobileMenu());
+test('vypnutá lišta nemá položky ani s nimi zapnutými', function () {
+	Assert::same([], quickbarSettings(['enabled' => false, 'search' => true, 'chat' => true])->getItems());
 });
 
 test('zapnutá lišta vrací položky v pořadí návrhu, neplatná hodnota bere výchozí', function () {
