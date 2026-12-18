@@ -87,6 +87,8 @@
 		{
 			position: sticky;
 			left: 0;
+			// Buňka s .dropdown (filtr ve sloupci) je position: relative a bez z-indexu by se kreslila přes přilepený sloupec
+			z-index: 1;
 
 			// Volné místo dostane jako ostatní; mez obsahu platí, když se tabulka nevejde a roluje
 			> div:not(.item-detail-content) {
@@ -158,6 +160,7 @@
 			width: 0;
 			position: sticky;
 			right: 0;
+			z-index: 1;
 
 			&:before {
 				content: " ";
@@ -267,8 +270,9 @@
 			}
 		}
 
+		// Stín akcí přes řádek s dělicí linkou (1px), víc by přesahoval do prvního řádku a zdvojil jeho stín
 		th.col-action:before {
-			bottom: -6px;
+			bottom: -1px;
 		}
 
 		tr > th {
