@@ -1926,6 +1926,11 @@ body:not(:fullscreen) {
 		}
 	}
 
+	// Firefox ::-webkit-scrollbar nezná; v Chromu by scrollbar-color styly výš vypnul
+	@supports not selector(::-webkit-scrollbar) {
+		scrollbar-color: var(--fa-text-faint) var(--fa-border);
+	}
+
 	&::-webkit-scrollbar-corner {
 		background: transparent;
 	}
