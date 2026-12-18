@@ -204,6 +204,16 @@ final class SecuredPresenter extends SecuredBasePresenter
 		return new TestControl();
 	}
 
+	public function createComponentGrid(): Control
+	{
+		return new SecuredControl();
+	}
+
+	public function checkSignal(): void
+	{
+		$this->validateComponentSignal();
+	}
+
 	#[SecurityCheckAttribute(new StringResource('admin.edit'))]
 	public function handleEdit(): void
 	{
@@ -222,6 +232,29 @@ final class SecuredPresenter extends SecuredBasePresenter
 
 final class TestControl extends Control
 {
+}
+
+final class SecuredControl extends Control
+{
+	#[SecurityCheckAttribute(new StringResource('admin.delete'))]
+	public function handleDelete(): void
+	{
+	}
+
+	public function handlePage(): void
+	{
+	}
+
+	#[SecurityCheckAttribute(new StringResource('admin.reports'))]
+	public function createComponentDetail(): Control
+	{
+		return new SecuredControl();
+	}
+
+	public function createComponentList(): Control
+	{
+		return new SecuredControl();
+	}
 }
 
 test('akce jen s render metodou nespadne a atribut nema', function () {
@@ -367,4 +400,42 @@ test('panel s atributem na createComponent metode overi atribut', function () {
 
 test('panel s NoSecurityCheckAttribute nevyzaduje nic navic k pravu stranky', function () {
 	Assert::type(TestControl::class, SecuredPresenter::create('plain')->withSignal('profileSidePanel-form', 'submit', ['editId' => 5])->getComponent('profileSidePanel'));
+});
+
+test('signal komponenty overi atribut jeji handle metody', function () {
+	SecuredPresenter::create('plain', ['admin.delete'])->withSignal('grid', 'delete')->checkSignal();
+	SecuredPresenter::create('plain')->withSignal('grid', 'page')->checkSignal();
+	SecuredPresenter::create('plain', ['admin.delete'])->withSignal('grid-list', 'delete')->checkSignal();
+	Assert::true(true);
+
+	Assert::exception(
+		fn() => SecuredPresenter::create('plain')->withSignal('grid', 'delete')->checkSignal(),
+		ForbiddenRequestException::class,
+	);
+	Assert::exception(
+		fn() => SecuredPresenter::create('plain')->withSignal('grid-list', 'delete')->checkSignal(),
+		ForbiddenRequestException::class,
+	);
+});
+
+test('signal vnorene komponenty overi createComponent metody po ceste', function () {
+	SecuredPresenter::create('plain', ['admin.reports'])->withSignal('grid-detail', 'page')->checkSignal();
+	SecuredPresenter::create('plain', ['admin.reports'])->withSignal('grid-detail-list', 'page')->checkSignal();
+	Assert::true(true);
+
+	Assert::exception(
+		fn() => SecuredPresenter::create('plain')->withSignal('grid-detail', 'page')->checkSignal(),
+		ForbiddenRequestException::class,
+	);
+	Assert::exception(
+		fn() => SecuredPresenter::create('plain')->withSignal('grid-detail-list', 'page')->checkSignal(),
+		ForbiddenRequestException::class,
+	);
+});
+
+test('signal presenteru a neexistujici komponenta se tu neoveruji', function () {
+	// signal presenteru overi checkRequirements(), neznameho prijemce odmitne Nette (BadSignalException)
+	SecuredPresenter::create('plain')->withSignal('', 'delete')->checkSignal();
+	SecuredPresenter::create('plain')->withSignal('missing-form', 'submit')->checkSignal();
+	Assert::true(true);
 });

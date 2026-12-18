@@ -52,5 +52,9 @@ jeden z atributů, jinak `AuthPresenterTrait` vyhodí `LogicException`:
 - `#[SecurityCheckAttribute(AclResourceNameEnum::TASKS)]` - vlastní právo; komponentu vytvoří jen uživatel s ním.
 - `#[NoSecurityCheckAttribute]` - panel nepotřebuje víc než právo stránky, případně si ho ověří sám.
 
+`#[SecurityCheckSignalAttribute]` přebírá jen atributy signálu. Kontrolu, kterou otevírací signál dělá v těle
+(`if (!...) throw new ForbiddenRequestException`), musí panel zopakovat sám - v `createComponent` metodě nebo
+v `getForm()` traitu `SidePanel`, které se volají i při odeslání formuláře.
+
 Nový záznam od úpravy rozlišuje `editId` z adresy formuláře. `getEntity()` u traitu `SidePanel` proto bez `editId`
 nesmí vracet uložený záznam - formulář by ho upravil s právem nového záznamu.

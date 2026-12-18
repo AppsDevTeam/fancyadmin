@@ -410,6 +410,9 @@ public function actionExport(): void {}
 - Atribut jde opakovat - akce pak vyžaduje všechna uvedená práva (např. resource presenteru i jemné právo).
 - Atribut na `createComponent<Name>()` omezí komponentu: vytvoří ji (vykreslí i přijme její signál) jen
   uživatel s tím právem.
+- Signál komponenty (grid, formulář, vnořená komponenta) ověří atributy celé cesty: `createComponent` metody
+  všech komponent k příjemci a `handle<Signál>()` příjemce. Atribut na signálu komponenty platí stejně jako na
+  signálu presenteru.
 - Panel zprava (`sidePanel`, `…SidePanel` nebo `createComponent` vracející `SidePanelControl`) musí mít na
   `createComponent` metodě atribut s právem, jinak vyhodí `LogicException`: `#[SecurityCheckAttribute]`,
   `#[SecurityCheckSignalAttribute]` (právo signálu, kterým se otevírá) nebo `#[NoSecurityCheckAttribute]`

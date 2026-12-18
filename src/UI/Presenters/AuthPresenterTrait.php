@@ -25,6 +25,7 @@ use Nette\Application\BadRequestException;
 use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\InvalidLinkException;
 use Nette\ComponentModel\IComponent;
+use Nette\ComponentModel\IContainer;
 use Nette\Http\IResponse;
 use Nette\Security\AuthenticationException;
 use LogicException;
@@ -378,6 +379,51 @@ trait AuthPresenterTrait
 		}
 
 		$this->validateSecurityAttributesOfMethod(new ReflectionMethod($this, $handler));
+	}
+
+	/**
+	 * @throws ForbiddenRequestException
+	 */
+	public function processSignal(): void
+	{
+		$this->validateComponentSignal();
+
+		parent::processSignal();
+	}
+
+	/**
+	 * U signálu komponenty volá Nette checkRequirements() komponenty, ne presenteru, takže by se
+	 * #[SecurityCheckAttribute] na handle<Signál>() komponenty ani na createComponent metodách vnořených
+	 * komponent neověřil. Ověří se tu celá cesta k příjemci signálu, createComponent na presenteru hlídá
+	 * createComponent().
+	 *
+	 * @throws ForbiddenRequestException
+	 */
+	private function validateComponentSignal(): void
+	{
+		[$receiver, $signal] = $this->getSignal() ?? ['', null];
+		if ($signal === null || $receiver === '') {
+			return;
+		}
+
+		$component = $this;
+		foreach (explode(IComponent::NameSeparator, $receiver) as $name) {
+			if (!$component instanceof IContainer) {
+				return;
+			}
+
+			$method = 'createComponent' . ucfirst($name);
+			if ($component !== $this && method_exists($component, $method)) {
+				$this->validateSecurityAttributesOfMethod(new ReflectionMethod($component, $method));
+			}
+
+			$component = $component->getComponent($name, false);
+		}
+
+		$handler = static::formatSignalMethod($signal);
+		if ($component !== null && method_exists($component, $handler)) {
+			$this->validateSecurityAttributesOfMethod(new ReflectionMethod($component, $handler));
+		}
 	}
 
 	private function isSidePanel(string $name, ReflectionMethod $method): bool
