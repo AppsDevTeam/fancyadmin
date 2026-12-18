@@ -101,8 +101,11 @@ trait TabletsPresenterTrait
 		return $this->tablet;
 	}
 
+	// Signál odeslaného formuláře míří do panelu přímo a handleNew()/handleEdit() obchází.
 	protected function getForm(): BaseFormInterface
 	{
+		$this->requireTabletEditAllowed();
+
 		return $this->_tabletFormFactory->create();
 	}
 

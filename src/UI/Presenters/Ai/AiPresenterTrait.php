@@ -16,6 +16,7 @@ use ADT\FancyAdmin\UI\Components\Controls\SidePanel\SidePanelControlFactory;
 use ADT\FancyAdmin\UI\Components\Controls\SidePanel\SidePanelSize;
 use ADT\FancyAdmin\UI\Components\Grids\AiConversation\AiConversationGrid;
 use ADT\FancyAdmin\UI\Components\Grids\AiConversation\AiConversationGridFactory;
+use ADT\FancyAdmin\UI\Presenters\NoSecurityCheckAttribute;
 use ADT\FancyAdmin\UI\Presenters\PresenterTrait;
 use Kdyby\Autowired\Attributes\Autowire;
 use Nette\Application\Responses\CallbackResponse;
@@ -246,6 +247,7 @@ trait AiPresenterTrait
 		return $factory->create();
 	}
 
+	#[NoSecurityCheckAttribute]
 	public function createComponentSidePanel(SidePanelControlFactory $factory): SidePanelControl
 	{
 		return $factory->create()

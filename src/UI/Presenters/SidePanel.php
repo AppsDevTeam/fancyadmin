@@ -18,6 +18,7 @@ trait SidePanel
 	abstract protected function getForm(): BaseFormInterface;
 	abstract protected function getQueryObject(): QueryObjectInterface;
 
+	#[SecurityCheckSignalAttribute('edit', newSignal: 'new')]
 	public function createComponentSidePanel(SidePanelControlFactory $factory): SidePanelControl
 	{
 		$entity = $this->getEntity();
