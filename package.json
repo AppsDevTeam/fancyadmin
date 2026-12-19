@@ -27,8 +27,7 @@
   "devDependencies": {
     "@rollup/plugin-inject": "^5.0.5",
     "sass-embedded": "^1.95.1",
-    "vite": "^8.4.4",
-    "yarn-upgrade-all": "^0.7.4"
+    "vite": "^8.4.4"
   },
   "resolutions": {
     "protobufjs": "7.6.5",
