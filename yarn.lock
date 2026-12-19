@@ -626,7 +626,6 @@ __metadata:
     ua-parser-js: ^1.0.39
     vite: ^8.4.4
     vitest: ^5.1.0
-    yarn-upgrade-all: ^0.7.4
   languageName: unknown
   linkType: soft
 
@@ -935,13 +934,6 @@ __metadata:
   dependencies:
     color-name: "npm:~1.1.4"
   checksum: 37e1150172f2e311fe1b2df62c6293a342ee7380da7b9cfdba67ea539909afbd74da27033208d01d6d5cfc65ee7868a22e18d7e7648e004425441c0f8a15a7d7
-  languageName: node
-  linkType: hard
-
-"color-loggers@npm:^0.3.1":
-  version: 0.3.2
-  resolution: "color-loggers@npm:0.3.2"
-  checksum: 8dda47e66ea3232d136ca75fb4ea96625d75a669bfc0dabb029123120c9c5561b60bf9691a69e634626f99bd96cd1468cfc377cf01877a392a549269f739b25b
   languageName: node
   linkType: hard
 
@@ -3687,16 +3679,5 @@ __metadata:
   version: 5.0.0
   resolution: "yallist@npm:5.0.0"
   checksum: a499c81ce6d4a1d260d4ea0f6d49ab4da09681e32c3f0472dee16667ed69d01dae63a3b81745a24bd78476ec4fcf856114cb4896ace738e01da34b2c42235416
-  languageName: node
-  linkType: hard
-
-"yarn-upgrade-all@npm:^0.7.4":
-  version: 0.7.4
-  resolution: "yarn-upgrade-all@npm:0.7.4"
-  dependencies:
-    color-loggers: "npm:^0.3.1"
-  bin:
-    yarn-upgrade-all: build/index.js
-  checksum: f2ae28aa67769bde3dffb0ae25f3f345a0e166b9ab1ca304bff29d7605574c25fd4ec27923c39dd3a5ab21cff93a39155d910f6d3f3c4b3a7f8d55c1931b72ab
   languageName: node
   linkType: hard
