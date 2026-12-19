@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace ADT\FancyAdmin\Model\Queries;
 
-use ADT\DoctrineComponents\QueryObject\QueryObjectByMode;
 use ADT\FancyAdmin\Model\Entities\Account;
 use ADT\FancyAdmin\Model\Entities\AclRole;
 use ADT\FancyAdmin\Model\Entities\Enums\IdentityScopeEnum;
 use ADT\FancyAdmin\Model\Entities\Profile;
 use ADT\FancyAdmin\Model\Queries\Abstract\BaseQuery;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\ORM\QueryBuilder;
 
 trait IdentityQueryTrait
@@ -18,12 +18,12 @@ trait IdentityQueryTrait
 	{
 		$this->filter[] = function (QueryBuilder $qb) use ($email, $phoneNumber) {
 			if ($email && $phoneNumber) {
-				$qb->andWhere('e.email = :email OR e.phoneNumber = :phoneNumber')
-					->setParameter('email', $email)
+				$qb->andWhere($this->getEqualsIgnoringCase('e.email', 'email') . ' OR e.phoneNumber = :phoneNumber')
+					->setParameter('email', trim($email))
 					->setParameter('phoneNumber', $phoneNumber);
 			} elseif ($email) {
-				$qb->andWhere('e.email = :email')
-					->setParameter('email', $email);
+				$qb->andWhere($this->getEqualsIgnoringCase('e.email', 'email'))
+					->setParameter('email', trim($email));
 			} else {
 				$qb->andWhere('e.phoneNumber = :phoneNumber')
 					->setParameter('phoneNumber', $phoneNumber);
@@ -35,12 +35,12 @@ trait IdentityQueryTrait
 
 	public function byUsername(string $username): static
 	{
-		return $this->by('username', $username);
+		return $this->byIgnoringCase('username', $username);
 	}
 
 	public function byEmail(string $email): static
 	{
-		return $this->by('email', $email);
+		return $this->byIgnoringCase('email', trim($email));
 	}
 
 	public function bySsoSub(string $ssoSub): static
@@ -50,7 +50,7 @@ trait IdentityQueryTrait
 
 	public function byEmailNot(string $email): static
 	{
-		return $this->by('email', $email, QueryObjectByMode::NOT_EQUALS);
+		return $this->byIgnoringCase('email', trim($email), negate: true);
 	}
 
 	public function byPhoneNumber(string $phoneNumber): static
@@ -100,5 +100,27 @@ trait IdentityQueryTrait
 		};
 
 		return $this;
+	}
+
+	private function byIgnoringCase(string $field, string $value, bool $negate = false): static
+	{
+		$this->filter[] = function (QueryBuilder $qb) use ($field, $value, $negate) {
+			$paramName = $this->getUniqueParamName($qb, 'by_' . $field);
+			$qb->andWhere($this->getEqualsIgnoringCase($this->entityAlias . '.' . $field, $paramName, $negate ? '!=' : '='))
+				->setParameter($paramName, $value);
+		};
+
+		return $this;
+	}
+
+	/**
+	 * MySQL s kolaci *_ci porovna bez ohledu na velikost pismen sam a LOWER() by mu vzal index,
+	 * PostgreSQL (i SQLite) `=` velikost pismen rozlisuje.
+	 */
+	private function getEqualsIgnoringCase(string $column, string $paramName, string $operator = '='): string
+	{
+		return $this->getEntityManager()->getConnection()->getDatabasePlatform() instanceof AbstractMySQLPlatform
+			? "$column $operator :$paramName"
+			: "LOWER($column) $operator LOWER(:$paramName)";
 	}
 }

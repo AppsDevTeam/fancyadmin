@@ -13,7 +13,7 @@ Projekt musí mít nainstalováno:
 - Nettrine Migrations (`nettrine/migrations ^0.10`)
 - `kdyby/autowired ^3.1`
 - `contributte/console ^0.10`
-- MySQL 8.0
+- MySQL 8.0 nebo PostgreSQL
 
 ---
 
@@ -66,6 +66,25 @@ Knihovna dřív na několika místech počítala s konkrétními třídami proje
   Doctrine Migrations (např. `nettrine.migrations: directories`). Bez ní příkaz skončí chybou
   místo zápisu do odhadnutého `App\Migrations`.
 - Typové nápovědy `{varType}` v šablonách míří na rozhraní fancyadminu.
+
+### E-mail a login bez ohledu na velikost písmen
+
+MySQL s kolací `*_ci` porovnává e-mail i login bez ohledu na velikost písmen, PostgreSQL ne.
+Aby se projekt na PostgreSQL choval stejně:
+
+- `IdentityTrait::setEmail()` ukládá e-mail oříznutý a malými písmeny (`mb_strtolower`).
+- `IdentityQueryTrait::byEmail()`, `byEmailNot()`, `byEmailOrPhoneNumber()` a `byUsername()`
+  porovnávají `LOWER(sloupec) = LOWER(:hodnota)`; na MySQL zůstává holé `=` (kolace,
+  index na sloupci zůstane využitý).
+- `fancyadmin:generate-missing-acl-resources` generuje vložení podle platformy: MySQL
+  `INSERT IGNORE`, PostgreSQL `INSERT … ON CONFLICT (name) DO NOTHING`.
+
+Existující e-maily s velkými písmeny se najdou i bez úpravy dat. Kdo je chce srovnat, ověří
+nejdřív, že nevzniknou duplicity (`SELECT LOWER(TRIM(email)), context, COUNT(*) FROM identity
+GROUP BY 1, 2 HAVING COUNT(*) > 1`), a pak je migrací převede
+(`UPDATE identity SET email = LOWER(TRIM(email)) WHERE email <> LOWER(TRIM(email))`).
+Na PostgreSQL dvě identity lišící se jen velikostí písmen v e-mailu nechá `byEmail()`
+spadnout na `NonUniqueResultException` - tam je srovnat potřeba.
 
 ---
 
