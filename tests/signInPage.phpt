@@ -66,7 +66,8 @@ namespace {
 	test('layout se na stranku prihlaseni pta pres promennou z beforeRender', function () {
 		$layout = file_get_contents(__DIR__ . '/../src/UI/Presenters/@layout.latte');
 
-		Assert::contains('{if !$user->isLoggedIn() && !$isSignInPage}', $layout);
+		// odkaz kreslí jen nepřihlášenému mimo stránku přihlášení, projekt ho navíc může vypnout přes showLoginLink
+		Assert::contains('{if ($showLoginLink ?? true) && !$user->isLoggedIn() && !$isSignInPage}', $layout);
 		Assert::notContains("isLinkCurrent(':Portal:Sign:in')", $layout);
 	});
 }
