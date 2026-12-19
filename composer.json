@@ -19,7 +19,7 @@
     "nette/mail": "^4.0",
     "adt/single-recipient-mailer": "^5.1",
     "tijsverkoyen/css-to-inline-styles": "^2.3",
-    "adt/doctrine-components": "^3.0",
+    "adt/doctrine-components": "^3.4 || ^4.0",
     "nette/application": "^3.2",
     "brick/phonenumber": "^0.7 || ^0.8",
     "symfony/yaml": "^7.3 || ^8.0",

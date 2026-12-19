@@ -195,9 +195,13 @@ trait IdentityTrait
 		return $this->email;
 	}
 
+	/**
+	 * Uklada se oriznuty a malymi pismeny - prihlaseni a hledani podle e-mailu velikost pismen
+	 * ignoruje i na databazi, ktera ji jinak rozlisuje (PostgreSQL).
+	 */
 	public function setEmail(?string $email): static
 	{
-		$this->email = $email;
+		$this->email = $email === null ? null : mb_strtolower(trim($email));
 		return $this;
 	}
 
