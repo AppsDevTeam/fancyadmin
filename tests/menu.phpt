@@ -455,6 +455,37 @@ function createSettingsMenu(): NavbarMenu
 	return $menu;
 }
 
+test('lišta na mobilu: prvních pět viditelných položek s odkazem nebo podmenu, klíč = index v menu', function () {
+	$menu = new NavbarMenu();
+	$menu->addMenuItem(new NavbarMenuItem()->setLabel('Skryta')->setLink('Hidden:default')->setAclResource(new StringResource('hidden')));
+	$menu->addMenuItem(new NavbarMenuItem()->setLabel('Bez odkazu'));
+	$menu->addMenuItem(new NavbarMenuItem()->setLabel('Sprava')->setupSubmenuItems(function (NavbarSubmenu $submenu) {
+		$submenu->addMenuItem(new NavbarSubmenuItem()->setLink('Users:default'));
+	}));
+	$menu->addMenuItem(new NavbarMenuItem()->setLabel('Mimo lištu')->setLink('Out:default')->setMobileBar(false));
+	foreach (['A', 'B', 'C', 'D', 'E'] as $label) {
+		$menu->addMenuItem(new NavbarMenuItem()->setLabel($label)->setLink($label . ':default'));
+	}
+
+	$items = $menu->getMobileBarItems(new TestSecurityUser(), new TestComponent());
+
+	Assert::same([2, 4, 5, 6, 7], array_keys($items));
+	Assert::same(['Sprava', 'A', 'B', 'C', 'D'], array_values(array_map(fn(NavbarMenuItem $item) => $item->getLabel(), $items)));
+});
+
+
+test('lišta na mobilu: označené setMobileBar() mají přednost, ostatní v ní pak nejsou', function () {
+	$menu = new NavbarMenu();
+	foreach (['A', 'B', 'C'] as $label) {
+		$menu->addMenuItem(new NavbarMenuItem()->setLabel($label)->setLink($label . ':default')->setMobileBar($label !== 'B' ? null : true));
+	}
+
+	$items = $menu->getMobileBarItems(new TestSecurityUser(), new TestComponent());
+
+	Assert::same([1], array_keys($items));
+});
+
+
 test('naposledy otevřené a zavírací podsekce jsou ve výchozím stavu vypnuté', function () {
 	$menu = createSettingsMenu();
 	$item = $menu->getMenuItems()[0];

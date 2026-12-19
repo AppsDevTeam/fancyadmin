@@ -18,6 +18,7 @@ protected function getSidePanels(): array
 	];
 }
 
+#[SecurityCheckSignalAttribute('editCountry', newSignal: 'sidePanelNew')]
 public function createComponentCountrySidePanel(): SidePanelControl
 {
 	return $this->createSidePanel('country');
@@ -36,3 +37,32 @@ public function handleEditCountry(int $id): void
 - Nadpis panelu je `label` z definice, jinak `getName()` záznamu (`Identifier::__toString()` vrací ID).
 - Velikost: `size: SidePanelSize::Large` pro široké formuláře.
 - Signály běží na akci seznamu, práva hlídá ona.
+
+## Práva panelu
+
+Formulář panelu se odesílá signálem komponenty (`<x>SidePanel-form-submit`) a Nette u něj ověří jen právo akce,
+ne `#[SecurityCheckAttribute]` signálu presenteru, kterým se panel otevírá. Proto musí mít každý panel (komponenta
+`sidePanel`, `…SidePanel` nebo `createComponent` vracející `SidePanelControl`) na své `createComponent` metodě
+jeden z atributů, jinak `AuthPresenterTrait` vyhodí `LogicException`:
+
+- `#[SecurityCheckSignalAttribute('editCountry', newSignal: 'sidePanelNew')]` - panel má právo signálu, kterým se
+  otevírá. Při signálu do panelu ověří atributy `handleEditCountry()`, bez `editId` (nový záznam)
+  `handleSidePanelNew()`. Bez `newSignal` platí pro nový záznam stejný signál. Signál, který neexistuje, panel
+  neotevře, a tak je odeslání formuláře 403. Výchozí panel traitu `SidePanel` ho má s `edit` / `new`.
+- `#[SecurityCheckAttribute(AclResourceNameEnum::TASKS)]` - vlastní právo; komponentu vytvoří jen uživatel s ním.
+- `#[NoSecurityCheckAttribute]` - panel nepotřebuje víc než právo stránky, případně si ho ověří sám.
+
+Panel bez atributu spadne až při otevření. Test projektu ho najde předem (presentery bez `AuthPresenterTrait`
+přeskočí):
+
+```php
+$presenters = array_map($container->getServiceType(...), $container->findByType(Presenter::class));
+Assert::same([], SidePanelSecurity::findUnsecuredPanels($presenters));
+```
+
+`#[SecurityCheckSignalAttribute]` přebírá jen atributy signálu. Kontrolu, kterou otevírací signál dělá v těle
+(`if (!...) throw new ForbiddenRequestException`), musí panel zopakovat sám - v `createComponent` metodě nebo
+v `getForm()` traitu `SidePanel`, které se volají i při odeslání formuláře.
+
+Nový záznam od úpravy rozlišuje `editId` z adresy formuláře. `getEntity()` u traitu `SidePanel` proto bez `editId`
+nesmí vracet uložený záznam - formulář by ho upravil s právem nového záznamu.

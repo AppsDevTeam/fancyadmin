@@ -127,3 +127,54 @@ test('oba prikazy bezi pod zamkem', function () {
 	Assert::type(Command::class, new ReflectionClass(CreateIdentityCommand::class)->newInstanceWithoutConstructor());
 	Assert::true(method_exists(Command::class, 'setLocksDir'));
 });
+
+
+function insertSql(Doctrine\DBAL\Platforms\AbstractPlatform $platform, string $resource): string
+{
+	$command = new ReflectionClass(GenerateMissingAclResourcesCommand::class)->newInstanceWithoutConstructor();
+
+	return new ReflectionMethod($command, 'getInsertSql')->invoke($command, $platform, $resource);
+}
+
+
+test('vlozeni zdroje, ktery uz existuje, se preskoci syntaxi dane databaze', function () {
+	Assert::same(
+		"INSERT IGNORE INTO acl_resource (name, title) VALUES ('portal.home', 'portal.home')",
+		insertSql(new Doctrine\DBAL\Platforms\MySQL80Platform(), 'portal.home'),
+	);
+	Assert::same(
+		"INSERT INTO acl_resource (name, title) VALUES ('portal.home', 'portal.home') ON CONFLICT (name) DO NOTHING",
+		insertSql(new Doctrine\DBAL\Platforms\PostgreSQLPlatform(), 'portal.home'),
+	);
+	Assert::same(
+		"INSERT OR IGNORE INTO acl_resource (name, title) VALUES ('portal.home', 'portal.home')",
+		insertSql(new Doctrine\DBAL\Platforms\SQLitePlatform(), 'portal.home'),
+	);
+	Assert::exception(
+		fn() => insertSql(new Doctrine\DBAL\Platforms\OraclePlatform(), 'portal.home'),
+		RuntimeException::class,
+	);
+});
+
+
+test('vygenerovane SQL projde databazi a existujici zdroj preskoci', function () {
+	// FANCYADMIN_TEST_PGSQL=pdo-pgsql://... overi i PostgreSQL
+	$dsn = getenv('FANCYADMIN_TEST_PGSQL');
+	$connection = Doctrine\DBAL\DriverManager::getConnection($dsn ? new Doctrine\DBAL\Tools\DsnParser()->parse($dsn) : ['driver' => 'pdo_sqlite', 'memory' => true]);
+	$connection->executeStatement('DROP TABLE IF EXISTS acl_resource');
+	$connection->executeStatement('CREATE TABLE acl_resource (name VARCHAR(255) NOT NULL UNIQUE, title VARCHAR(255) NOT NULL)');
+	$connection->insert('acl_resource', ['name' => "o'reilly.home", 'title' => 'puvodni']);
+
+	foreach (["o'reilly.home", 'portal\\home'] as $resource) {
+		$sql = insertSql($connection->getDatabasePlatform(), $resource);
+		// do migrace jde jako PHP literal
+		Assert::same($sql, eval('return ' . var_export($sql, true) . ';'));
+		$connection->executeStatement($sql);
+	}
+
+	Assert::same(
+		[['name' => "o'reilly.home", 'title' => 'puvodni'], ['name' => 'portal\\home', 'title' => 'portal\\home']],
+		$connection->fetchAllAssociative('SELECT name, title FROM acl_resource ORDER BY name'),
+	);
+	$connection->executeStatement('DROP TABLE acl_resource');
+});

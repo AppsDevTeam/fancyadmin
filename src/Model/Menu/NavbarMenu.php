@@ -8,6 +8,9 @@ use Nette\Application\UI\Component;
 
 class NavbarMenu
 {
+	/** Šest tlačítek lišty na mobilu i s Menu - víc se na 360 px vedle sebe nevejde */
+	public const int MOBILE_BAR_LIMIT = 5;
+
 	/** @var NavbarMenuItem[] */
 	protected array $menuItems = [];
 
@@ -88,6 +91,25 @@ class NavbarMenu
 	{
 		return $menuItem->getSubmenu()?->isCollapsibleHeadings()
 			&& $this->state?->isHeadingCollapsed($menuItem, $heading);
+	}
+
+	/**
+	 * Položky přímo v liště na mobilu vedle tlačítka Menu (klíč = index v getMenuItems()): označené
+	 * setMobileBar(true), jinak prvních MOBILE_BAR_LIMIT viditelných kromě setMobileBar(false).
+	 * Položka bez odkazu i podmenu nikam nevede, do lišty nejde.
+	 *
+	 * @return array<int, NavbarMenuItem>
+	 */
+	public function getMobileBarItems(SecurityUser $user, Component $presenter): array
+	{
+		$items = array_filter($this->menuItems, fn(NavbarMenuItem $item) => $item->getMobileBar() !== false && (
+			$item->getLink()
+				? $item->isVisible($user, $presenter)
+				: $item->getSubmenu() && $item->isEnabledSubmenu($user, $presenter)
+		));
+		$pinned = array_filter($items, fn(NavbarMenuItem $item) => $item->getMobileBar() === true);
+
+		return array_slice($pinned ?: $items, 0, self::MOBILE_BAR_LIMIT, true);
 	}
 
 	public function setLinkGenerator(LinkGenerator $linkGenerator): self

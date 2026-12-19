@@ -12,7 +12,7 @@ use Nette\Utils\JsonException;
 /**
  * Rychlá lišta - Configuration klíč `quickbar` (JSON, zakládá ho migrace balíčku):
  * vypínač celé lišty a které položky v ní jsou. Edituje se v Nastavení. Projekt bez tabulky
- * configuration ho dá napevno do konfigurace (fancyadmin: quickbar: [enabled: false, mobileMenu: true]).
+ * configuration ho dá napevno do konfigurace (fancyadmin: quickbar: [enabled: false]).
  */
 class QuickbarSettings
 {
@@ -25,7 +25,6 @@ class QuickbarSettings
 		'todo' => true,
 		'notifications' => true,
 		'chat' => true,
-		'mobileMenu' => false,
 	];
 
 	/** Pořadí v liště podle návrhu, ne podle pořadí klíčů v nastavení */
@@ -55,15 +54,6 @@ class QuickbarSettings
 		}
 
 		return array_values(array_filter(self::ORDER, fn(QuickbarItem $item) => $this->getBool($item->value)));
-	}
-
-	/**
-	 * Vypnutá lišta i tak na mobilu jen s tlačítkem Menu (okno s položkami menu a profilem) místo spodní lišty
-	 * s ikonami (@mobileMenu.latte). Se zapnutou lištou je Menu na mobilu vždy.
-	 */
-	public function isMobileMenu(): bool
-	{
-		return $this->getBool('mobileMenu');
 	}
 
 	private function getBool(string $key): bool

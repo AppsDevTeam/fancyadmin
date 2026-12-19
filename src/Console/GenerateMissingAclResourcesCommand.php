@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace ADT\FancyAdmin\Console;
 
 use ADT\FancyAdmin\UI\Presenters\AuthPresenter;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Nette\Loaders\RobotLoader;
@@ -196,10 +200,10 @@ class GenerateMissingAclResourcesCommand extends \ADT\FancyAdmin\Console\Command
 		$timestamp = date('YmdHis');
 		$className = 'Version' . $timestamp;
 
+		$platform = $this->em->getConnection()->getDatabasePlatform();
 		$sqlStatements = '';
 		foreach ($missingResources as $resource) {
-			$escaped = addslashes($resource);
-			$sqlStatements .= "\t\t\$this->addSql(\"INSERT IGNORE INTO acl_resource (name, title) VALUES ('$escaped', '$escaped')\");\n";
+			$sqlStatements .= "\t\t\$this->addSql(" . var_export($this->getInsertSql($platform, $resource), true) . ");\n";
 		}
 
 		$content = <<<PHP
@@ -234,6 +238,22 @@ PHP;
 		file_put_contents($filePath, $content);
 
 		return $filePath;
+	}
+
+	/**
+	 * Zdroj, ktery uz v databazi je (jine prostredi, rucni zalozeni), se preskoci - kazda databaze
+	 * na to ma vlastni syntaxi.
+	 */
+	private function getInsertSql(AbstractPlatform $platform, string $resource): string
+	{
+		$values = sprintf('(name, title) VALUES (%1$s, %1$s)', $platform->quoteStringLiteral($resource));
+
+		return match (true) {
+			$platform instanceof AbstractMySQLPlatform => "INSERT IGNORE INTO acl_resource $values",
+			$platform instanceof PostgreSQLPlatform => "INSERT INTO acl_resource $values ON CONFLICT (name) DO NOTHING",
+			$platform instanceof SQLitePlatform => "INSERT OR IGNORE INTO acl_resource $values",
+			default => throw new RuntimeException(sprintf('Migraci ACL zdroju umi prikaz vygenerovat pro MySQL, PostgreSQL a SQLite, ne pro %s.', $platform::class)),
+		};
 	}
 
 	/**

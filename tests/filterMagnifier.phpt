@@ -5,17 +5,18 @@ declare(strict_types=1);
 use Tester\Assert;
 
 /**
- * Lupa ve filtru datagridu (assets/scss/_theme.scss, pravidlo .form-group-filter:has(...)).
+ * Lupa ve filtru datagridu (assets/scss/_theme.scss, pravidlo .form-group-filter:is(...)).
  *
- * Patri jen textovemu poli hledani. Vyberovy filtr (Tom Select) ma uvnitr obalu .ts-wrapper
- * taky textovy input, takze bez vyjimky dostal lupu pres popisek a odsazeni mu posunulo text.
+ * Patří jen hledání (.grid-filter-search) a textovému filtru (.form-group-filter-text z adt/datagrid-components).
+ * Výčet podle typu inputu nefungoval: textové pole má uvnitř i výběrový filtr (Tom Select, .ts-wrapper),
+ * filtr data a rozsahu dat (date input), takže lupu dostávaly taky.
  */
 
 require __DIR__ . '/bootstrap.php';
 
 
-/** @return list<string> selektory pravidel, ktera kresli lupu (::before s ikonou) u .form-group-filter */
-function magnifierSelectors(): array
+/** @return list<string> selektory pravidel na nejvyšší úrovni, která začínají .form-group-filter */
+function filterGroupSelectors(): array
 {
 	$scss = (string) file_get_contents(__DIR__ . '/../assets/scss/_theme.scss');
 	$scss = preg_replace('~/\*.*?\*/~s', '', $scss);
@@ -27,18 +28,15 @@ function magnifierSelectors(): array
 }
 
 
-test('lupa se kresli jen u filtru s textovym polem', function () {
-	$selectors = array_values(array_filter(magnifierSelectors(), fn(string $s) => str_contains($s, ':has(input[type="text"]')));
+test('lupu kreslí jen pravidlo pro hledání a textový filtr', function () {
+	$selectors = array_values(array_filter(filterGroupSelectors(), fn(string $s) => $s !== '.form-group-filter'));
 
-	Assert::count(1, $selectors);
-	Assert::contains('input[type="search"]', $selectors[0]);
+	Assert::same(['.form-group-filter:is(.grid-filter-search, .form-group-filter-text)'], $selectors);
 });
 
 
-test('vyberovy filtr (Tom Select, .ts-wrapper) lupu nedostane', function () {
-	foreach (magnifierSelectors() as $selector) {
-		if (str_contains($selector, ':has(input')) {
-			Assert::match('%a%:not(:has(.ts-wrapper))%A?%', $selector);
-		}
+test('pravidlo lupy nevybírá podle typu inputu', function () {
+	foreach (filterGroupSelectors() as $selector) {
+		Assert::notContains(':has(input', $selector);
 	}
 });

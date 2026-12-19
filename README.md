@@ -13,7 +13,7 @@ Projekt musí mít nainstalováno:
 - Nettrine Migrations (`nettrine/migrations ^0.10`)
 - `kdyby/autowired ^3.1`
 - `contributte/console ^0.10`
-- MySQL 8.0
+- MySQL 8.0 nebo PostgreSQL
 
 ---
 
@@ -66,6 +66,25 @@ Knihovna dřív na několika místech počítala s konkrétními třídami proje
   Doctrine Migrations (např. `nettrine.migrations: directories`). Bez ní příkaz skončí chybou
   místo zápisu do odhadnutého `App\Migrations`.
 - Typové nápovědy `{varType}` v šablonách míří na rozhraní fancyadminu.
+
+### E-mail a login bez ohledu na velikost písmen
+
+MySQL s kolací `*_ci` porovnává e-mail i login bez ohledu na velikost písmen, PostgreSQL ne.
+Aby se projekt na PostgreSQL choval stejně:
+
+- `IdentityTrait::setEmail()` ukládá e-mail oříznutý a malými písmeny (`mb_strtolower`).
+- `IdentityQueryTrait::byEmail()`, `byEmailNot()`, `byEmailOrPhoneNumber()` a `byUsername()`
+  porovnávají `LOWER(sloupec) = LOWER(:hodnota)`; na MySQL zůstává holé `=` (kolace,
+  index na sloupci zůstane využitý).
+- `fancyadmin:generate-missing-acl-resources` generuje vložení podle platformy: MySQL
+  `INSERT IGNORE`, PostgreSQL `INSERT … ON CONFLICT (name) DO NOTHING`.
+
+Existující e-maily s velkými písmeny se najdou i bez úpravy dat. Kdo je chce srovnat, ověří
+nejdřív, že nevzniknou duplicity (`SELECT LOWER(TRIM(email)), context, COUNT(*) FROM identity
+GROUP BY 1, 2 HAVING COUNT(*) > 1`), a pak je migrací převede
+(`UPDATE identity SET email = LOWER(TRIM(email)) WHERE email <> LOWER(TRIM(email))`).
+Na PostgreSQL dvě identity lišící se jen velikostí písmen v e-mailu nechá `byEmail()`
+spadnout na `NonUniqueResultException` - tam je srovnat potřeba.
 
 ---
 
@@ -408,6 +427,17 @@ public function actionExport(): void {}
 - Když akce atribut má, resource presenteru se už nekontroluje.
 - Signál (`handle<Signál>()`) se svým atributem se kontroluje navíc k akci.
 - Atribut jde opakovat - akce pak vyžaduje všechna uvedená práva (např. resource presenteru i jemné právo).
+- Atribut na `createComponent<Name>()` omezí komponentu: vytvoří ji (vykreslí i přijme její signál) jen
+  uživatel s tím právem.
+- Signál komponenty (grid, formulář, vnořená komponenta) ověří atributy celé cesty: `createComponent` metody
+  všech komponent k příjemci a `handle<Signál>()` příjemce. Atribut na signálu komponenty platí stejně jako na
+  signálu presenteru.
+- Panel zprava (`sidePanel`, `…SidePanel` nebo `createComponent` vracející `SidePanelControl`) musí mít na
+  `createComponent` metodě atribut s právem, jinak vyhodí `LogicException`: `#[SecurityCheckAttribute]`,
+  `#[SecurityCheckSignalAttribute]` (právo signálu, kterým se otevírá) nebo `#[NoSecurityCheckAttribute]`
+  (stačí právo stránky). Formulář panelu se odesílá signálem komponenty a bez toho by ho odeslal i ten, kdo
+  stránku vidí, ale panel otevřít nesmí. Panely bez atributu najde předem test projektu přes
+  `SidePanelSecurity::findUnsecuredPanels()`. Viz [docs/side-panels.md](docs/side-panels.md).
 
 ---
 
@@ -1123,7 +1153,7 @@ $userMenu->addSelect((new UserMenuSelect())
 
 Položka hlavního menu (`NavbarMenuItem`) může mít **štítek u ikony** - `setBadge(true)` = tečka (např.
 nepřečtené novinky), `setBadge(3)` = bublina s číslem, `null` / `false` / `0` nic; `Closure` dostane presenter
-a vyhodnotí se až při vykreslení. Je vidět v bočním menu (i sbaleném), v menu rychlé lišty i na mobilu.
+a vyhodnotí se až při vykreslení. Je vidět v bočním menu (i sbaleném), v menu rychlé lišty i v liště na mobilu.
 `setLinkAttributes([...])` přidá odkazu položky další atributy (`['data-legacy-panel' => true]` - projekt
 otevře stránku v bočním panelu, `['target' => '_blank']`). Bez nich se položka vykreslí jako dřív.
 
@@ -1136,8 +1166,22 @@ $menu->addMenuItem((new NavbarMenuItem())
 	->setLinkAttributes(['data-legacy-panel' => true]));
 ```
 
+**Položky v liště na mobilu** - vypnutá rychlá lišta je na mobilu navigace: až pět položek hlavního menu
+a vpravo tlačítko Menu (`NavbarMenu::MOBILE_BAR_LIMIT`, víc se na 360 px vedle sebe nevejde). Bez nastavení jsou
+v ní první viditelné položky s odkazem nebo podmenu v pořadí menu. `setMobileBar()` (= `true`) položku do lišty
+připne - jakmile ji má některá položka, jsou v liště jen takové; `setMobileBar(false)` ji z výchozího výběru vynechá.
+V okně Menu zůstávají všechny položky, i ty z lišty. Seznam vrací `NavbarMenu::getMobileBarItems()`.
+
+```php
+$menu->addMenuItem((new NavbarMenuItem())
+	->setLabel('Komunikace')
+	->setFaIcon('comments')
+	->setLink('Communication:default')
+	->setMobileBar(false));
+```
+
 Místo ikony Font Awesome může mít položka **vlastní SVG ikonu** - `setSvgIcon()` má přednost před `setFaIcon()`
-a platí v bočním menu, v menu rychlé lišty i ve spodní liště na mobilu. Stačí data cesty (`d`) obrysové
+a platí v bočním menu, v menu rychlé lišty i v liště na mobilu. Stačí data cesty (`d`) obrysové
 ikony 24×24: vykreslí se tahem barvy textu (`currentColor`, tloušťka druhým parametrem, výchozí 1,7) se
 zaoblenými konci ve velikosti 1em, třída `menu-svg-icon`. Celé `<svg>…</svg>` se vloží, jak je (jen
 z kódu projektu, ne od uživatele). Bez `setSvgIcon()` (nebo s `null`) se kreslí `<i class="fa-solid fa-…">`
@@ -1498,7 +1542,7 @@ Na rozdíl od flash zprávy panel nezmizí, dokud platí. Hodí se třeba na hl�
 katalogu se do pokladen odešlou v 14:30" s tlačítkem „Odeslat hned". Layout ho kreslí na každé
 stránce přihlášené části portálu (jen v primární šabloně) nad obsahem stránky, pod řádkem
 s výběrem účtu nebo odkazem zpět. Je v toku stránky, ne plovoucí: plovoucí panel by bez řádku
-s výběrem účtu zakryl tlačítka hlavičky stránky a na mobilu spodní navigaci.
+s výběrem účtu zakryl tlačítka hlavičky stránky a na mobilu rychlou lištu.
 
 Panel vrací presenter z `getPersistentNotice()`. Výchozí implementace v `BasePresenterTrait`
 vrací `null`:
@@ -3791,12 +3835,20 @@ migrace `Version20261026120000` (klíč `ai` doplní `Version20261027120000`). V
 Čte ho `QuickbarSettings::getItems()`; `BasePresenterTrait::getQuickbarItems()` jde v projektu přepsat
 (např. položky podle oprávnění). Ikony jsou v pořadí AI, Notifikace, Úkoly, Chat, hledání vždy vlevo.
 
-**Jen Menu na mobilu** - klíč `mobileMenu: true` (výchozí `false`): vypnutá lišta se i tak vykreslí, ale jen pod
-576 px a jen s tlačítkem **Menu** (třída `quickbar--menu-only`, pilulka s jedním tlačítkem) místo spodního
-mobilního menu s ikonami. Na širší obrazovce se nekreslí vůbec. Projekt bez tabulky `configuration` dodá vlastní `QuickbarSettings`
-s přepsaným `getValues()` (pole jako JSON výše) - přepsat jen `getItems()` nestačí, `isMobileMenu()` by sáhlo
-do databáze. Režim jde také přepsat v `BasePresenterTrait::isQuickbarMobileMenu()`. JS lišty (`@fancyadmin/js/quickbar`)
-si projekt importuje sám.
+**Vypnutá lišta na mobilu** - vykreslí se i tak, ale jen pod 576 px jako navigace (třída `quickbar--nav`): až pět
+položek hlavního menu (výběr viz *Položky v liště na mobilu* v kapitole o menu) a vpravo tlačítko **Menu**.
+Pilulka má šířku podle počtu tlačítek (bez položek je samotné Menu u pravého okraje), aktuální stránka má podbarvení (`.quickbar-nav-item--current`). Položka
+s odkazem stránku otevře, položka s podmenu otevře nad lištou okno s podpoložkami (panel `nav-<index v menu>`,
+stejné jako rozbalení v okně Menu). Na širší obrazovce se nekreslí vůbec. Nahradila spodní mobilní menu
+s ikonami a popisky (`@mobileMenu.latte`) i dřívější klíč `mobileMenu` (jen tlačítko Menu), ten se už nečte.
+Projekt, který přepisoval `BasePresenterTrait::isQuickbarMobileMenu()` nebo vkládal `@mobileMenu.latte`, je odebere;
+styly navázané na `.quickbar--menu-only` nebo `.bottom-mobile-menu` převede na `.quickbar--nav`.
+Projekt bez tabulky `configuration` dodá vlastní `QuickbarSettings` s přepsaným `getValues()` (pole jako JSON výše).
+JS lišty (`@fancyadmin/js/quickbar`) si projekt importuje sám - bez něj na mobilu nejde otevřít Menu.
+
+Lišta je mimo snippet `body`, ajaxový přechod ji nepřekreslí. Zvýraznění aktuální stránky v ní (snippety
+`quickbarMenu`, `quickbarNav`, `quickbarNavPanels`) posílá `afterRender()` přes `{snippetArea quickbar}`
+v layoutu - snippet ve vložené šabloně bez ní Nette při ajaxu nepošle.
 
 **Hledání z klávesnice** — kurzor zůstává v poli hledání, výsledky se vybírají šipkami ↑ ↓ (na konci
 seznamu se zastaví) a Enter vybraný otevře stejně jako klik. Vybraný řádek má podklad
@@ -3978,10 +4030,10 @@ Zmenšit nebo Esc vrátí malé okno.
 přehled nedávných), lišta označí a ukáže počet na tlačítku AI. Drží je v `sessionStorage`; trvale je
 může dodat backend polem `unread` u konverzace (stejně jako náhled `preview`).
 
-**Mobil** (pod 576 px, zlom `sm`) — boční menu je skryté a spodní mobilní menu (`@mobileMenu.latte`) se s lištou
-nevykresluje. Navigaci nahrazuje tlačítko **Menu** vlevo v liště: okno `@quickbarMenu.latte` má položky bočního
-menu (podmenu se rozbaluje, otevřené je jen jedno) a pod čarou uživatele s Můj profil, Tmavý režim a Odhlásit se.
-V liště 46 px vysoké je šest ikonových tlačítek 52 × 36 px bez rámečků (Menu, Hledat, AI, Notifikace, Úkoly, Chat), otevřené má podbarvení;
+**Mobil** (pod 576 px, zlom `sm`) — boční menu je skryté. Navigaci nahrazuje tlačítko **Menu** vpravo v liště
+(vlevo bývá úvodní stránka): okno `@quickbarMenu.latte` má položky bočního menu (podmenu se rozbaluje, otevřené
+je jen jedno, podpoložky kreslí `@quickbarSubmenu.latte`) a pod čarou uživatele s Můj profil, Tmavý režim a Odhlásit se.
+V liště 46 px vysoké je šest ikonových tlačítek 52 × 36 px bez rámečků (Hledat, AI, Notifikace, Úkoly, Chat, Menu), otevřené má podbarvení;
 pod 400 px je lišta přes celou šířku a tlačítka se dělí rovným dílem. Hledání lištu roztáhne na pole, okna jsou 16 px
 od krajů, AI na celou plochu na mobilu není.
 

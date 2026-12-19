@@ -24,6 +24,8 @@ use Nette\Application\Attributes\Persistent;
 use Nette\Application\BadRequestException;
 use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\InvalidLinkException;
+use Nette\ComponentModel\IComponent;
+use Nette\ComponentModel\IContainer;
 use Nette\Http\IResponse;
 use Nette\Security\AuthenticationException;
 use LogicException;
@@ -321,6 +323,106 @@ trait AuthPresenterTrait
 		}
 
 		return $found;
+	}
+
+	/**
+	 * Komponentu s #[SecurityCheckAttribute] na createComponent<Name>() vytvoří jen uživatel s tím právem.
+	 * Panel zprava musí mít na createComponent metodě atribut vždycky (validateSidePanelSecurity()).
+	 *
+	 * @throws ForbiddenRequestException
+	 */
+	protected function createComponent(string $name): ?IComponent
+	{
+		$method = 'createComponent' . ucfirst($name);
+		if (method_exists($this, $method)) {
+			$reflection = new ReflectionMethod($this, $method);
+			$this->validateSecurityAttributesOfMethod($reflection);
+			if (SidePanelSecurity::isSidePanel($name, $reflection)) {
+				$this->validateSidePanelSecurity($name, $reflection);
+			}
+		}
+
+		return parent::createComponent($name);
+	}
+
+	/**
+	 * Formulář panelu zprava se odesílá signálem komponenty (`sidePanel-form-submit`) a u něj se ověří jen
+	 * právo akce, ne signálu presenteru, kterým se panel otevírá. Kdo stránku vidí, ale panel otevřít nesmí,
+	 * by formulář jinak přesto odeslal. Proto panel bez atributu spadne - právo musí určit vývojář:
+	 * #[SecurityCheckAttribute], #[SecurityCheckSignalAttribute] (právo otevíracího signálu, ověří se při
+	 * signálu do panelu), nebo #[NoSecurityCheckAttribute] (stačí právo stránky).
+	 *
+	 * @throws ForbiddenRequestException
+	 */
+	private function validateSidePanelSecurity(string $name, ReflectionMethod $method): void
+	{
+		if (!SidePanelSecurity::hasSecurityAttribute($method)) {
+			throw new LogicException(
+				'Panel zprava ' . static::class . '::' . $method->getName() . '() nemá atribut s právem: přidejte '
+				. '#[SecurityCheckAttribute], #[SecurityCheckSignalAttribute] nebo #[NoSecurityCheckAttribute].'
+			);
+		}
+
+		$signalAttributes = $method->getAttributes(SecurityCheckSignalAttribute::class);
+		$receiver = (string) ($this->getSignal()[0] ?? '');
+		if (!$signalAttributes || ($receiver !== $name && !str_starts_with($receiver, $name . IComponent::NameSeparator))) {
+			return;
+		}
+
+		$attribute = $signalAttributes[0]->newInstance();
+		$signal = $this->getParameter('editId') ? $attribute->getSignal() : $attribute->getNewSignal();
+		$handler = static::formatSignalMethod($signal);
+		// Signál, který neexistuje, panel neotevře, a tak ho nesmí odeslat nikdo
+		if (!method_exists($this, $handler)) {
+			throw new ForbiddenRequestException();
+		}
+
+		$this->validateSecurityAttributesOfMethod(new ReflectionMethod($this, $handler));
+	}
+
+	/**
+	 * @throws ForbiddenRequestException
+	 */
+	public function processSignal(): void
+	{
+		$this->validateComponentSignal();
+
+		parent::processSignal();
+	}
+
+	/**
+	 * U signálu komponenty volá Nette checkRequirements() komponenty, ne presenteru, takže by se
+	 * #[SecurityCheckAttribute] na handle<Signál>() komponenty ani na createComponent metodách vnořených
+	 * komponent neověřil. Ověří se tu celá cesta k příjemci signálu, createComponent na presenteru hlídá
+	 * createComponent().
+	 *
+	 * @throws ForbiddenRequestException
+	 */
+	private function validateComponentSignal(): void
+	{
+		[$receiver, $signal] = $this->getSignal() ?? ['', null];
+		if ($signal === null || $receiver === '') {
+			return;
+		}
+
+		$component = $this;
+		foreach (explode(IComponent::NameSeparator, $receiver) as $name) {
+			if (!$component instanceof IContainer) {
+				return;
+			}
+
+			$method = 'createComponent' . ucfirst($name);
+			if ($component !== $this && method_exists($component, $method)) {
+				$this->validateSecurityAttributesOfMethod(new ReflectionMethod($component, $method));
+			}
+
+			$component = $component->getComponent($name, false);
+		}
+
+		$handler = static::formatSignalMethod($signal);
+		if ($component !== null && method_exists($component, $handler)) {
+			$this->validateSecurityAttributesOfMethod(new ReflectionMethod($component, $handler));
+		}
 	}
 
 	/**

@@ -30,6 +30,8 @@ class NavbarMenuItem
 	/** @var array<string, string|int|bool|null> */
 	protected array $linkAttributes = [];
 
+	protected ?bool $mobileBar = null;
+
 	public function getLabel(): string
 	{
 		return $this->label;
@@ -250,6 +252,21 @@ class NavbarMenuItem
 	public function getLinkAttributes(): array
 	{
 		return $this->linkAttributes;
+	}
+
+	/**
+	 * Položka přímo v liště na mobilu vedle tlačítka Menu: `true` = vždy tam (jakmile ji má některá položka,
+	 * jsou v liště jen takové), `false` = nikdy, `null` = podle pořadí (výchozí). Viz NavbarMenu::getMobileBarItems().
+	 */
+	public function setMobileBar(?bool $show = true): self
+	{
+		$this->mobileBar = $show;
+		return $this;
+	}
+
+	public function getMobileBar(): ?bool
+	{
+		return $this->mobileBar;
 	}
 
 	public function getAclResource(): ?Resource
