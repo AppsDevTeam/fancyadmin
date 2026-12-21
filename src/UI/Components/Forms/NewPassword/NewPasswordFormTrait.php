@@ -95,6 +95,11 @@ trait NewPasswordFormTrait
 
 		$this->_authenticator->clearIdentity($identity->getAuthObjectId());
 
+		// Odkaz došel do schránky majitele a heslo je nové - zámek po pokusech hádat to staré by ho jen držel venku
+		if ($identity->getEmail()) {
+			$this->_authenticator->unlockAccount($identity->getEmail());
+		}
+
 		$canLogin = $identity->isAllowed($this->_fancyAdmin->getCustomerAclResource())
 			|| $identity->isAllowed($this->_fancyAdmin->getBackofficeAclResource());
 

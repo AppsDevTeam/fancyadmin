@@ -83,6 +83,29 @@ test('výchozí odkaz obou e-mailů vede na nastavení hesla v portálu', functi
 	Assert::same([null, null], array_map(fn(OnetimeToken $token) => $token->getIdentifier(), savedTokens($em)));
 });
 
+test('e-mail o zamčeném účtu nese odkaz na nové heslo s platností v hodinách', function () {
+	$em = new TestEntityManager();
+	$mailer = new NewPasswordMailerHost($em);
+
+	$mailer->sendAccountLockedMail(createIdentity(), OnetimeToken::PASSWORD_RECOVERY_VALID_FOR, checkLimit: false);
+
+	Assert::same('accountLocked', $mailer->messages[0]['template']);
+	Assert::match(':Portal:Sign:newPassword?email=novak%40example.com&token=%a%', $mailer->messages[0]['data']['link']);
+	Assert::same(OnetimeToken::PASSWORD_RECOVERY_VALID_FOR, $mailer->messages[0]['data']['validHours']);
+
+	$validFor = savedTokens($em)[0]->getValidUntil()->getTimestamp() - time();
+	Assert::true(abs($validFor - OnetimeToken::PASSWORD_RECOVERY_VALID_FOR * 3600) < 60);
+});
+
+test('chyba při odeslání e-mailu o zamčeném účtu transakci vrátí', function () {
+	$connection = new TestConnection();
+	$mailer = new NewPasswordMailerHost(new TestEntityManager(connection: $connection));
+	$mailer->failOnSend = true;
+
+	Assert::exception(fn() => $mailer->sendAccountLockedMail(createIdentity(), 1, checkLimit: false), RuntimeException::class);
+	Assert::same(['begin', 'rollBack'], $connection->transactions);
+});
+
 test('odkaz na založení účtu platí PASSWORD_CREATION_VALID_FOR hodin', function () {
 	$em = new TestEntityManager();
 

@@ -12,11 +12,13 @@ use DateTimeZone;
  * Zásahy správce do cizí identity, které change_log nezachytí (PCI DSS 10.2.1.2), zapíná se configem
  * auditAdminActions. Přihlášení za jinou identitu i odeslání odkazu na heslo dávají správci
  * nebo komukoli s přístupem k e-mailu možnost jednat za cizí účet, přitom na identitě se nic nezmění.
+ * Odblokování účtu správcem obnoví hádání hesla, které brzda přihlašování zastavila.
  */
 final readonly class AdminActionAudit
 {
 	public const string ACTION_IMPERSONATION = 'impersonation';
 	public const string ACTION_PASSWORD_RESET = 'password_reset';
+	public const string ACTION_ACCOUNT_UNLOCK = 'account_unlock';
 
 	public const string METHOD_EMAIL_LINK = 'email_link';
 	public const string METHOD_SSO = 'sso';
@@ -46,6 +48,11 @@ final readonly class AdminActionAudit
 			$target,
 			['method' => $method, 'source' => $source] + ($failureReason !== null ? ['reason' => $failureReason] : []),
 		);
+	}
+
+	public function accountUnlock(Identity $target): void
+	{
+		$this->log(self::ACTION_ACCOUNT_UNLOCK, AuditLogger::OUTCOME_SUCCESS, $target, []);
 	}
 
 	/**

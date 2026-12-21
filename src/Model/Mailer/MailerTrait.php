@@ -250,6 +250,36 @@ trait MailerTrait
 	}
 
 	/**
+	 * @throws DateMalformedStringException
+	 * @throws InvalidArgument
+	 * @throws Exception
+	 */
+	public function sendAccountLockedMail(Identity $identity, int $tokenLifetime, bool $checkLimit = true): void
+	{
+		$this->em->beginTransaction();
+
+		try {
+			$token = $this->onetimeTokenService->saveToken(OnetimeTokenTypeEnum::LOGIN, new DateTimeImmutable('+ ' . $tokenLifetime . ' hour'), $identity, checkLimit: $checkLimit);
+
+			$message = $this->createTemplateMessage(
+				'accountLocked',
+				'fcadmin.mailer.accountLocked.subject',
+				[
+					'link' => $this->link(':Portal:Sign:newPassword', ['email' => $identity->getEmail(), 'token' => $token]),
+					'validHours' => $tokenLifetime,
+				]
+			);
+			$message->addTo($identity->getEmail());
+			$this->send($message);
+
+			$this->em->commit();
+		} catch (Throwable $e) {
+			$this->em->rollback();
+			throw $e;
+		}
+	}
+
+	/**
 	 * @throws InvalidLinkException
 	 */
 	public function link(

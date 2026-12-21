@@ -115,6 +115,22 @@ test('odkaz na heslo poslany spravcem', function () {
 });
 
 
+test('odblokovani uctu spravcem', function () {
+	$audit = TestAdminActionAudit::create(admin: admin());
+
+	$inserts = TestAdminActionAudit::inserts(fn() => $audit->accountUnlock(target()));
+
+	Assert::count(1, $inserts);
+	Assert::same('account_unlock', $inserts[0]['data']['action']);
+	Assert::same('success', $inserts[0]['data']['outcome']);
+	Assert::same('1', $inserts[0]['data']['createdById']);
+	Assert::same(
+		['targetId' => '42', 'targetLabel' => 'Jan Novák', 'targetEmail' => 'jan@example.com'],
+		$inserts[0]['data']['payload'],
+	);
+});
+
+
 test('identita bez jmena ma v payloadu jako popisek e-mail', function () {
 	$audit = TestAdminActionAudit::create(admin: admin());
 	$inserts = TestAdminActionAudit::inserts(fn() => $audit->passwordReset(
@@ -133,6 +149,7 @@ test('vypnuty audit nezapisuje nic a projektu bez entity AuditLog nevadi', funct
 	Assert::same([], TestAdminActionAudit::inserts(function () use ($audit) {
 		$audit->impersonation(target(), new DateTimeImmutable('+15 minutes'));
 		$audit->passwordReset(target(), AdminActionAudit::METHOD_EMAIL_LINK, AdminActionAudit::SOURCE_RESET_ACTION);
+		$audit->accountUnlock(target());
 	}));
 
 	$host = new SignInAsHost($audit);

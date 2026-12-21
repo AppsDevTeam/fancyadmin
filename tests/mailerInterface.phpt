@@ -29,7 +29,7 @@ function parametersOf(string $class, string $method): array
 }
 
 
-foreach (['sendAccountCreationEmail', 'sendPasswordRecoveryMail', 'sendTwoFactorCodeMail'] as $method) {
+foreach (['sendAccountCreationEmail', 'sendPasswordRecoveryMail', 'sendTwoFactorCodeMail', 'sendAccountLockedMail'] as $method) {
 	test("interface $method má volitelný checkLimit s výchozí hodnotou true", function () use ($method) {
 		$parameters = parametersOf(Mailer::class, $method);
 
