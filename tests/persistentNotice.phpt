@@ -234,6 +234,24 @@ test('castecne prekresleni bez signalu panel neprekresli', function () {
 });
 
 
+test('navigace ajaxem prekresli rychlou listu jen v primarni sablone', function () {
+	$presenter = new NoticePresenter();
+	$presenter->setPrimaryTemplate(true);
+	$presenter->renderPage();
+	foreach (['quickbar', 'quickbarMenu', 'quickbarNav', 'quickbarNavPanels'] as $snippet) {
+		Assert::true($presenter->isControlInvalid($snippet), $snippet);
+	}
+
+	// Prihlaseni, zapomenute heslo: lista v sablone neni a jeji snippety by se vykreslily bez uzivatele
+	$presenter = new NoticePresenter();
+	$presenter->renderPage();
+	Assert::true($presenter->isControlInvalid('body'));
+	foreach (['quickbar', 'quickbarMenu', 'quickbarNav', 'quickbarNavPanels'] as $snippet) {
+		Assert::false($presenter->isControlInvalid($snippet), $snippet);
+	}
+});
+
+
 test('mimo prihlasenou cast se panel neprekresluje', function () {
 	$presenter = new NoticePresenter();
 
