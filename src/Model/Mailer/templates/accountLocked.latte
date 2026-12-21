@@ -1,0 +1,6 @@
+{layout $layoutFile}
+
+{block content}
+{_fcadmin.mailer.accountLocked.text, ['projectName' => $projectName, 'validHours' => $validHours] |noescape}
+
+<a href="{$link}" target="_blank">{$link}</a>

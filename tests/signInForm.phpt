@@ -2,13 +2,22 @@
 
 declare(strict_types=1);
 
+use ADT\DoctrineAuthenticator\LoginThrottleStatus;
+use ADT\FancyAdmin\Model\Security\Authenticator;
+use ADT\FancyAdmin\Model\Security\TrustedDevice;
 use ADT\FancyAdmin\Tests\Fixtures\FancyAdminFactory;
+use ADT\FancyAdmin\Tests\Fixtures\TestHttpResponse;
 use ADT\FancyAdmin\Tests\Fixtures\TestTemplate;
+use ADT\FancyAdmin\Tests\Fixtures\TestTranslator;
 use ADT\FancyAdmin\UI\Components\Forms\SignIn\SignInButton;
 use ADT\FancyAdmin\UI\Components\Forms\SignIn\SignInFormTrait;
 use ADT\Forms\Controls\PasswordRevealInput;
 use ADT\Forms\Form;
 use Nette\Application\UI\Control;
+use Nette\Http\Request;
+use Nette\Http\UrlScript;
+use Nette\Security\AuthenticationException;
+use Nette\Security\IIdentity;
 use Tester\Assert;
 
 /**
@@ -132,4 +141,90 @@ test('odkaz na zapomenute heslo je v sekci s inputy hned pod heslem', function (
 
 	Assert::true(isset($sections['lostPassword']));
 	Assert::contains($sections['inputsWrap'], $sections['lostPassword']->getAncestorSections());
+});
+
+
+final class RejectingSignInAuthenticator implements Authenticator
+{
+	public ?array $authenticateMetadata = null;
+
+	public ?array $statusMetadata = null;
+
+	public function findIdentity(string $identifier, ?string $context = null, array $metadata = []): ?IIdentity
+	{
+		return null;
+	}
+
+	public function authenticate(string $username, ?string $password = null, ?string $context = null, array $metadata = []): IIdentity
+	{
+		$this->authenticateMetadata = $metadata;
+		throw new AuthenticationException();
+	}
+
+	public function getLoginThrottleStatus(string $username, array $metadata = []): LoginThrottleStatus
+	{
+		$this->statusMetadata = $metadata;
+		return new LoginThrottleStatus(2, false, null);
+	}
+
+	public function unlockAccount(string $username): void
+	{
+	}
+
+	public function isAccountLocked(string $username): bool
+	{
+		return false;
+	}
+
+	public function clearIdentity(int|string|null $objectId = null, array $metadata = []): void
+	{
+	}
+
+	public function getActiveSessions(string $objectId): array
+	{
+		return [];
+	}
+
+	public function clearSession(int $sessionId): void
+	{
+	}
+
+	public function getCurrentSessionId(): ?int
+	{
+		return null;
+	}
+}
+
+
+class TrustedDeviceSignInForm extends DefaultSignInForm
+{
+	public function __construct(RejectingSignInAuthenticator $authenticator, TrustedDevice $trustedDevice)
+	{
+		parent::__construct();
+		$this->_authenticator = $authenticator;
+		$this->_trustedDevice = $trustedDevice;
+		$this->_translator = new TestTranslator();
+	}
+}
+
+
+test('zapamatovane zarizeni jde do prihlaseni i do zbyvajicich pokusu, neuspech ho neulozi', function () {
+	$secret = str_repeat('ab', 32);
+	$response = new TestHttpResponse();
+	$trustedDevice = new TrustedDevice(
+		new Request(new UrlScript('https://admin.example.com/sign/in'), cookies: ['fancyadmin_device' => $secret]),
+		$response,
+		enabled: true,
+	);
+	$authenticator = new RejectingSignInAuthenticator();
+	$control = new TrustedDeviceSignInForm($authenticator, $trustedDevice);
+	$form = initForm($control);
+
+	$control->validateForm(['email' => 'novak@example.com', 'password' => 'spatne'], $form);
+
+	$expected = [TrustedDevice::METADATA_KEY => hash('sha256', $secret)];
+	Assert::same($expected, $authenticator->authenticateMetadata);
+	Assert::same($expected, $authenticator->statusMetadata);
+	Assert::same([], $response->cookies);
+	Assert::same(['fcadmin.appGeneral.exceptions.wrongCredentialsAttemptsLeft'], $form->getErrors());
 });

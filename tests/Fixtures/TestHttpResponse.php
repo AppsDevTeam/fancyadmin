@@ -13,7 +13,7 @@ use Nette\Http\IResponse;
  */
 final class TestHttpResponse implements IResponse
 {
-	/** @var list<array{name: string, value: string, expire: string|int|DateTimeInterface|null, path: ?string, domain: ?string, secure: ?bool, httpOnly: ?bool}> */
+	/** @var list<array{name: string, value: string, expire: string|int|DateTimeInterface|null, path: ?string, domain: ?string, secure: ?bool, httpOnly: ?bool, sameSite: ?string}> */
 	public array $cookies = [];
 
 	/** @var list<array{name: string, path: ?string, domain: ?string, secure: ?bool}> */
@@ -92,6 +92,7 @@ final class TestHttpResponse implements IResponse
 		?string $domain = null,
 		?bool $secure = null,
 		?bool $httpOnly = null,
+		?string $sameSite = null,
 	): static
 	{
 		$this->cookies[] = [
@@ -102,6 +103,7 @@ final class TestHttpResponse implements IResponse
 			'domain' => $domain,
 			'secure' => $secure,
 			'httpOnly' => $httpOnly,
+			'sameSite' => $sameSite,
 		];
 		return $this;
 	}

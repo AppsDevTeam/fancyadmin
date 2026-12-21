@@ -13,6 +13,7 @@ use ADT\FancyAdmin\UI\Components\Grids\Traits\Editable\Editable;
 use ADT\FancyAdmin\UI\Components\Grids\Traits\IdentityData;
 use ADT\FancyAdmin\UI\Components\Grids\Traits\ResetPassword\ResetPassword;
 use ADT\FancyAdmin\UI\Components\Grids\Traits\SignInAsIdentity\SignInAsIdentity;
+use ADT\FancyAdmin\UI\Components\Grids\Traits\UnlockAccount\UnlockAccount;
 
 trait IdentityGridTrait
 {
@@ -21,6 +22,7 @@ trait IdentityGridTrait
 	use SignInAsIdentity;
 	use IdentityData;
 	use AnonymizeIdentity;
+	use UnlockAccount;
 
 	/** null = seznam se nedeli a zobrazuje vsechny uzivatele. */
 	public ?IdentityScopeEnum $scope = null;

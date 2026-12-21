@@ -41,6 +41,7 @@ class FancyAdmin
 		protected array $ssoAllowedHosts = [],
 		protected ?string $appIconsDir = null,
 		protected bool $multiTenant = true,
+		protected bool $loginProtectionEnabled = false,
 	) {}
 
 	/**
@@ -296,6 +297,12 @@ class FancyAdmin
 	public function isPasskeyEnabled(): bool
 	{
 		return $this->passkeyEnabled;
+	}
+
+	/** Brzdu přihlašování nastavuje fancyadmin (loginProtection, README 30) - správa uživatelů ukazuje zamčené účty */
+	public function isLoginProtectionEnabled(): bool
+	{
+		return $this->loginProtectionEnabled;
 	}
 
 	/** Záchranná cesta jednorázovým kódem na e-mail při vynuceném 2FA (README 19.9). */
