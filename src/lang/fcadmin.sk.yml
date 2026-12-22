@@ -814,6 +814,8 @@ grids:
       login: Prihlásenie
       login_failed: Neúspešné prihlásenie
       login_blocked: Zablokovaný pokus
+      account_locked: Zablokovanie účtu
+      account_unlocked: Odblokovanie účtu
       logout: Odhlásenie
       fraud_detected: Ukončenie podozrivej session
       invalid_token: Neplatný token

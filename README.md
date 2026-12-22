@@ -4911,9 +4911,9 @@ Rozšíření přidá `setLoginAttemptProtection()` do setupu autentizátoru až
 setup z neonu projektu. Projekt, který brzdu nastavoval sám, své volání z neonu odebere — platila by
 hodnota z configu fancyadminu.
 
-**Migrace:** adt/doctrine-authenticator 2.22 přidává do tabulky `login_attempt` sloupec `device`
-(zařízení pokusu a značky úspěšného přihlášení). Projekt si po aktualizaci vygeneruje migraci
-(`migrations:diff`) a spustí ji před nasazením.
+**Migrace:** adt/doctrine-authenticator 2.22 přidává do tabulky `login_attempt` sloupce `device`
+(zařízení úspěšného přihlášení) a `lockKey` (unikátní, zamčení účtu se díky němu ohlásí jen jednou).
+Projekt si po aktualizaci vygeneruje migraci (`migrations:diff`) a spustí ji před nasazením.
 
 ### Zapamatované zařízení (`trustedDevice`)
 
@@ -4946,7 +4946,9 @@ přihlášení je dočasně zablokované po opakovaných pokusech z neznámého 
 se přihlásí dál, pokud to nebyl on, nemusí nic dělat, a účet odemkne hned nastavením nového hesla.
 Odkaz je jednorázový token na `:Portal:Sign:newPassword` s platností `OnetimeToken::PASSWORD_RECOVERY_VALID_FOR`.
 
-- Na neexistující, neaktivní nebo SSO (Keycloak) účet se nic neposílá a přihlašovací odpověď je stejná.
+- Na neexistující nebo neaktivní účet a na účet, který se přihlašuje přes Keycloak, se nic neposílá
+  a přihlašovací odpověď je stejná. Identita s SSO vazbou, která se přihlašuje heslem (deaktivovaná
+  instance, žádná role s `needsSso`), e-mail dostane.
 - Token se zakládá bez limitu na IP — požadavek, ve kterém k zamčení dojde, je útočníkův.
 - Chyba při odeslání jde do logu (Tracy) a přihlášení neshodí.
 - S frontou (sekce 32) se e-mail odesílá mimo request. Bez ní se posílá v requestu, ve kterém účet
