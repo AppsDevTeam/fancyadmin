@@ -33,6 +33,7 @@ trait BaseFormTrait
 	public function onBeforeInitForm(Form $form): void
 	{
 		$this->registerCsrfProtection();
+		$this->registerAutofocus();
 
 		if ($this->getEntityClass() && !$this->disableAccountInput) {
 			$refClass = new \ReflectionClass($this->getEntityClass());
@@ -112,6 +113,7 @@ trait BaseFormTrait
 		$form->setEntityManager($this->_em);
 		$form->setRenderer(new BootstrapFormRenderer($form));
 		$this->registerCsrfProtection();
+		$this->registerAutofocus();
 		return $form;
 	}
 
@@ -157,6 +159,28 @@ trait BaseFormTrait
 		$form->onError[] = function (Form $form): void {
 			if ($form->getComponent(Form::ProtectorId)->hasErrors()) {
 				$this->_accessDeniedSubscriber->denied('Neplatny CSRF token formulare.', ['form' => (string) $form->lookupPath(throw: false)]);
+			}
+		};
+	}
+
+	/** Kurzor v prvním poli po otevření panelu nebo modalu, projekt nebo formulář metodu přepíše (README, Fokus na první pole) */
+	protected function getAutofocus(): FormAutofocus
+	{
+		return FormAutofocus::Always;
+	}
+
+	/** Na dvou místech ze stejného důvodu jako registerCsrfProtection() */
+	protected function registerAutofocus(): void
+	{
+		$this->onAfterInitForm[] = function (Form $form): void {
+			$focus = match ($this->getAutofocus()) {
+				FormAutofocus::Always => true,
+				FormAutofocus::NewOnly => !method_exists($this, 'getEntity') || !$this->getEntity(),
+				FormAutofocus::Never => false,
+			};
+
+			if (!$focus) {
+				$form->getElementPrototype()->setAttribute('data-fa-autofocus', 'off');
 			}
 		};
 	}

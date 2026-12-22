@@ -3715,6 +3715,21 @@ flatpickru se při tom nerozbalí, jen se do pole postaví kurzor. Formulář ve
 (`setBodyTemplate()`) fokus nedostane a na dotykovém zařízení (bez `pointer: fine`) se nedělá
 vůbec, aby nevyjela klávesnice.
 
+Kdy se to má dít, určuje formulář metodou `getAutofocus()` z `BaseFormTrait`: `FormAutofocus::Always`
+(výchozí), `NewOnly` (jen nový záznam, při úpravě ne) nebo `Never`. Výchozí chování projektu se
+přepíše v jeho předkovi formulářů, výjimka v konkrétním formuláři:
+
+```php
+protected function getAutofocus(): FormAutofocus
+{
+	return FormAutofocus::NewOnly;
+}
+```
+
+Formulář bez fokusu nese `data-fa-autofocus="off"` a fokus dostane sám panel nebo modal, takže TAB
+začne uvnitř. Pole s atributem `autofocus` a pole s chybou mají přednost i tak. Za nový se považuje
+formulář bez uložené entity (`getEntity()` vrací `null`, nová entita se předává jako callback).
+
 Klávesa TAB z otevřeného panelu ani modalu nevyjde ven (na stránku za pozadím, do lišty
 prohlížeče): z posledního prvku skočí na první, Shift+TAB obráceně (`keepTabInside()`).
 Neviditelné prvky v pořadí nejsou, křížek pro vymazání Tom Selectu vyřazuje adt-js-components

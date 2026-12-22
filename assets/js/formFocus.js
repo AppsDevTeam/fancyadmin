@@ -16,8 +16,13 @@ export function focusFirstField(root) {
 	if (!finePointer.matches || (active !== root && root.contains(active) && active.matches('input, select, textarea, [contenteditable]'))) return;
 
 	const fields = [...root.querySelectorAll(FIELDS)].filter(isFocusable);
-	const field = fields.find((el) => el.hasAttribute('autofocus')) || fields.find((el) => el.classList.contains('is-invalid')) || fields[0];
-	if (!field) return;
+	const field = fields.find((el) => el.hasAttribute('autofocus')) || fields.find((el) => el.classList.contains('is-invalid')) || fields.find((el) => !el.closest('form[data-fa-autofocus="off"]'));
+	if (!field) {
+		// Bez kurzoru v poli by TAB pokračoval na stránce za panelem
+		const container = root.closest('.side-panel-template-container, .modal');
+		if (container && !container.contains(active)) container.focus({ preventScroll: true });
+		return;
+	}
 
 	// Seznam Tom Selectu se nerozbalí, pole jen dostane kurzor; jeho onFocus běží až v dalším tasku
 	if (field.tomselect) {
