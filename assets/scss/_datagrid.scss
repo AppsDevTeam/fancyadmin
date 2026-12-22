@@ -475,6 +475,11 @@ body.sortable-active * {
 	display: inline-flex;
 	justify-content: center;
 	align-items: center;
+
+	// Podtržení odkazu by pod ikonou nechalo tečku (čára se kolem znaku ikony přeruší)
+	&:has(> #{$faIcon}) {
+		text-decoration: none;
+	}
 }
 
 .datagrid table tbody tr.row-item-detail {
