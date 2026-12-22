@@ -1,0 +1,45 @@
+@use 'variables' as *;
+
+// Sekce formuláře jako karta (docs/form-components.md): nadpis a rozložení hlavičky dává _card.scss
+// (.card-title, .card-head), tady je jen linka pod hlavičkou, popis a odsazení.
+
+.fa-form-section {
+	--bs-card-border-color: var(--fa-border);
+	--bs-card-cap-bg: transparent;
+	--bs-card-cap-padding-y: 1rem;
+	--bs-card-cap-padding-x: var(--fa-section-padding-x);
+	--bs-card-spacer-y: 1.5rem;
+	--bs-card-spacer-x: var(--fa-section-padding-x);
+
+	& + & {
+		margin-top: 1.25rem;
+	}
+
+	&__header {
+		align-items: flex-start;
+		margin-bottom: 0;
+		border-bottom-color: var(--fa-border);
+	}
+
+	&__heading {
+		min-width: 0;
+		flex: 1 1 16rem;
+	}
+
+	&__desc {
+		margin: .25rem 0 0;
+		font-size: .875rem;
+		color: var(--fa-text-muted);
+	}
+
+	&__actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .5rem;
+	}
+
+	@include media-breakpoint-down(md) {
+		--fa-section-padding-x: 1rem;
+		--bs-card-spacer-y: 1rem;
+	}
+}

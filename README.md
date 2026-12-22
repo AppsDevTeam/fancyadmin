@@ -1490,6 +1490,13 @@ Formuláře stránky jako karty pod sebou s jednou otevřenou sekcí (šablony e
 blok `accordionSection` pro `{embed}`, otevření sekce s chybou, zapamatování otevřené sekce, `?section=`
 a odznak napojený na zaškrtávátko. Návod v `docs/accordion.md`.
 
+### Komponenty formulářů (`formComponents.latte`)
+
+Bloky pro dlouhé formuláře detailu záznamu: sekce jako karta (`formSection`), výběr typu jako dlaždice (`choiceTiles`),
+přepínač Aktivní v hlavičce (`statusSwitch`) a jazykové verze polí jako záložky (`translations`). K nim tabulka
+opakovaných řádků, zděděná hodnota v poli, informační box a počet chyb v záložkách stránky.
+Návod v `docs/form-components.md`.
+
 ### Tooltip (`tooltip.js`, `_tooltip.scss`)
 
 Bootstrapový tooltip přestylovaný do tiché grafitové bubliny (bez barev značky), s nadpisem (`.tooltip-title`)
