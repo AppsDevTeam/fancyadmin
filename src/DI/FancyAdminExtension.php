@@ -45,6 +45,7 @@ use ADT\FancyAdmin\Model\Entities\Identity;
 use ADT\FancyAdmin\Model\Entities\Traits\HasPasskeys;
 use ADT\FancyAdmin\Model\FancyAdmin;
 use ADT\FancyAdmin\Model\Queries\Factories\PasskeyQueryFactory;
+use ADT\FancyAdmin\Model\Security\AccountLockedNotifier;
 use ADT\FancyAdmin\Model\Security\Authenticator;
 use ADT\FancyAdmin\Model\Security\Keycloak\KeycloakManager;
 use ADT\FancyAdmin\Model\Security\LastLoginSubscriber;
@@ -52,6 +53,7 @@ use ADT\FancyAdmin\Model\Security\Passkey\PasskeyService;
 use ADT\FancyAdmin\Model\Security\ReturnPath;
 use ADT\FancyAdmin\Model\Security\SecretCipher;
 use ADT\FancyAdmin\Model\Security\SecurityUser;
+use ADT\FancyAdmin\Model\Security\TrustedDevice;
 use ADT\FancyAdmin\Model\Services\JsComponents;
 use ADT\FancyAdmin\UI\Components\Controls\SidePanel\SidePanelControl;
 use ADT\FancyAdmin\UI\Components\Controls\SidePanel\SidePanelControlFactory;
@@ -60,6 +62,7 @@ use ADT\LogSanitizer\SensitiveDataSanitizer;
 use Contributte\Translation\DI\TranslationProviderInterface;
 use Doctrine\Migrations\DependencyFactory;
 use Nette\DI\CompilerExtension;
+use Nette\DI\ContainerBuilder;
 use Nette\DI\Config\Loader;
 use Nette\DI\Definitions\Statement;
 use Nette\Loaders\RobotLoader;
@@ -143,6 +146,26 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			// Klíč pro šifrování tajných hodnot v DB (konfigurace typu secret), typicky z env.
 			// Bez něj nejde tajnou hodnotu uložit ani přečíst. README, Konfigurace - tajné hodnoty
 			'secretKey' => Expect::string()->nullable()->default(null),
+			// Brzda přihlašování a zamčení účtu přes adt/doctrine-authenticator (README 30)
+			'loginProtection' => Expect::structure([
+				// Pokusy na dvojici (IP, účet); null = fancyadmin brzdu autentizátoru nenastavuje
+				// (projekt ji nemá, nebo si ji volá v neonu sám) a nic dalšího z této sekce neplatí
+				'maxAttempts' => Expect::int()->min(1)->nullable()->default(null),
+				// Klouzavé okno, relativní čas do minulosti pro DateTimeImmutable::modify()
+				'window' => Expect::string()->pattern('-.+')->default('-30 minutes'),
+				// Pokusy na účet ze všech adres dohromady; null = 2 × maxAttempts
+				'maxAccountAttempts' => Expect::int()->min(1)->nullable()->default(null),
+				// Různé účty z jedné adresy (password spraying) nad účty, které z ní chodí; null = vypnuto
+				'maxSprayedAccounts' => Expect::int()->min(1)->nullable()->default(null),
+				// Násobek limitu pro adresu, ze které se účet už přihlásil
+				'trustedMultiplier' => Expect::int()->min(1)->default(4),
+				// Jak dlouho si knihovna pamatuje adresu a zařízení úspěšného přihlášení (i životnost cookie)
+				'trustedPeriod' => Expect::string()->pattern('-.+')->default('-30 days'),
+				// Cookie zapamatovaného zařízení - prohlížeči, ze kterého se účet přihlásil, zámek účtu nevadí
+				'trustedDevice' => Expect::bool()->default(true),
+				// E-mail majiteli zamčeného účtu s odkazem na nové heslo, které účet odemkne
+				'notifyOnLock' => Expect::bool()->default(true),
+			]),
 			// AI asistent nad daty projektu (adt/ai-chat), README sekce 28
 			'ai' => Expect::structure([
 				'enabled' => Expect::bool()->default(false),
@@ -279,6 +302,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 				'passkeyRpId' => $this->config->passkeyRpId,
 				'passkeyRpName' => $this->config->passkeyRpName,
 				'ssoAllowedHosts' => $this->config->ssoAllowedHosts,
+				'loginProtectionEnabled' => $this->config->loginProtection->maxAttempts !== null,
 			]);
 
 		$builder->addDefinition($this->prefix('jsComponents'))
@@ -286,6 +310,17 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 
 		$builder->addDefinition($this->prefix('passkeyService'))
 			->setFactory(PasskeyService::class);
+
+		$builder->addDefinition($this->prefix('trustedDevice'))
+			->setFactory(TrustedDevice::class, [
+				'enabled' => $this->config->loginProtection->maxAttempts !== null && $this->config->loginProtection->trustedDevice,
+				'period' => $this->config->loginProtection->trustedPeriod,
+			]);
+
+		if ($this->config->loginProtection->maxAttempts !== null && $this->config->loginProtection->notifyOnLock) {
+			$builder->addDefinition($this->prefix('accountLockedNotifier'))
+				->setFactory(AccountLockedNotifier::class);
+		}
 
 		$builder->addDefinition($this->prefix('secretCipher'))
 			->setFactory(SecretCipher::class, ['secretKey' => $this->config->secretKey]);
@@ -591,6 +626,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 				->addSetup('$onAuthEvent[]', [[$this->prefix('@lastLoginSubscriber'), 'authEvent']]);
 		}
 
+		$this->wireLoginProtection($builder);
+
 		// passkeyEnabled vyžaduje passkey infrastrukturu v projektu — srozumitelná chyba
 		// při kompilaci kontejneru místo kryptické autowiring hlášky za běhu
 		if ($this->config->passkeyEnabled && $builder->getByType(PasskeyQueryFactory::class) === null) {
@@ -617,6 +654,43 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			)) !== null
 		) {
 			throw new RuntimeException('fancyadmin: passkeyEnabled je zapnuté, ale ' . $invalidIdentity . ' neimplementuje ' . HasPasskeys::class . '. Přidejte entitě `use IdentityPasskeysTrait` a `implements HasPasskeys` podle README (sekce 19), nebo passkeys vypněte.');
+		}
+	}
+
+	/**
+	 * Brzda přihlašování z configu (README 30). V beforeCompile je setup z neonu projektu už
+	 * v definici a tenhle jde za ním - kdo nechal v neonu i setLoginAttemptProtection(), má config fancyadminu.
+	 */
+	private function wireLoginProtection(ContainerBuilder $builder): void
+	{
+		$config = $this->config->loginProtection;
+
+		if ($config->maxAttempts === null) {
+			return;
+		}
+
+		if (($authenticator = $builder->getByType(DoctrineAuthenticator::class)) === null) {
+			throw new RuntimeException('fancyadmin: loginProtection.maxAttempts zapíná brzdu přihlašování, ale v projektu chybí autentizátor odvozený z ' . DoctrineAuthenticator::class . '. Viz README, sekce 7.');
+		}
+
+		$definition = $builder->getDefinition($authenticator);
+		$definition->addSetup('setLoginAttemptProtection', [
+			'maxAttempts' => $config->maxAttempts,
+			'timeout' => $config->window,
+			'maxAccountAttempts' => $config->maxAccountAttempts,
+			'maxSprayedAccounts' => $config->maxSprayedAccounts,
+			'trustedIpMultiplier' => $config->trustedMultiplier,
+			'trustedIpPeriod' => $config->trustedPeriod,
+		]);
+
+		if ($config->trustedDevice) {
+			$definition->addSetup('setTrustedDeviceResolver', [
+				new Statement('Closure::fromCallable', [TrustedDevice::class . '::resolve']),
+			]);
+		}
+
+		if ($config->notifyOnLock) {
+			$definition->addSetup('$onAccountLocked[]', [[$this->prefix('@accountLockedNotifier'), 'notify']]);
 		}
 	}
 

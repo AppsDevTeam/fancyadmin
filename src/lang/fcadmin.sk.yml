@@ -37,6 +37,10 @@ mailer:
   passwordRecovery:
     text: 'pre nastavenie nového hesla do aplikácie <strong>%projectName%</strong> kliknite na odkaz nižšie. <strong>Ak ste o nové heslo nežiadali, e-mail ignorujte.</strong><br><br>'
 
+  accountLocked:
+    subject: Prihlásenie k účtu je dočasne zablokované
+    text: 'prihlásenie k vášmu účtu v aplikácii <strong>%projectName%</strong> sme dočasne zablokovali po opakovaných neúspešných pokusoch o prihlásenie zo zariadenia, z ktorého sa k účtu neprihlasujete. Na zariadeniach a v sieťach, odkiaľ sa bežne prihlasujete, sa prihlásite ďalej.<br><br><strong>Ak ste to neboli vy, nemusíte nič robiť</strong> - blokovanie po čase samo vyprší. Účet môžete odblokovať hneď nastavením nového hesla cez odkaz nižšie (platí %validHours% h):<br><br>'
+
   twoFactorCode:
     text: 'pre dokončenie prihlásenia do aplikácie <strong>%projectName%</strong> opíšte tento jednorazový kód. Platí %validMinutes% minút a použiť ho možno len raz. <strong>Ak ste sa práve neprihlasovali, niekto pozná vaše heslo - čo najskôr si ho zmeňte.</strong><br><br>'
 
@@ -395,6 +399,8 @@ grids:
       login: Prihlásenie
       login_failed: Neúspešné prihlásenie
       login_blocked: Zablokovaný pokus
+      account_locked: Zablokovanie účtu
+      account_unlocked: Odblokovanie účtu
       logout: Odhlásenie
       fraud_detected: Ukončenie podozrivej session
       invalid_token: Neplatný token
@@ -426,15 +432,21 @@ grids:
       isActive: Aktívny
       roles: Roly
       accounts: Účty
+      accountLocked: Prihlásenie
+    values:
+      accountLocked: Zablokované
     actions:
       newPassword: Nové heslo
+      unlockAccount: Odblokovať
       signAsIdentity: Prihlásiť sa za používateľa
       signAsIdentityOpenInIncognitoWindow: Otvoriť v anonymnom okne
       anonymize: Anonymizovať
     confirms:
       newPassword: Naozaj chcete odoslať e-mail s výzvou pre nastavenie hesla?
       anonymize: Naozaj chcete anonymizovať túto identitu?
+      unlockAccount: Naozaj chcete odblokovať prihlásenie tohto používateľa?
     messages:
+      unlockSuccess: Prihlásenie používateľa bolo odblokované
       mailSuccess: E-mail pre nastavenie hesla bol odoslaný
       mailError: E-mail pre nastavenie hesla sa nepodarilo odoslať
       mailErrorNoEmail: Používateľ nemá vyplnený e-mail, výzvu pre nastavenie hesla nie je možné odoslať.

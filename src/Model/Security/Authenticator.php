@@ -16,7 +16,14 @@ interface Authenticator
 	 * {@see \ADT\DoctrineAuthenticator\DoctrineAuthenticator}, ze ktereho autentizator
 	 * projektu dedi.
 	 */
-	public function getLoginThrottleStatus(string $username): LoginThrottleStatus;
+	public function getLoginThrottleStatus(string $username, array $metadata = []): LoginThrottleStatus;
+
+	/**
+	 * Smaze neuspesne pokusy jmena ze vsech adres - po nastaveni noveho hesla a z administrace
+	 * (zamceni uctu, README 30).
+	 */
+	public function unlockAccount(string $username): void;
+	public function isAccountLocked(string $username): bool;
 	public function clearIdentity(int|string|null $objectId = null, array $metadata = []): void;
 	public function getActiveSessions(string $objectId): array;
 	public function clearSession(int $sessionId): void;

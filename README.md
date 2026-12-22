@@ -582,6 +582,10 @@ a vybraný účet zůstane. Odkaz na cizí účet tak uživatele nezamkne. Vybra
 identita aktivní profil nemá (deaktivovali nebo smazali ho mimo portál), přepne `canSignIn()`
 na první účet s aktivním profilem, jinak by se identita už nepřihlásila.
 
+Rozhraní `Authenticator` počítá s adt/doctrine-authenticator ≥ 2.22: `getLoginThrottleStatus($username, $metadata)`,
+`unlockAccount()` a `isAccountLocked()` autentizátor projektu dědí z `DoctrineAuthenticator`, nic se nepíše. Nastavení brzdy
+přihlašování a zamčení účtu z configu fancyadminu viz sekce 30.
+
 **Poznámka:** Pokud nepotřebujete OTP, můžete rozšiřovat přímo `DoctrineAuthenticator` a implementovat `verifyCredentials()`.
 
 ---
@@ -2949,7 +2953,7 @@ knihovna mezeru má.
 | **8.2.1** jedinečná identita | `Identity`, `ssoSub` je unikátní | Unikátní index na `email`/`username` (trait ho nemá), žádné sdílené účty (organizačně) |
 | **8.2.6** neaktivní účty do 90 dní | `Identity::$lastLoginAt` (sekce 24, razítko posledního přihlášení) | Cron, který účty bez přihlášení 90 dní deaktivuje (`isActive = false`) — knihovna nic nevypíná |
 | **8.2.8** odhlášení po 15 min nečinnosti | Klouzavá expirace session, `AclRole::$sessionExpirationMinutes` | Výchozí `expiration` authenticatoru na `'15 minutes'`, **nebo** `sessionExpirationMinutes = 15` na rolích — pozor, to platí jen u role se zapnutou heslovou politikou (`passwordPolicyEnabled`), jinak se tiše ignoruje |
-| **8.3.4** zamčení po max. 10 pokusech na ≥ 30 min | `setLoginAttemptProtection()` z adt/doctrine-authenticator | Zapnout (výchozí je vypnuto) s oknem aspoň `'-30 minutes'`, viz níže mezery |
+| **8.3.4** zamčení po max. 10 pokusech na ≥ 30 min | `fancyadmin: loginProtection` (sekce 30) nad `setLoginAttemptProtection()` z adt/doctrine-authenticator; zapamatované zařízení, e-mail o zamčení, odemčení novým heslem a správcem | Zapnout (výchozí je vypnuto) s `maxAccountAttempts` ≤ 10 a oknem aspoň `'-30 minutes'`, viz níže mezery |
 | **8.3.6** heslo min. 12 znaků, písmena i číslice | `PasswordPolicy` na roli (délka, třídy znaků), `BreachedPasswordChecker` | Na všech rolích zapnout `passwordPolicyEnabled`, `passwordMinLength = 12`, vyžadovat číslici a písmeno (výchozí minimum je 8) |
 | **8.4.1 / 8.4.2** MFA pro administraci | `needs2fa` (passkey, sekce 19.8), `needsSso` (Keycloak, sekce 18) | `passkeyEnabled: true` a `needs2fa` na všech rolích s přístupem do backoffice; zvážit `passkeyEmailOtpEnabled: false` (kód na e-mail 2FA oslabuje, sekce 19.9) a `passkeyEnrollmentRequired: true`. U SSO je MFA na straně Keycloaku |
 | **8.6.x** systémové účty (API klíče) | Hashované klíče (SHA-256), zobrazené jen jednou (sekce 20) | Rotace (smazat a založit nový) — expiraci ani evidenci použití knihovna nemá |
@@ -2968,8 +2972,11 @@ knihovna mezeru má.
 Tyhle požadavky fancyadmin nepokrývá vůbec a projekt je musí doplnit sám, nebo je
 vědomě vést jako odchylku:
 
-- **8.3.4 skutečné zamčení** — throttling je klouzavé okno, ne zámek; z adresy, ze které se
-  uživatel v posledních 30 dnech úspěšně přihlásil, se limit násobí (výchozí ×4).
+- **8.3.4 skutečné zamčení** — throttling je klouzavé okno, ne zámek na pevnou dobu: přihlášení se
+  pustí, jakmile z okna vypadne nejstarší z pokusů. Při pokusech rychle za sebou to je skoro celé
+  okno, při pokusech rozložených do celého okna méně než 30 minut. Z adresy, ze které se uživatel
+  v posledních 30 dnech úspěšně přihlásil, se limit násobí (výchozí ×4) a z ní ani ze zapamatovaného
+  zařízení zámek účtu neplatí (sekce 30).
 - **8.3.5** změna hesla při prvním přihlášení — místo toho se heslo nastavuje jednorázovým
   odkazem (platnost 72 h), administrátor ho nikdy nezná.
 - **8.3.7** zákaz posledních 4 hesel — historie hesel se nedrží.
@@ -3446,3 +3453,105 @@ Free webfont se pak vůbec nestáhne (jeho `@font-face` zůstane v CSS nevyužit
 styly s jinou tloušťkou (light, thin…) je potřeba přepsat i `font-weight`. Pozor jen
 na to, že Pro balíček vyžaduje token pro registr `npm.fontawesome.com` v `.yarnrc.yml`
 projektu.
+
+---
+
+## 30. Brzda přihlašování a zamčení účtu (volitelné)
+
+Neúspěšné pokusy o přihlášení počítá a brzdí adt/doctrine-authenticator (≥ 2.22, v jeho README sekce
+„Login attempt throttling“). Fancyadmin ho umí nastavit z configu a doplní, co knihovna sama nemá:
+cookie zapamatovaného zařízení v přihlašovacím formuláři, e-mail majiteli zamčeného účtu, odemčení
+nastavením nového hesla a odblokování ve správě uživatelů.
+
+```neon
+fancyadmin:
+	loginProtection:
+		maxAttempts: 5            # na dvojici (IP, účet)
+		window: '-30 minutes'
+		maxAccountAttempts: 10    # na účet ze všech adres = zámek účtu
+		maxSprayedAccounts: 20
+		trustedMultiplier: 4
+		trustedPeriod: '-30 days'
+		trustedDevice: true
+		notifyOnLock: true
+```
+
+| Klíč | Výchozí | Co dělá |
+|---|---|---|
+| `maxAttempts` | `null` | Neúspěšné pokusy na dvojici (IP, účet) v okně. `null` = fancyadmin brzdu autentizátoru nenastavuje a nic dalšího z této sekce neplatí — projekt ji nemá, nebo si `setLoginAttemptProtection()` volá v neonu sám. |
+| `window` | `'-30 minutes'` | Klouzavé okno, čas do minulosti pro `DateTimeImmutable::modify()`. |
+| `maxAccountAttempts` | `null` (= 2 × `maxAttempts`) | Pokusy na účet ze všech adres dohromady — rotace adres útočníkovi nedá nový rozpočet. Dosažení limitu je **zamčení účtu**: knihovna jednou vyvolá `$onAccountLocked` a zapíše `account_locked` do auth logu. |
+| `maxSprayedAccounts` | `null` (vypnuto) | Různé účty, na kterých jedna adresa v okně selhala, navíc k účtům, které se z ní úspěšně přihlašují (password spraying). |
+| `trustedMultiplier` | `4` | Násobek limitu (IP, účet) pro adresu, ze které se účet v `trustedPeriod` přihlásil. |
+| `trustedPeriod` | `'-30 days'` | Jak dlouho si knihovna pamatuje adresu a zařízení úspěšného přihlášení; zároveň životnost cookie zařízení. |
+| `trustedDevice` | `true` | Cookie zapamatovaného zařízení (níže). |
+| `notifyOnLock` | `true` | E-mail majiteli zamčeného účtu s odkazem na nové heslo (níže). |
+
+Doporučené hodnoty jsou v ukázce: zámek účtu nejpozději po 10 pokusech s oknem 30 minut odpovídá
+PCI DSS 4.0 8.3.4 (s výhradou klouzavého okna, sekce 27) a ASVS 6.3.1. `maxSprayedAccounts` stačí
+zapnout tam, kde se přihlašuje hodně účtů z jedné sdílené adresy (provozovna, kancelář) — rozpočet
+takové adresy roste s počtem účtů, které se z ní úspěšně přihlašují.
+
+Rozšíření přidá `setLoginAttemptProtection()` do setupu autentizátoru až v `beforeCompile()`, tedy za
+setup z neonu projektu. Projekt, který brzdu nastavoval sám, své volání z neonu odebere — platila by
+hodnota z configu fancyadminu.
+
+**Migrace:** adt/doctrine-authenticator 2.22 přidává do tabulky `login_attempt` sloupce `device`
+(zařízení úspěšného přihlášení) a `lockKey` (unikátní, zamčení účtu se díky němu ohlásí jen jednou).
+Projekt si po aktualizaci vygeneruje migraci (`migrations:diff`) a spustí ji před nasazením.
+
+### Zapamatované zařízení (`trustedDevice`)
+
+Zámek účtu ze všech adres by jinak dovolil komukoli, kdo zná e-mail, zamknout majitele i na jeho
+vlastním počítači (cílený DoS, ASVS 6.1.1 „prevent malicious account lockout“). Proto:
+
+- Prohlížeč, ze kterého se účet už heslem přihlásil, nese cookie `fancyadmin_device` s náhodnou
+  hodnotou (256 bitů). Přihlašovací formulář ji pošle do `authenticate()` i do `getLoginThrottleStatus()`
+  jako `$metadata['trustedDevice']` a knihovna takovému zařízení zámek účtu nepočítá — platí pro něj
+  jen limit (IP, účet). Útočník cookie nemá a neuhodne ji.
+- Do metadat jde jen **SHA-256 hash** hodnoty z cookie: knihovna metadata přihlášení ukládá k session
+  a do auth logu, a hodnota z cookie by z nich šla použít k obejití brzdy. Samotná hodnota se nikam
+  nezapisuje ani neloguje.
+- Cookie je `HttpOnly`, `Secure`, `SameSite=Lax`, jen pro host (bez domény) a žije `trustedPeriod`. Nastaví
+  se (nebo obnoví se stejnou hodnotou) po každém ověření hesla, i když po něm následuje druhý faktor —
+  knihovna si zařízení zapamatovala už v `authenticate()`. Hodnota, která nevypadá jako naše, se nahradí
+  novou.
+- Totéž dělá knihovna s adresou: ze známé adresy zámek účtu neplatí a limit (IP, účet) se násobí
+  `trustedMultiplier`.
+
+Přihlášení klíčem (passkey) a jednorázovým odkazem neověřuje heslo, zařízení si proto nezapamatuje.
+Zámek účtu se na ně ale nevztahuje — klíč je pro zamčeného majitele další cesta dovnitř.
+
+### E-mail o zamčení (`notifyOnLock`)
+
+`AccountLockedNotifier` visí na `$onAccountLocked` autentizátoru. Najde identitu přes
+`Authenticator::findIdentity()` (s kontextem přihlášení) a aktivní identitě s e-mailem pošle
+`Mailer::sendAccountLockedMail()` (šablona `accountLocked.latte`, překlady `fcadmin.mailer.accountLocked`):
+přihlášení je dočasně zablokované po opakovaných pokusech z neznámého zařízení, na známých zařízeních
+se přihlásí dál, pokud to nebyl on, nemusí nic dělat, a účet odemkne hned nastavením nového hesla.
+Odkaz je jednorázový token na `:Portal:Sign:newPassword` s platností `OnetimeToken::PASSWORD_RECOVERY_VALID_FOR`.
+
+- Na neexistující nebo neaktivní účet a na účet, který se přihlašuje přes Keycloak, se nic neposílá
+  a přihlašovací odpověď je stejná. Identita s SSO vazbou, která se přihlašuje heslem (deaktivovaná
+  instance, žádná role s `needsSso`), e-mail dostane.
+- Token se zakládá bez limitu na IP — požadavek, ve kterém k zamčení dojde, je útočníkův.
+- Chyba při odeslání jde do logu (Tracy) a přihlášení neshodí.
+- E-mail se posílá v requestu, ve kterém k zamčení došlo — ten je pak delší, jen jednou na zamčení
+  a jen u existujícího účtu.
+- Projekt s vlastní implementací `Mailer` bez `MailerTrait` metodu `sendAccountLockedMail()` doplní.
+  Text e-mailu přepíše vlastní šablonou `accountLocked.latte` v adresáři `templates/` vedle maileru projektu.
+
+### Odemčení novým heslem a správcem
+
+- `NewPasswordFormTrait` (odkaz z e-mailu o zamčení, zapomenuté heslo, odkaz od správce)
+  a `ChangePasswordFormTrait` po uložení hesla volají `unlockAccount()` — knihovna smaže neúspěšné
+  pokusy účtu ze všech adres (značky známých adres a zařízení zůstanou) a zapíše `account_unlocked`
+  do auth logu. Majitel schránky se tak dostane dovnitř hned, i z nového zařízení; útočník bez
+  schránky ne. Volá se i bez `loginProtection`.
+- Správa uživatelů (`IdentityGridTrait`, trait `UnlockAccount`) má s `loginProtection` sloupec
+  „Přihlášení“ se štítkem Zablokované (`isAccountLocked()`, jeden dotaz na řádek) a u zamčené identity
+  akci Odblokovat. Oprávnění je stejné jako u akce Nové heslo — kdo smí do presenteru správy uživatelů.
+  Kdo účet odblokoval, zaznamená jen auth log knihovny (`account_unlocked`, bez správce).
+
+Trvalý zámek žádný není: všechny čítače jsou klouzavá okna a úspěšné přihlášení smaže neúspěšné
+pokusy účtu.

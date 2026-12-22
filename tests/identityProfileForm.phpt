@@ -45,6 +45,10 @@ final class RecordingMailer implements Mailer
 	public function sendTwoFactorCodeMail(Identity $identity, int $tokenLifetimeMinutes): void
 	{
 	}
+
+	public function sendAccountLockedMail(Identity $identity, int $tokenLifetime, bool $checkLimit = true): void
+	{
+	}
 }
 
 
