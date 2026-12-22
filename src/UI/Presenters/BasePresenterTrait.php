@@ -313,11 +313,15 @@ trait BasePresenterTrait
 		if (!$this->isControlInvalid()) {
 			$this->redrawControl('title');
 			$this->redrawControl('body');
-			// Rychlá lišta je mimo body, překresluje se jen zvýraznění položek menu v ní
-			$this->redrawControl('quickbar');
-			$this->redrawControl('quickbarMenu');
-			$this->redrawControl('quickbarNav');
-			$this->redrawControl('quickbarNavPanels');
+			// Rychlá lišta je mimo body, překresluje se jen zvýraznění položek menu v ní. Jen v primárním
+			// layoutu: Latte vykreslí snippet i uvnitř {if $primaryTemplate} a stránky bez lišty (přihlášení,
+			// obnova hesla) nemají přihlášeného uživatele ani menu - ajax formulář by spadl na 500
+			if ($this->primaryTemplate) {
+				$this->redrawControl('quickbar');
+				$this->redrawControl('quickbarMenu');
+				$this->redrawControl('quickbarNav');
+				$this->redrawControl('quickbarNavPanels');
+			}
 			$this->redrawControl('modals');
 		} elseif ($this->primaryTemplate && $this->isPersistentNoticeChangedBySignal()) {
 			// Ajax, ktery prekresluje jen cast stranky (pretazeny radek gridu, ulozeny bocni panel),

@@ -257,3 +257,20 @@ test('panel pred signalem si pamatuje processSignal() traitu a CSRF kontrola zus
 	)));
 	Assert::true(method_exists(NoticePresenter::class, 'signalCsrfProcessSignal'));
 });
+
+
+test('rychla lista se prekresluje jen v primarni sablone - stranky bez ni (prihlaseni) nemaji uzivatele ani menu', function () {
+	$plain = new NoticePresenter();
+	$plain->renderPage();
+	Assert::true($plain->isControlInvalid('body'));
+	foreach (['quickbar', 'quickbarMenu', 'quickbarNav', 'quickbarNavPanels'] as $snippet) {
+		Assert::false($plain->isControlInvalid($snippet), $snippet);
+	}
+
+	$primary = new NoticePresenter();
+	$primary->setPrimaryTemplate(true);
+	$primary->renderPage();
+	foreach (['quickbar', 'quickbarMenu', 'quickbarNav', 'quickbarNavPanels'] as $snippet) {
+		Assert::true($primary->isControlInvalid($snippet), $snippet);
+	}
+});
