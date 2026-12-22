@@ -455,6 +455,9 @@ uživatelů - podpora zakládá zákazníky a přihlašuje se za ně, aniž by j
 V zákaznické zóně jméno a telefon sdílené identity mění správce účtu jen tehdy, když identita nemá
 vlastní role a všechny profily má v jeho účtech (`ProfileFormTrait::isAllowedToEdit()`). E-mail upravované
 identity nejde změnit (přihlašovací identifikátor - jeho změnou by šlo převzít účet přes obnovu hesla).
+Výjimkou je superadmin ve formuláři identity v Backoffice (`IdentityFormTrait::canChangeEmail()`): opraví
+třeba překlep, nový e-mail nesmí mít jiná identita v kontextu, u identity přihlašované přes SSO se mění
+v SSO; nepoužité jednorázové tokeny identity se zneplatní a změna jde do auditu (`email_change`).
 
 ## 5. Query třídy
 
@@ -3351,6 +3354,7 @@ je v `payload` (`targetId`, `targetLabel`, `targetEmail`):
 | `action` | Kdy | `payload` navíc |
 |---|---|---|
 | `impersonation` | „Přihlásit se jako" (`SignInAsIdentity`) vydal přihlašovací odkaz | `linkExpiresAt` (UTC) |
+| `email_change` | superadmin změnil e-mail identity ve formuláři identity | `previousEmail` (nový je v `targetEmail`) |
 | `password_reset` | správce poslal odkaz na nastavení hesla - akce „Nové heslo" v gridu (`source: reset_action`) nebo uložení identity bez hesla (`source: identity_form`) | `method` (`email_link`, `sso` = reset e-mailem z Keycloaku), `source`, u `failure` `reason` |
 
 Správce se při „Přihlásit se jako" neodhlašuje, odkaz otevře v anonymním okně a cílová identita
@@ -3801,7 +3805,7 @@ knihovna mezeru má.
 | **8.3.6** heslo min. 12 znaků, písmena i číslice | `PasswordPolicy` na roli (délka, třídy znaků), `BreachedPasswordChecker` | Na všech rolích zapnout `passwordPolicyEnabled`, `passwordMinLength = 12`, vyžadovat číslici a písmeno (výchozí minimum je 8) |
 | **8.4.1 / 8.4.2** MFA pro administraci | `needs2fa` (passkey, sekce 19.8), `needsSso` (Keycloak, sekce 18) | `passkeyEnabled: true` a `needs2fa` na všech rolích s přístupem do backoffice; zvážit `passkeyEmailOtpEnabled: false` (kód na e-mail 2FA oslabuje, sekce 19.9) a `passkeyEnrollmentRequired: true`. U SSO je MFA na straně Keycloaku |
 | **8.6.x** systémové účty (API klíče) | Hashované klíče (SHA-256), zobrazené jen jednou (sekce 20) | Rotace (smazat a založit nový) — expiraci ani evidenci použití knihovna nemá |
-| **10.2.1.2 / 10.2.1.5** akce adminů, změny účtů | `ChangeLogAuditSubscriber` → `audit_log` (založení, změna, smazání identit, rolí, oprávnění, účtů, konfigurace); `auditAdminActions` (přihlášení za jinou identitu, odkaz na heslo poslaný správcem, sekce 21) | Navěsit subscriber ze sekce 21 a zapnout `auditAdminActions`; vlastní entity označit `#[Audited]` a `#[LoggableEntity(logCreate: true)]` |
+| **10.2.1.2 / 10.2.1.5** akce adminů, změny účtů | `ChangeLogAuditSubscriber` → `audit_log` (založení, změna, smazání identit, rolí, oprávnění, účtů, konfigurace); `auditAdminActions` (přihlášení za jinou identitu, odkaz na heslo poslaný správcem, změna e-mailu superadminem, sekce 21) | Navěsit subscriber ze sekce 21 a zapnout `auditAdminActions`; vlastní entity označit `#[Audited]` a `#[LoggableEntity(logCreate: true)]` |
 | **10.2.1.4** neúspěšné pokusy o přístup | `auditAccessDenied` (403, neplatný CSRF token, sekce 21); doctrine-authenticator jen ohlašuje `$onAuthEvent` | Zapnout `auditAccessDenied`, vlastní subscriber `$onAuthEvent` → `AuditLogger::log()` (přihlášení, odhlášení, neúspěch, blokace), zamítnutí maskovaná jako 404 hlásit přes `AccessDeniedSubscriber::denied()` |
 | **10.2.1.1** přístup k datům držitelů karet | — | Audit exportů a výdejů souborů (adt/exporter jen ohlašuje `onExport`/`onDownload`) a čtení citlivých dat dle projektu |
 | **10.2.1.3** přístup k auditním logům | `audit_log` se v administraci nezobrazuje | Řízení a logování přístupu k DB a centrálnímu úložišti auditu (infrastruktura) |
