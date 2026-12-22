@@ -29,6 +29,7 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Nette\Application\UI\InvalidLinkException;
 use Nette\Forms\Container;
 use Nette\Forms\SubmitterControl;
+use Throwable;
 
 trait IdentityProfileFormTrait
 {
@@ -241,20 +242,45 @@ trait IdentityProfileFormTrait
 	 */
 	public function processUserForm(Identity $identity): void
 	{
+		// Identita, token a job e-mailu v jedné transakci: spadlé zařazení e-mailu by jinak nechalo
+		// uloženého uživatele bez odkazu na heslo a e-mail už po uložení opravit nejde (SEC-003)
+		$this->_em->beginTransaction();
 		try {
 			$identity->setContext($this->_fancyAdmin->getContext());
-			$this->_em->flush();
-		} catch (UniqueConstraintViolationException) {
-			$this->getPresenter()->flashMessageError('fcadmin.forms.user.errors.credentialsConstrain');
-			return;
+			try {
+				$this->_em->flush();
+			} catch (UniqueConstraintViolationException) {
+				$this->rollbackUserForm();
+				$this->getPresenter()->flashMessageError('fcadmin.forms.user.errors.credentialsConstrain');
+				return;
+			}
+
+			// SSO uživatel heslo nemá nikdy - bez téhle podmínky by dostal e-mail při každé
+			// úpravě. Jakmile se mu SSO vypne, e-mail dostane, jinak by se nepřihlásil vůbec.
+			$passwordMailSent = false;
+			if (!$identity->getPassword() && !$this->getIdentityUsesSso($identity)) {
+				$this->_mailer->sendPasswordRecoveryMail($identity, OnetimeToken::PASSWORD_CREATION_VALID_FOR, checkLimit: false);
+				$this->_adminActionAudit->passwordReset($identity, AdminActionAudit::METHOD_EMAIL_LINK, AdminActionAudit::SOURCE_IDENTITY_FORM);
+				$passwordMailSent = true;
+			}
+
+			$this->_em->commit();
+		} catch (Throwable $e) {
+			$this->rollbackUserForm();
+			throw $e;
 		}
 
-		// SSO uživatel heslo nemá nikdy - bez téhle podmínky by dostal e-mail při každé
-		// úpravě. Jakmile se mu SSO vypne, e-mail dostane, jinak by se nepřihlásil vůbec.
-		if (!$identity->getPassword() && !$this->getIdentityUsesSso($identity)) {
-			$this->_mailer->sendPasswordRecoveryMail($identity, OnetimeToken::PASSWORD_CREATION_VALID_FOR, checkLimit: false);
-			$this->_adminActionAudit->passwordReset($identity, AdminActionAudit::METHOD_EMAIL_LINK, AdminActionAudit::SOURCE_IDENTITY_FORM);
+		if ($passwordMailSent) {
 			$this->getPresenter()->flashMessageSuccess('fcadmin.forms.user.messages.passwordMailSent', parameters: ['email' => $identity->getEmail()]);
+		}
+	}
+
+	private function rollbackUserForm(): void
+	{
+		// Spadlý flush() z adt/doctrine-components vrátí celou transakci včetně té naší. rollback() bez
+		// transakce by pak před 4.0.1 vyhodil NoActiveTransaction a přebil původní výjimku.
+		if ($this->_em->getConnection()->isTransactionActive()) {
+			$this->_em->rollback();
 		}
 	}
 

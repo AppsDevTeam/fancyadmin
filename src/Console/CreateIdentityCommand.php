@@ -16,6 +16,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Throwable;
 
 #[AsCommand(name: 'fancyadmin:create-identity', description: 'Create identity')]
 class CreateIdentityCommand extends \ADT\FancyAdmin\Console\Command
@@ -58,10 +59,20 @@ class CreateIdentityCommand extends \ADT\FancyAdmin\Console\Command
 			->setPhoneNumber($phoneNumber)
 			->addRole($role);
 
-		$this->em->persist($identity);
-		$this->em->flush();
-
-		$this->mailer->sendAccountCreationEmail($identity);
+		// Identita bez zařazeného e-mailu by zůstala bez odkazu na nastavení hesla
+		$this->em->beginTransaction();
+		try {
+			$this->em->persist($identity);
+			$this->em->flush();
+			$this->mailer->sendAccountCreationEmail($identity);
+			$this->em->commit();
+		} catch (Throwable $e) {
+			// spadlý flush() z adt/doctrine-components už transakci vrátil celou
+			if ($this->em->getConnection()->isTransactionActive()) {
+				$this->em->rollback();
+			}
+			throw $e;
+		}
 
 		return Command::SUCCESS;
 	}
