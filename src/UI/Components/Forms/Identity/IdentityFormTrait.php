@@ -44,4 +44,10 @@ trait IdentityFormTrait
 	{
 		return true;
 	}
+
+	/** Superadmin opraví třeba překlep v e-mailu, správce účtu v ProfileFormu dál ne */
+	protected function canChangeEmail(Identity $identity): bool
+	{
+		return $this->_securityUser->isAdmin();
+	}
 }

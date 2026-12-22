@@ -13,12 +13,14 @@ use DateTimeZone;
  * auditAdminActions. Přihlášení za jinou identitu i odeslání odkazu na heslo dávají správci
  * nebo komukoli s přístupem k e-mailu možnost jednat za cizí účet, přitom na identitě se nic nezmění.
  * Odblokování účtu správcem obnoví hádání hesla, které brzda přihlašování zastavila.
+ * Změnu e-mailu superadminem change_log zachytí jen názvem vlastnosti - tady je i původní adresa.
  */
 final readonly class AdminActionAudit
 {
 	public const string ACTION_IMPERSONATION = 'impersonation';
 	public const string ACTION_PASSWORD_RESET = 'password_reset';
 	public const string ACTION_ACCOUNT_UNLOCK = 'account_unlock';
+	public const string ACTION_EMAIL_CHANGE = 'email_change';
 
 	public const string METHOD_EMAIL_LINK = 'email_link';
 	public const string METHOD_SSO = 'sso';
@@ -53,6 +55,11 @@ final readonly class AdminActionAudit
 	public function accountUnlock(Identity $target): void
 	{
 		$this->log(self::ACTION_ACCOUNT_UNLOCK, AuditLogger::OUTCOME_SUCCESS, $target, []);
+	}
+
+	public function emailChange(Identity $target, string $previousEmail): void
+	{
+		$this->log(self::ACTION_EMAIL_CHANGE, AuditLogger::OUTCOME_SUCCESS, $target, ['previousEmail' => $previousEmail]);
 	}
 
 	/**

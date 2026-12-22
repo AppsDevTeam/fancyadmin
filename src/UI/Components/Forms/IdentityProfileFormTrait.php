@@ -24,6 +24,7 @@ use ADT\Forms\Section;
 use ADT\Forms\StaticContainer;
 use Contributte\Translation\Exceptions\InvalidArgument;
 use DateMalformedStringException;
+use DateTimeImmutable;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Nette\Application\UI\InvalidLinkException;
@@ -47,6 +48,9 @@ trait IdentityProfileFormTrait
 	/** @var array<int, AclRole> role nabízené ve formuláři podle id, viz addRoles() */
 	private array $offeredRoles = [];
 
+	/** e-mail identity před změnou, kterou pustila validateForm() */
+	private ?string $previousEmail = null;
+
 	abstract protected function addProfileFields(Form|StaticContainer $form, ?Profile $profile, array $roles): void;
 	abstract protected function addIdentityFields(Form|StaticContainer $form, ?Identity $identity, array $roles): void;
 	abstract public function isAllowedToEdit(?Identity $identity): bool;
@@ -57,16 +61,17 @@ trait IdentityProfileFormTrait
 	public function addFormFields(Form $form, Identity|Profile|null $entity, bool $isProfile): void
 	{
 		$isEdit = (bool) $entity;
+		$editedIdentity = $entity instanceof Profile ? $entity->getIdentity() : $entity;
 
-		$form->addSection(function (Section $section) use ($form, $isProfile, $isEdit, $entity) {
+		$form->addSection(function (Section $section) use ($form, $isProfile, $isEdit, $entity, $editedIdentity) {
 			$primaryEl = $form;
 
 			if ($isProfile) {
-				$primaryEl = $form->addStaticContainer('identity', function(StaticContainer $container) use ($isEdit) {
-					$this->addBasicIdentityFields($container, $isEdit);
+				$primaryEl = $form->addStaticContainer('identity', function(StaticContainer $container) use ($isEdit, $editedIdentity) {
+					$this->addBasicIdentityFields($container, $isEdit, editedIdentity: $editedIdentity);
 				});
 			} else {
-				$this->addBasicIdentityFields($form, $isEdit, isProfile: false);
+				$this->addBasicIdentityFields($form, $isEdit, isProfile: false, editedIdentity: $editedIdentity);
 			}
 
 			if ($isEdit || $primaryEl['email']->getValue()) {
@@ -163,7 +168,7 @@ trait IdentityProfileFormTrait
 		});
 	}
 
-	protected function addBasicIdentityFields(Container $container, bool $isEdit, bool $isProfile = true): void
+	protected function addBasicIdentityFields(Container $container, bool $isEdit, bool $isProfile = true, ?Identity $editedIdentity = null): void
 	{
 		$container->addEmail('email', 'fcadmin.forms.user.labels.email')
 			->setRequired(true);
@@ -186,13 +191,17 @@ trait IdentityProfileFormTrait
 		}
 
 		if ($isEdit || $container['email']->getValue()) {
-			$container['email']->setHtmlAttribute('readonly');
+			if (!$editedIdentity || !$this->isEmailChangeAllowed($editedIdentity)) {
+				$container['email']->setHtmlAttribute('readonly');
+			}
 			$container['search']->setHtmlAttribute('hidden');
 			if (isset($container->getForm()['account'])) {
 				$container->getForm()['account']->setHtmlAttribute('readonly');
 			}
 
-			$identity = $this->_identityQueryFactory->create()->disableSecurityFilter()->disableAccountFilter()->byEmail($container['email']->getValue())->byContext($this->_fancyAdmin->getContext())->fetchOneOrNull();
+			// Při úpravě editovaná identita - v poli může být nový e-mail od superadmina, podle
+			// kterého by se našla jiná identita nebo žádná
+			$identity = $editedIdentity ?? $this->_identityQueryFactory->create()->disableSecurityFilter()->disableAccountFilter()->byEmail($container['email']->getValue())->byContext($this->_fancyAdmin->getContext())->fetchOneOrNull();
 
 			if ($this->isAllowedToEdit($identity)) {
 				$container->addSection(function () use ($container) {
@@ -255,6 +264,13 @@ trait IdentityProfileFormTrait
 				return;
 			}
 
+			// Změna e-mailu superadminem: odkazy poslané na původní adresu přestanou platit dřív, než
+			// odejde nový odkaz na novou adresu
+			if ($this->previousEmail !== null && $this->previousEmail !== $identity->getEmail()) {
+				$this->invalidateOnetimeTokens($identity);
+				$this->_adminActionAudit->emailChange($identity, $this->previousEmail);
+			}
+
 			// SSO uživatel heslo nemá nikdy - bez téhle podmínky by dostal e-mail při každé
 			// úpravě. Jakmile se mu SSO vypne, e-mail dostane, jinak by se nepřihlásil vůbec.
 			$passwordMailSent = false;
@@ -282,6 +298,40 @@ trait IdentityProfileFormTrait
 		if ($this->_em->getConnection()->isTransactionActive()) {
 			$this->_em->rollback();
 		}
+	}
+
+	/**
+	 * Smí volající změnit e-mail existující identity? Správce účtu by změnou e-mailu a obnovou hesla
+	 * převzal cizí účet (SEC-003), formulář identity v Backoffice to proto povolí jen superadminovi.
+	 */
+	protected function canChangeEmail(Identity $identity): bool
+	{
+		return false;
+	}
+
+	private function isEmailChangeAllowed(Identity $identity): bool
+	{
+		return $this->canChangeEmail($identity) && !$this->getIdentityUsesSso($identity);
+	}
+
+	/**
+	 * Odkazy a kódy poslané na původní adresu (třeba s překlepem) nesmí po změně e-mailu dál platit.
+	 * Jako OnetimeTokenService - validUntil místo usedAt, limit tokenů na IP počítá jen nepoužité.
+	 */
+	private function invalidateOnetimeTokens(Identity $identity): void
+	{
+		$this->_em->createQueryBuilder()
+			->update(OnetimeToken::class, 'ot')
+			->set('ot.validUntil', ':now')
+			->where('ot.objectClass = :objectClass')
+			->andWhere('ot.objectId = :objectId')
+			->andWhere('ot.usedAt IS NULL')
+			->andWhere('ot.validUntil > :now')
+			->setParameter('objectClass', $identity::class)
+			->setParameter('objectId', $identity->getId())
+			->setParameter('now', new DateTimeImmutable())
+			->getQuery()
+			->execute();
 	}
 
 	/**
@@ -322,8 +372,21 @@ trait IdentityProfileFormTrait
 			// hesla (SEC-003). Pole je jen readonly, server proto hodnotu kontroluje sám.
 			$emailControl = $entity instanceof Profile ? $form['identity']['email'] : $form['email'];
 			if ($emailControl->getValue() !== $identity->getEmail()) {
-				$emailControl->addError('fcadmin.forms.user.errors.emailChange');
-				return;
+				if (!$this->canChangeEmail($identity)) {
+					$emailControl->addError('fcadmin.forms.user.errors.emailChange');
+					return;
+				}
+				// Keycloak hledá uživatele pro reset hesla, zablokování a odblokování podle e-mailu
+				if ($this->getIdentityUsesSso($identity)) {
+					$emailControl->addError('fcadmin.forms.user.errors.emailChangeSso');
+					return;
+				}
+				$sameEmail = $this->_identityQueryFactory->create()->disableSecurityFilter()->disableAccountFilter()->byEmail($emailControl->getValue())->byContext($this->_fancyAdmin->getContext())->fetch();
+				if (array_any($sameEmail, fn(Identity $other): bool => $other !== $identity)) {
+					$emailControl->addError('fcadmin.forms.user.errors.emailTaken');
+					return;
+				}
+				$this->previousEmail = $identity->getEmail();
 			}
 		}
 

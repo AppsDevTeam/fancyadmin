@@ -708,6 +708,8 @@ forms:
       notAllowed: "Používateľa s oprávneniami, ktoré sami nemáte, nemôžete upravovať."
       roleNotAllowed: "Rolu s oprávneniami, ktoré sami nemáte, nemôžete prideliť ani odobrať."
       emailChange: "E-mail používateľa nie je možné zmeniť."
+      emailChangeSso: "E-mail používateľa prihlasovaného cez SSO sa mení v SSO."
+      emailTaken: "Tento e-mail už používa iný používateľ."
     messages:
       passwordMailSent: "Na e-mail %email% bol odoslaný odkaz na nastavenie hesla."
 
