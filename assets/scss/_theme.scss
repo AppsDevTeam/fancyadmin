@@ -170,6 +170,19 @@ input[type="color"]::-webkit-color-swatch {
 	}
 }
 
+// Pole souboru: Bootstrap dává tlačítku „Vybrat soubor“ záporné okraje podle svého paddingu (.375rem .75rem).
+// Pole má ale pevnou výšku a padding 0 var(--control-padding-x) výše, takže tlačítko (33 px) sedělo posunuté
+// nahoru a text vedle něj nebyl na středu. Tlačítko je přes celou výšku pole od levého okraje, rohy ořízne pole.
+:not(.form-group-filter) .form-control[type="file"] {
+	overflow: hidden;
+
+	&::file-selector-button {
+		height: 100%;
+		margin: 0 var(--control-padding-x) 0 calc(-1 * var(--control-padding-x));
+		padding: 0 var(--control-padding-x);
+	}
+}
+
 .form-control,
 .form-select {
 	&:not(:disabled) {
