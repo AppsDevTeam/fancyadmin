@@ -192,6 +192,15 @@ $bg-danger-dark-10: color.adjust($bg-danger, $lightness: -10%);
   --fa-scroll-shadow-extra: transparent;
   --fa-scroll-shadow: rgba(0, 0, 0, 0.2);
   --fa-backdrop: rgba(0, 0, 0, 0.3);
+
+  // Komponenty formulářů (docs/form-components.md); mix s plochou platí pro světlý i tmavý režim
+  --fa-section-padding-x: 1.5rem;
+  --fa-override-bg: color-mix(in srgb, var(--primaryColor) 9%, var(--fa-surface));
+  --fa-override-border: color-mix(in srgb, var(--primaryColor) 65%, var(--fa-surface));
+  --fa-tile-selected-bg: color-mix(in srgb, var(--primaryColor) 8%, var(--fa-surface));
+  --fa-state-complete: var(--bs-success);
+  --fa-state-partial: var(--bs-warning);
+  --fa-state-empty: var(--fa-text-muted);
 }
 
 // Tmavý režim - html[data-bs-theme=dark] nastavuje inline skript v @layout.latte.
