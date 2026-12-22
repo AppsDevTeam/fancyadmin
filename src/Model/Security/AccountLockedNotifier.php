@@ -38,8 +38,10 @@ final readonly class AccountLockedNotifier
 				return;
 			}
 
-			// Heslo identity s SSO spravuje Keycloak, odkaz na nové heslo v portálu by nic neodemkl
-			if ($identity->getSso() !== null && $this->container->getByType(FancyAdmin::class)->isKeycloakEnabled()) {
+			// Heslo identity s SSO spravuje Keycloak, odkaz na nové heslo v portálu by nic neodemkl. Samotná vazba
+			// na SSO nestačí - s deaktivovanou instancí nebo bez role s needsSso se identita přihlašuje heslem
+			$fancyAdmin = $this->container->getByType(FancyAdmin::class);
+			if ($fancyAdmin->isKeycloakEnabled() && $fancyAdmin->getKeycloakManager()?->getInstanceForIdentity($identity) !== null) {
 				return;
 			}
 

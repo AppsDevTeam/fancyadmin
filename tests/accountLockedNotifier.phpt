@@ -11,6 +11,8 @@ use ADT\FancyAdmin\Model\Security\AccountLockedNotifier;
 use ADT\FancyAdmin\Model\Security\Authenticator;
 use ADT\FancyAdmin\Tests\Fixtures\FancyAdminFactory;
 use ADT\FancyAdmin\Tests\Fixtures\TestIdentity;
+use ADT\FancyAdmin\Tests\Fixtures\TestKeycloakManager;
+use ADT\FancyAdmin\Tests\Fixtures\TestSso;
 use Nette\DI\Container;
 use Nette\Security\IIdentity;
 use Tester\Assert;
@@ -125,15 +127,20 @@ final class LockedAccountContainer extends Container
 }
 
 /** @return array{AccountLockedNotifier, LockedAccountAuthenticator, LockedAccountMailer} */
-function createNotifier(bool $keycloakEnabled = false): array
+function createNotifier(?TestKeycloakManager $keycloakManager = null): array
 {
 	$authenticator = new LockedAccountAuthenticator();
 	$mailer = new LockedAccountMailer();
 
+	$fancyAdmin = FancyAdminFactory::create(['keycloakEnabled' => $keycloakManager !== null]);
+	if ($keycloakManager) {
+		$fancyAdmin->setKeycloakManager($keycloakManager);
+	}
+
 	$container = new LockedAccountContainer(
 		authenticator: $authenticator,
 		mailer: $mailer,
-		fancyAdmin: FancyAdminFactory::create(['keycloakEnabled' => $keycloakEnabled]),
+		fancyAdmin: $fancyAdmin,
 	);
 
 	return [new AccountLockedNotifier($container), $authenticator, $mailer];
@@ -196,10 +203,21 @@ test('chyba e-mailu prihlasovaci pozadavek neshodi', function () {
 
 
 test('identite s SSO heslo spravuje Keycloak, odkaz na nove heslo by ucet neodemkl', function () {
-	[$notifier, $authenticator, $mailer] = createNotifier(keycloakEnabled: true);
-	$authenticator->identities['novak@example.com'] = lockedIdentity()->setSso(new ADT\FancyAdmin\Tests\Fixtures\TestSso());
+	[$notifier, $authenticator, $mailer] = createNotifier(new TestKeycloakManager(hasInstanceForIdentity: true));
+	$authenticator->identities['novak@example.com'] = lockedIdentity()->setSso(new TestSso());
 
 	$notifier->notify('novak@example.com', lockedStatus(), null);
 
 	Assert::same([], $mailer->sent);
+});
+
+
+test('identita s SSO vazbou, ktera se prihlasuje heslem, e-mail dostane', function () {
+	// Deaktivovana instance nebo zadna role s needsSso - KeycloakManager instanci nevrati
+	[$notifier, $authenticator, $mailer] = createNotifier(new TestKeycloakManager(hasInstanceForIdentity: false));
+	$authenticator->identities['novak@example.com'] = lockedIdentity()->setSso(new TestSso(isActive: false));
+
+	$notifier->notify('novak@example.com', lockedStatus(), null);
+
+	Assert::count(1, $mailer->sent);
 });

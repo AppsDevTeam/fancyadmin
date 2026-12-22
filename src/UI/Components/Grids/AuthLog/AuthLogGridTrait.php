@@ -77,6 +77,8 @@ trait AuthLogGridTrait
 			DoctrineAuthenticator::TYPE_LOGIN,
 			DoctrineAuthenticator::TYPE_LOGIN_FAILED,
 			DoctrineAuthenticator::TYPE_LOGIN_BLOCKED,
+			DoctrineAuthenticator::TYPE_ACCOUNT_LOCKED,
+			DoctrineAuthenticator::TYPE_ACCOUNT_UNLOCKED,
 			DoctrineAuthenticator::TYPE_LOGOUT,
 			DoctrineAuthenticator::TYPE_FRAUD_DETECTED,
 			DoctrineAuthenticator::TYPE_INVALID_TOKEN,
