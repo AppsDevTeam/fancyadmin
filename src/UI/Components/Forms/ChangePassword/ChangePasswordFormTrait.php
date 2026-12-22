@@ -71,6 +71,11 @@ trait ChangePasswordFormTrait
 
 		$this->_authenticator->clearIdentity($identity->getAuthObjectId());
 
+		// Pokusy hádat staré heslo po jeho změně už nemají co chránit - zámek účtu by jen držel majitele venku
+		if ($identity->getEmail()) {
+			$this->_authenticator->unlockAccount($identity->getEmail());
+		}
+
 		$this->_securityUser->logout(true);
 		$this->_securityUser->login($identity, context: $this->_fancyAdmin->getContext());
 	}

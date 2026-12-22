@@ -28,4 +28,12 @@ interface Mailer
 	 * @param bool $checkLimit false = bez limitu počtu jednorázových tokenů
 	 */
 	public function sendTwoFactorCodeMail(Identity $identity, int $tokenLifetimeMinutes, bool $checkLimit = true): void;
+
+	/**
+	 * Účet zamkla brzda přihlašování (README 33) - e-mail s odkazem na nové heslo, které ho odemkne.
+	 *
+	 * @param int $tokenLifetime platnost odkazu v hodinách
+	 * @param bool $checkLimit false = bez limitu počtu jednorázových tokenů
+	 */
+	public function sendAccountLockedMail(Identity $identity, int $tokenLifetime, bool $checkLimit = true): void;
 }

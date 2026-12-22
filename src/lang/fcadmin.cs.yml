@@ -390,6 +390,10 @@ mailer:
   passwordRecovery:
     text: 'pro nastavení nového hesla do aplikace <strong>%projectName%</strong> klikněte na odkaz níže. <strong>Pokud jste o nové heslo nežádali, e-mail ignorujte.</strong><br><br>'
 
+  accountLocked:
+    subject: Přihlášení k účtu je dočasně zablokované
+    text: 'přihlášení k vašemu účtu v aplikaci <strong>%projectName%</strong> jsme dočasně zablokovali po opakovaných neúspěšných pokusech o přihlášení ze zařízení, ze kterého se k účtu nepřihlašujete. Na zařízeních a v sítích, odkud se běžně přihlašujete, se přihlásíte dál.<br><br><strong>Pokud jste to nebyli vy, nemusíte nic dělat</strong> - blokace po čase sama vyprší. Účet můžete odblokovat hned nastavením nového hesla přes odkaz níže (platí %validHours% h):<br><br>'
+
   twoFactorCode:
     text: 'pro dokončení přihlášení do aplikace <strong>%projectName%</strong> opište tento jednorázový kód. Platí %validMinutes% minut a použít ho lze jen jednou. <strong>Pokud jste se právě nepřihlašovali, někdo zná vaše heslo - co nejdříve si ho změňte.</strong><br><br>'
 
@@ -822,15 +826,21 @@ grids:
       isActive: Aktivní
       roles: Role
       accounts: Účty
+      accountLocked: Přihlášení
+    values:
+      accountLocked: Zablokované
     actions:
       newPassword: Nové heslo
+      unlockAccount: Odblokovat
       signAsIdentity: Přihlásit se za uživatele
       signAsIdentityOpenInIncognitoWindow: Otevřít v anonymním okně
       anonymize: Anonymizovat
     confirms:
       newPassword: Opravdu chcete odeslat e-mail S výzvou pro nastavení hesla?
       anonymize: Opravdu chcete anonymizovat tuto identitu?
+      unlockAccount: Opravdu chcete odblokovat přihlášení tohoto uživatele?
     messages:
+      unlockSuccess: Přihlášení uživatele bylo odblokováno
       mailSuccess: E-mail pro nastavení hesla byl odeslán
       mailError: E-mail pro nastavení hesla se nepodařilo odeslat
       mailErrorNoEmail: Uživatel nemá vyplněný e-mail, výzvu pro nastavení hesla nelze odeslat.

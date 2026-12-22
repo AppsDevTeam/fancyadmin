@@ -52,6 +52,7 @@ class FancyAdmin
 		protected ?string $logoMenuCollapsedPath = null,
 		protected string $sideMenuToggle = 'footer',
 		protected string $sideMenuToggleIcon = 'chevron',
+		protected bool $loginProtectionEnabled = false,
 	) {}
 
 	/**
@@ -347,6 +348,12 @@ class FancyAdmin
 	public function isPasskeyEnabled(): bool
 	{
 		return $this->passkeyEnabled;
+	}
+
+	/** Brzdu přihlašování nastavuje fancyadmin (loginProtection, README 33) - správa uživatelů ukazuje zamčené účty */
+	public function isLoginProtectionEnabled(): bool
+	{
+		return $this->loginProtectionEnabled;
 	}
 
 	/** Záchranná cesta jednorázovým kódem na e-mail při vynuceném 2FA (README 19.9). */

@@ -10,6 +10,7 @@ use ADT\FancyAdmin\DI\Injects\IdentityQueryFactoryInject;
 use ADT\FancyAdmin\DI\Injects\PasskeyServiceInject;
 use ADT\FancyAdmin\DI\Injects\SecurityUserInject;
 use ADT\FancyAdmin\DI\Injects\TranslatorInject;
+use ADT\FancyAdmin\DI\Injects\TrustedDeviceInject;
 use ADT\FancyAdmin\Model\Entities\Identity;
 use ADT\FancyAdmin\UI\Components\ControlTrait;
 use ADT\FancyAdmin\UI\Components\Forms\PasskeyLoginTrait;
@@ -28,6 +29,7 @@ trait SignInFormTrait
 	use IdentityQueryFactoryInject;
 	use PasskeyServiceInject;
 	use TranslatorInject;
+	use TrustedDeviceInject;
 
 	private Identity $_identity;
 
@@ -114,7 +116,11 @@ trait SignInFormTrait
 		}
 
 		try {
-			$this->_identity = $this->_authenticator->authenticate($values['email'], $values['password'], $this->_fancyAdmin->getContext());
+			$this->_identity = $this->_authenticator->authenticate($values['email'], $values['password'], $this->_fancyAdmin->getContext(), $this->_trustedDevice->getMetadata());
+
+			// Hned po ověření hesla - knihovna si zařízení zapamatovala už teď a druhý krok
+			// níže odchází přesměrováním
+			$this->_trustedDevice->remember();
 
 			if (!$this->_fancyAdmin->canSignIn($this->_identity)) {
 				$form->addError('fcadmin.appGeneral.exceptions.noPermission');
@@ -153,7 +159,7 @@ trait SignInFormTrait
 	 */
 	private function getRejectedSignInError(string $username): string
 	{
-		$status = $this->_authenticator->getLoginThrottleStatus($username);
+		$status = $this->_authenticator->getLoginThrottleStatus($username, $this->_trustedDevice->getMetadata());
 
 		if ($status->remainingAttempts === null) {
 			return $this->_translator->translate('fcadmin.appGeneral.exceptions.wrongCredentials');
