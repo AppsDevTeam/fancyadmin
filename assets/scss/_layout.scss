@@ -393,15 +393,20 @@ $toggleKnob: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' v
   // vystředění, protože flex pracuje s margin boxem položky. Bootstrap utility mají
   // !important, takže se jinak než takhle přebít nedají.
   .side-panel-actions-submit,
+  .side-panel-actions-secondary,
   .side-panel-actions-toggle {
     margin: 0 !important;
     flex: 0 0 auto;
   }
 
-  // Tlačítko drží u pravé hrany i bez přepínače - samotná položka by se jinak
-  // postavila doleva
+  // Tlačítka drží u pravé hrany i bez přepínače - samotná položka by se jinak
+  // postavila doleva; odsazení jen u první z nich, další stojí hned vedle
   .side-panel-actions-submit {
     margin-left: auto !important;
+
+    & ~ .side-panel-actions-submit {
+      margin-left: 0 !important;
+    }
   }
 
   // === Přepínač stavu záznamu ===
