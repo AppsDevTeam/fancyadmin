@@ -175,6 +175,12 @@ form:has(> .fa-filters-bar) {
 	padding-bottom: 8px;
 }
 
+// Nadpis těsně nad takovým gridem: podklad lišty sahá 16 px nad ni a menší mezera by nadpis zakryla.
+// Lišta tak od nadpisu stojí stejně jako od hlavičky stránky.
+:is(h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6, .card-title):has(+ .datagrid-infinite-scroll) {
+	margin-bottom: 16px;
+}
+
 // Víc gridů na stránce: přilepená lišta dalšího gridu by překryla otevřený panel předchozího
 .datagrid-infinite-scroll .fa-filters-bar:has(.dropdown-menu.show) {
 	z-index: 21;

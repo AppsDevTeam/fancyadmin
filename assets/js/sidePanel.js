@@ -316,8 +316,8 @@ onDomReady(() => {
 		}
 	});
 
-	// Spodní lišta panelu: [přepínač] ....... [Uložit]. Renderer vypisuje tlačítko
-	// a přepínač nad ním jako samostatné bloky na konci formuláře, takže u delších
+	// Spodní lišta panelu: [přepínač] [Smazat] ....... [Uložit]. Renderer vypisuje tlačítka
+	// a přepínač nad nimi jako samostatné bloky na konci formuláře, takže u delších
 	// formulářů odjedou pod přehyb. Složíme je do jednoho pruhu, zbytek dělá CSS.
 	function buildFormActions(container) {
 		container.querySelectorAll('[id^="snippet--sidePanel"] form').forEach((form) => {
@@ -325,45 +325,60 @@ onDomReady(() => {
 			// formuláře uvnitř vlastní šablony panelu (setBodyTemplate) mají vlastní layout
 			if (form.closest('.side-panel-body')) return;
 
-			// Skrytý submit je jen nosič signálu
-			const buttons = form.querySelectorAll('[type="submit"]:not([hidden])');
-			const button = buttons[buttons.length - 1];
-			if (!button) return;
+			const fieldSelector = ':is(input:not([type="hidden"], [type="submit"], [type="button"], [type="reset"], [type="image"]), select, textarea)';
+			const fields = form.querySelectorAll(fieldSelector);
+			const lastField = fields[fields.length - 1];
+
+			// Skrytý submit je jen nosič signálu. Do lišty jdou tlačítka za posledním polem;
+			// tlačítko mezi poli (načíst dodací list) patří k polím kolem sebe.
+			const allButtons = Array.from(form.querySelectorAll('[type="submit"]:not([hidden])'));
+			if (!allButtons.length) return;
+			let buttons = allButtons.filter((button) => !lastField || (lastField.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING));
+			if (!buttons.length) {
+				buttons = [allButtons[allButtons.length - 1]];
+			}
+
+			// Mazání a podobné akce (btn-danger) nejsou hlavní tlačítko, i když je formulář přidá
+			// až za Uložit - jinak by Uložit zůstalo mezi poli a dole by stálo Smazat
+			const isDanger = (button) => button.matches('.btn-danger, .btn-outline-danger');
+			const main = buttons.filter((button) => !isDanger(button)).pop() ?? buttons[buttons.length - 1];
 
 			// Tlačítko i s obalem, ale bez polí - sekce může obalit celý formulář (identita)
-			const fields = ':is(input:not([type="hidden"], [type="submit"], [type="button"], [type="reset"], [type="image"]), select, textarea)';
-			let submit = button;
-			while (submit.parentElement !== form && !submit.parentElement.querySelector(fields)) {
-				submit = submit.parentElement;
-			}
+			const wrap = (button) => {
+				let element = button;
+				while (element.parentElement !== form && !element.parentElement.querySelector(fieldSelector)) {
+					element = element.parentElement;
+				}
+				return element;
+			};
+			const mainWrap = wrap(main);
+			const wraps = [...new Set(buttons.map(wrap))];
 
-			// Lišta musí být přímo ve formuláři, jinak ji CSS nedotlačí dolů
-			let anchor = submit;
-			while (anchor.parentElement !== form) {
-				anchor = anchor.parentElement;
-			}
-
-			// Stav záznamu bereme do lišty, jen když stojí těsně nad tlačítkem; jinde ve
+			// Stav záznamu bereme do lišty, jen když stojí těsně nad tlačítky; jinde ve
 			// formuláři patří ke kontextu okolních polí. V liště ho kreslíme jako přepínač
 			// (form-switch je bootstrapí třída pro vzhled, na odesílaná data nemá vliv).
-			const above = submit.previousElementSibling;
+			const above = wraps[0].previousElementSibling;
 			const toggle = above && above.querySelector('input[name="isActive"]') ? above : null;
 
+			// Lišta musí být přímo ve formuláři, jinak ji CSS nedotlačí dolů
 			const actions = document.createElement('div');
 			actions.className = 'side-panel-actions';
-			if (anchor === submit) {
-				submit.before(actions);
-			} else {
-				anchor.after(actions);
-			}
+			form.append(actions);
 
 			if (toggle) {
 				toggle.classList.add('side-panel-actions-toggle');
 				toggle.querySelector('.form-check').classList.add('form-switch');
 				actions.append(toggle);
 			}
-			submit.classList.add('side-panel-actions-submit');
-			actions.append(submit);
+			const secondary = wraps.filter((element) => element !== mainWrap && Array.from(element.querySelectorAll('[type="submit"]')).every(isDanger));
+			secondary.forEach((element) => {
+				element.classList.add('side-panel-actions-secondary');
+				actions.append(element);
+			});
+			wraps.filter((element) => !secondary.includes(element)).forEach((element) => {
+				element.classList.add('side-panel-actions-submit');
+				actions.append(element);
+			});
 
 			// Posouvá se jen obal polí, lišta pod ním zůstává na místě
 			const scroll = document.createElement('div');
