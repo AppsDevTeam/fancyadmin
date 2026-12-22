@@ -1,0 +1,215 @@
+@use 'variables' as *;
+
+// Editovatelná tabulka opakovaných řádků nad builtinem Replicator (docs/form-components.md).
+// Od md tabulka, pod md každý řádek jako karta s viditelnými popisky polí.
+
+.fa-row-editor {
+	&__scroll {
+		overflow-x: auto;
+	}
+
+	&__table {
+		--bs-table-bg: transparent;
+		--bs-table-border-color: var(--fa-border);
+		width: 100%;
+		margin-bottom: 0;
+
+		th {
+			padding: 0 .5rem .625rem;
+			border-bottom-color: var(--fa-border);
+			font-size: .75rem;
+			font-weight: 500;
+			color: var(--fa-text-muted);
+			white-space: nowrap;
+		}
+
+		td {
+			padding: .375rem .5rem;
+			vertical-align: top;
+		}
+
+		tbody tr:last-child td {
+			border-bottom: 0;
+		}
+
+		.form-control,
+		.form-select {
+			min-width: 0;
+		}
+
+		// Popisek a mezera pod polem patří kartě na mobilu, v tabulce je pole bez nich
+		.mb-3 {
+			margin-bottom: 0 !important;
+		}
+	}
+
+	&__num,
+	th.fa-row-editor__num {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+
+	&__num .form-control {
+		text-align: right;
+	}
+
+	&__actions {
+		width: 3.5rem;
+		text-align: right;
+	}
+
+	&__label {
+		margin-bottom: .25rem;
+		font-size: .8125rem;
+		color: var(--fa-text-muted);
+	}
+
+	&__row.is-invalid > td {
+		background: color-mix(in srgb, var(--bs-danger) 6%, transparent);
+	}
+
+	&__empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: .25rem;
+		margin: 0;
+		padding: 1.5rem 1rem;
+		border: 1px dashed var(--fa-border);
+		border-radius: var(--bs-border-radius-sm);
+		text-align: center;
+		color: var(--fa-text-muted);
+
+		strong {
+			font-weight: 600;
+			color: var(--fa-heading, var(--fa-text));
+		}
+	}
+
+	&__empty[hidden],
+	&__table[hidden] {
+		display: none;
+	}
+
+	&__footer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: .75rem;
+		margin-top: 1rem;
+	}
+
+	&__hint {
+		margin: 0;
+		font-size: .8125rem;
+		color: var(--fa-text-muted);
+	}
+
+	&__row.is-new > td {
+		animation: fa-row-editor-new 1.2s ease-out;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		&__row.is-new > td {
+			animation: none;
+		}
+	}
+
+	@include media-breakpoint-up(md) {
+		&__label {
+			@include visually-hidden;
+		}
+
+		// Tom Select nemá vlastní šířku, tabulka by sloupec stáhla na pár znaků
+		&__table td:has(select) {
+			min-width: 14rem;
+
+			.ts-wrapper {
+				max-width: 20rem;
+			}
+		}
+
+		&__table td.fa-row-editor__num {
+			min-width: 7rem;
+		}
+	}
+
+	@include media-breakpoint-down(md) {
+		&__table,
+		&__table tbody,
+		&__table tr,
+		&__table td {
+			display: block;
+			width: 100%;
+		}
+
+		&__table thead {
+			@include visually-hidden;
+		}
+
+		&__table tr {
+			position: relative;
+			padding: .75rem 3.5rem .75rem .75rem;
+			border: 1px solid var(--fa-border);
+			border-radius: var(--bs-border-radius-sm);
+		}
+
+		&__table tr + tr {
+			margin-top: .75rem;
+		}
+
+		&__table td {
+			padding: .375rem 0;
+			border: 0;
+		}
+
+		&__actions {
+			position: absolute;
+			top: .75rem;
+			right: .75rem;
+			width: auto;
+			padding: 0 !important;
+		}
+
+		&__num,
+		&__num .form-control {
+			text-align: left;
+		}
+	}
+}
+
+// Ikonové tlačítko odebrání: v klidu obrys, při najetí plná červená
+.fa-row-editor__remove {
+	display: inline-grid;
+	place-items: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	padding: 0;
+	border: 1px solid var(--bs-danger-border-subtle);
+	border-radius: var(--control-radius-sm);
+	background: transparent;
+	color: var(--bs-danger-text-emphasis);
+
+	&:hover,
+	&:focus-visible {
+		border-color: var(--bs-danger);
+		background: var(--bs-danger);
+		color: #fff;
+	}
+}
+
+@keyframes fa-row-editor-new {
+	from {
+		background: var(--fa-override-bg);
+	}
+
+	to {
+		background: transparent;
+	}
+}
+
+// Dlouhá vybraná hodnota by po otevření odsunula vyhledávací pole na druhý řádek a text by poskočil
+:root body .fa-row-editor .ts-wrapper.single .ts-control {
+	flex-wrap: nowrap;
+}

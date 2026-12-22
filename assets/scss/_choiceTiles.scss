@@ -1,0 +1,133 @@
+@use 'variables' as *;
+
+// Výběr jedné možnosti jako dlaždice s ikonou a popisem (docs/form-components.md), pod ní skutečné radio.
+
+.fa-choice-tiles {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+
+	&__legend {
+		float: none;
+		width: auto;
+	}
+
+	&__grid {
+		display: grid;
+		grid-template-columns: repeat(var(--fa-choice-tiles-columns, 4), minmax(0, 1fr));
+		gap: .75rem;
+
+		@include media-breakpoint-down(lg) {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		@include media-breakpoint-down(sm) {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	// Chyba patří celé skupině, ne jednomu radiu
+	&.is-invalid .invalid-feedback {
+		display: block;
+	}
+
+	&.is-invalid .fa-choice-tile__label {
+		border-color: var(--bs-form-invalid-border-color);
+	}
+}
+
+.fa-choice-tile {
+	position: relative;
+
+	&__input {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		opacity: 0;
+	}
+
+	&__label {
+		display: flex;
+		align-items: flex-start;
+		gap: .75rem;
+		height: 100%;
+		min-height: 4.5rem;
+		padding: .875rem 1rem;
+		border: 1px solid var(--fa-border);
+		border-radius: var(--bs-border-radius);
+		background: var(--fa-surface);
+		cursor: pointer;
+		transition: border-color .15s, background-color .15s;
+
+		&:hover {
+			border-color: var(--fa-text-muted);
+		}
+	}
+
+	&__icon {
+		display: inline-grid;
+		flex: none;
+		place-items: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		border-radius: var(--bs-border-radius-xs);
+		background: var(--bs-tertiary-bg);
+		color: var(--fa-heading, var(--fa-text));
+		font-size: 1rem;
+	}
+
+	&__title {
+		display: block;
+		font-weight: 600;
+		color: var(--fa-heading, var(--fa-text));
+	}
+
+	&__desc {
+		display: block;
+		margin-top: .125rem;
+		font-size: .8125rem;
+		color: var(--fa-text-muted);
+	}
+
+	// Kroužek vpravo: vybraný stav nerozlišuje jen barva
+	&__check {
+		flex: none;
+		width: 1.125rem;
+		height: 1.125rem;
+		margin-left: auto;
+		border: 2px solid var(--fa-border);
+		border-radius: 50%;
+	}
+
+	&__input:checked + &__label {
+		border-color: var(--primaryColor);
+		background: var(--fa-tile-selected-bg);
+
+		.fa-choice-tile__icon {
+			background: var(--primaryColor);
+			color: var(--onPrimaryColor, #fff);
+		}
+
+		.fa-choice-tile__check {
+			border-color: var(--primaryColor);
+			background: radial-gradient(circle, var(--primaryColor) 45%, transparent 50%);
+		}
+	}
+
+	&__input:focus-visible + &__label {
+		outline: 2px solid var(--primaryColor);
+		outline-offset: 2px;
+	}
+
+	&__input:disabled + &__label {
+		opacity: .55;
+		cursor: not-allowed;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		&__label {
+			transition: none;
+		}
+	}
+}

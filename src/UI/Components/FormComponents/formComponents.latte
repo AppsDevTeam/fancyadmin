@@ -1,0 +1,167 @@
+{*
+	Komponenty formulářů (docs/form-components.md). Používají se uvnitř {form} šablony formuláře.
+*}
+
+{*
+	Sekce formuláře jako karta:
+	{embed formSection, title: 'Cena', description: '…', id: 'prices'}
+		{block actions}…{/block}
+		{block body}{formPair price}{/block}
+	{/embed}
+*}
+{define formSection, string $title, ?string $description = null, ?string $id = null, ?string $class = null}
+	{var $_titleId = ($id ?? 'fa-form-section-' . md5($title)) . '-title'}
+	<section n:class="card, fa-form-section, $class" n:attr="id: $id" aria-labelledby="{$_titleId}">
+		<div class="card-header card-head fa-form-section__header">
+			<div class="fa-form-section__heading">
+				<h3 class="card-title" id="{$_titleId}">{$title}</h3>
+				<p n:if="$description" class="fa-form-section__desc">{$description}</p>
+			</div>
+			{capture $_actions}{block actions}{/block}{/capture}
+			<div n:if="trim((string) $_actions) !== ''" class="fa-form-section__actions">{$_actions}</div>
+		</div>
+		<div class="card-body">
+			{block body}{/block}
+		</div>
+	</section>
+{/define}
+
+{*
+	Výběr z RadioListu jako dlaždice. $options: hodnota => ['icon' => 'fa-truck', 'description' => '…'].
+*}
+{define choiceTiles, Nette\Forms\Controls\RadioList $control, array $options = []}
+	{var $_id = $control->getHtmlId()}
+	<fieldset n:class="fa-choice-tiles, mb-3, $control->hasErrors() ? is-invalid" id="{$_id}-group">
+		<legend n:class="form-label, fa-choice-tiles__legend, $control->isRequired() ? required">{$control->translate($control->getCaption())}</legend>
+		<div class="fa-choice-tiles__grid">
+			{foreach $control->getItems() as $_key => $_label}
+				{var $_option = $options[$_key] ?? []}
+				<div class="fa-choice-tile">
+					{$control->getControlPart($_key)->addClass('fa-choice-tile__input')}
+					<label class="fa-choice-tile__label" for="{$_id}-{$_key}">
+						<span n:if="isset($_option['icon'])" class="fa-choice-tile__icon"><i class="fa-regular {$_option['icon']}" aria-hidden="true"></i></span>
+						<span>
+							<span class="fa-choice-tile__title">{$control->translate($_label)}</span>
+							<span n:if="isset($_option['description'])" class="fa-choice-tile__desc">{$_option['description']}</span>
+						</span>
+						<span class="fa-choice-tile__check" aria-hidden="true"></span>
+					</label>
+				</div>
+			{/foreach}
+		</div>
+		<div id="snippet-{$_id}-errors" class="invalid-feedback d-block" data-adt-errors-for="{$_id}">
+			<div n:foreach="$control->getErrors() as $_error">{$_error}</div>
+		</div>
+	</fieldset>
+{/define}
+
+{*
+	Přepínač Aktivní / Neaktivní do hlavičky stránky. Mimo <form> s parametrem form = id formuláře.
+*}
+{define statusSwitch, Nette\Forms\Controls\Checkbox $control, ?string $on = null, ?string $off = null, ?string $form = null}
+	{var $_input = $control->getControlPart()->addClass('form-check-input')->setAttribute('role', 'switch')}
+	{if $form}{php $_input->setAttribute('form', $form)}{/if}
+	<label class="fa-status-switch form-switch" for="{$control->getHtmlId()}">
+		{$_input}
+		<span class="fa-status-switch__on">{$on ?? ('fcadmin.statusSwitch.on'|translate)}</span>
+		<span class="fa-status-switch__off">{$off ?? ('fcadmin.statusSwitch.off'|translate)}</span>
+	</label>
+{/define}
+
+{*
+	Jazykové verze polí jako záložky se stavem vyplnění:
+	{embed translations, container: $form['translations'] ?? null, defaultLocale: 'cs', locales: ['en' => 'Angličtina']}
+		{block default}{formPair name}{/block}
+		{block fields}{formPair $translation[name]}{/block}
+	{/embed}
+	$container: DynamicContainer překladů s výběrem jazyka v poli `locale`, null = e-shop s jedním jazykem
+	(vykreslí se jen blok default). Blok default (pole výchozího jazyka) je první záložka; bez něj
+	(hasDefault: false) jsou záložky jen pro překlady.
+*}
+{define translations, ?ADT\Forms\DynamicContainer $container = null, string $defaultLocale = '', array $locales = [], string $id = 'translations', bool $hasDefault = true, string $localeControl = 'locale'}
+	{if !$container}
+		{block default}{/block}
+	{else}
+		{var $_defaultName = $locales[$defaultLocale] ?? strtoupper($defaultLocale)}
+		{var $_templateHtml = ''}
+		{var $_panesHtml = ''}
+		{var $_tabs = []}
+		{var $_firstActive = !$hasDefault}
+		{foreach array_merge([null], iterator_to_array($container->getContainers(), false)) as $_row}
+			{var $_isTemplate = $_row === null}
+			{var $_translation = $_isTemplate ? $container->getTemplate() : $_row}
+			{var $_lang = $_isTemplate ? '__lang__' : (string) $_translation[$localeControl]->getValue()}
+			{var $_active = !$_isTemplate && $_firstActive}
+			{if $_active}{var $_firstActive = false}{/if}
+			{capture $_pane}
+				<section n:class="tab-pane, fa-translations__pane, $_active ? 'active show'" id="{$id}-{$_lang}" role="tabpanel" tabindex="0" data-adt-replicator-item data-fa-translations-pane data-lang="{$_lang}">
+					<h3 class="fa-translations__pane-title">{$locales[$_lang] ?? strtoupper($_lang)}</h3>
+					{input $_translation[$localeControl], class => 'select-default fa-translations__locale'}
+					<div class="fa-translations__fields">
+						{include fields, translation: $_translation}
+					</div>
+					<div class="fa-translations__pane-footer">
+						<button type="button" class="btn btn-link link-danger px-0" data-adt-replicator-remove>
+							<i class="fa-regular fa-trash-can me-1" aria-hidden="true"></i>{_'fcadmin.translations.remove'}
+						</button>
+					</div>
+				</section>
+			{/capture}
+			{if $_isTemplate}
+				{var $_templateHtml = (string) $_pane}
+			{else}
+				{var $_panesHtml = $_panesHtml . $_pane}
+				{php $_tabs[$_lang] = $_translation->getErrors() !== []}
+			{/if}
+		{/foreach}
+		{var $_available = array_diff_key($locales, [$defaultLocale => true], $_tabs)}
+		<div class="fa-translations" id="{$id}" data-fa-translations data-fa-translations-id="{$id}"
+			data-text-complete="{_'fcadmin.translations.state.complete'}" data-text-partial="{_'fcadmin.translations.state.partial'}"
+			data-text-empty="{_'fcadmin.translations.state.empty'}" data-text-error="{_'fcadmin.translations.state.error'}"
+			data-text-default="{_'fcadmin.translations.default'}" data-text-added="{_'fcadmin.translations.added'}"
+			data-text-removed="{_'fcadmin.translations.removed'}">
+			<div class="tabs-header fa-translations__bar">
+				<ul class="nav nav-tabs nav-tabs-sm" role="tablist" aria-label="{_'fcadmin.translations.tablist'}" data-fa-translations-tabs>
+					<li n:if="$hasDefault" class="nav-item" role="presentation">
+						<button type="button" class="nav-link active" id="{$id}-{$defaultLocale}-tab" data-bs-toggle="tab" data-bs-target="#{$id}-{$defaultLocale}" role="tab" aria-controls="{$id}-{$defaultLocale}" aria-selected="true" data-lang="{$defaultLocale}">
+							<span aria-hidden="true">{$defaultLocale|upper}</span>
+							<span class="fa-translations__state" aria-hidden="true"></span>
+							<i class="fa-regular fa-circle-exclamation fa-translations__error-icon" aria-hidden="true"></i>
+							<span class="visually-hidden" data-fa-translations-sr>{$_defaultName}</span>
+							<span class="fa-translations__default" aria-hidden="true">{_'fcadmin.translations.default'}</span>
+						</button>
+					</li>
+					<li n:foreach="$_tabs as $_lang => $_hasError" class="nav-item" role="presentation">
+						<button type="button" n:class="nav-link, !$hasDefault && $iterator->first ? active, $_hasError ? has-error" id="{$id}-{$_lang}-tab" data-bs-toggle="tab" data-bs-target="#{$id}-{$_lang}" role="tab" aria-controls="{$id}-{$_lang}" aria-selected="{!$hasDefault && $iterator->first ? 'true' : 'false'}" data-lang="{$_lang}">
+							<span aria-hidden="true">{$_lang|upper}</span>
+							<span class="fa-translations__state" aria-hidden="true"></span>
+							<i class="fa-regular fa-circle-exclamation fa-translations__error-icon" aria-hidden="true"></i>
+							<span class="visually-hidden" data-fa-translations-sr>{$locales[$_lang] ?? strtoupper($_lang)}</span>
+						</button>
+					</li>
+				</ul>
+				<div class="tabs-header-actions fa-translations__add" data-fa-translations-add n:attr="hidden: !$_available">
+					<select class="form-select form-select-sm select-default" aria-label="{_'fcadmin.translations.addLanguage'}" data-fa-translations-add-select>
+						<option n:foreach="$_available as $_code => $_name" value="{$_code}">{$_name}</option>
+					</select>
+					<button type="button" class="btn btn-sm btn-outline-secondary" title="{_'fcadmin.translations.addLanguage'}" data-fa-translations-add-button>
+						<i class="fa-regular fa-plus me-1" aria-hidden="true"></i><span>{_'fcadmin.translations.add'}</span>
+					</button>
+				</div>
+			</div>
+			<div class="tab-content">
+				<section n:if="$hasDefault" class="tab-pane fa-translations__pane active show" id="{$id}-{$defaultLocale}" role="tabpanel" tabindex="0" data-fa-translations-pane data-lang="{$defaultLocale}" data-default>
+					<h3 class="fa-translations__pane-title">{$_defaultName}</h3>
+					<div class="fa-translations__fields">
+						{include default}
+					</div>
+				</section>
+				<p n:if="!$hasDefault && !$_tabs" class="fa-translations__empty" data-fa-translations-empty>{_'fcadmin.translations.empty'}</p>
+				<div class="fa-translations__panes" data-adt-replicator="{$_templateHtml}">
+					{$_panesHtml|noescape}
+				</div>
+			</div>
+			<p class="visually-hidden" aria-live="polite" data-fa-translations-status></p>
+		</div>
+	{/if}
+{/define}

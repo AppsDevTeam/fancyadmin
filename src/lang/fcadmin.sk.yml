@@ -12,6 +12,25 @@ accordion:
   active: Aktívne
   inactive: Neaktívne
 
+translations:
+  tablist: Jazykové verzie
+  default: predvolený
+  empty: Zatiaľ žiadna jazyková verzia.
+  addLanguage: Pridať jazyk
+  add: Pridať
+  remove: Odobrať jazykovú verziu
+  state:
+    complete: vyplnené
+    partial: vyplnené čiastočne
+    empty: nevyplnené
+    error: obsahuje chybu
+  added: 'Pridaná jazyková verzia %language%.'
+  removed: 'Jazyková verzia %language% odobraná.'
+
+statusSwitch:
+  on: Aktívny
+  off: Neaktívny
+
 datagrid:
   a11y:
     filter: 'Filtrovať podľa stĺpca %column%'

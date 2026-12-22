@@ -1,0 +1,120 @@
+@use 'variables' as *;
+
+// Jazykové verze polí formuláře jako záložky se stavem vyplnění (docs/form-components.md).
+
+.fa-translations {
+	// Lišta je hlavička karty se záložkami z _tabs.scss (.tabs-header), tady bez protažení k okrajům karty
+	--card-padding-x: 0px;
+	--card-padding-y: initial;
+
+	&__bar {
+		@include media-breakpoint-down(md) {
+			flex-wrap: wrap;
+			height: auto;
+
+			> .nav-tabs-wrap,
+			> .nav-tabs {
+				flex: 1 1 100%;
+			}
+		}
+	}
+
+	.nav-link.has-error {
+		color: var(--bs-danger-text-emphasis);
+
+		.fa-translations__state {
+			display: none;
+		}
+
+		.fa-translations__error-icon {
+			display: inline-flex;
+		}
+	}
+
+	// Stav vyplnění: plná tečka / půlka / prázdný kroužek, chyba = vykřičník místo tečky
+	&__state {
+		flex: none;
+		width: .5rem;
+		height: .5rem;
+		border: 1.5px solid var(--fa-state-empty);
+		border-radius: 50%;
+
+		&--complete {
+			border-color: var(--fa-state-complete);
+			background: var(--fa-state-complete);
+		}
+
+		&--partial {
+			border-color: var(--fa-state-partial);
+			background: linear-gradient(90deg, var(--fa-state-partial) 50%, transparent 50%);
+		}
+	}
+
+	// Panely jazyků leží v obalu replikátoru, ne přímo v .tab-content, kde je skrývá Bootstrap
+	.tab-pane:not(.active) {
+		display: none;
+	}
+
+	// Šířka jako tečka, aby se záložka nepřeskládala pod jezdcem. Dvojí třída: .fa-regular nastavuje display později
+	.nav-link &__error-icon {
+		display: none;
+		justify-content: center;
+		width: .5rem;
+		font-size: .875rem;
+		color: var(--bs-danger-text-emphasis);
+	}
+
+	&__default {
+		padding: .0625rem .5rem;
+		border-radius: var(--bs-border-radius-pill);
+		background: var(--bs-tertiary-bg);
+		color: var(--fa-text-muted);
+		font-size: .6875rem;
+		font-weight: 500;
+	}
+
+	&__add {
+		.form-select {
+			width: auto;
+			min-width: 10rem;
+		}
+
+		&[hidden] {
+			display: none;
+		}
+
+		@include media-breakpoint-down(md) {
+			flex: 1 1 100%;
+			order: -1;
+			padding: .5rem 0;
+
+			.form-select {
+				flex: 1 1 auto;
+				min-width: 0;
+			}
+		}
+	}
+
+	&__pane-title {
+		@include visually-hidden;
+	}
+
+	&__fields > :last-child,
+	&__fields > :last-child .mb-3:last-child {
+		margin-bottom: 0 !important;
+	}
+
+	&__pane-footer {
+		margin-top: 1rem;
+	}
+
+	&__empty {
+		margin: 0;
+		color: var(--fa-text-muted);
+	}
+
+	// Sloupec jazyka v řádku replikátoru se nevykresluje, jazyk určuje záložka
+	&__locale {
+		display: none;
+	}
+}

@@ -1,0 +1,53 @@
+@use 'variables' as *;
+
+// Nepovinné pole, které přebírá hodnotu odjinud (docs/form-components.md): zděděná hodnota je
+// v placeholderu, vyplněné pole se zvýrazní jako vlastní hodnota - jen CSS, :placeholder-shown. Pole proto
+// musí mít placeholder vždy (aspoň mezeru). Dvojí třída kvůli pozadí polí z _theme.scss.
+
+.form-control.fa-fallback-input {
+	&::placeholder {
+		color: var(--fa-text-muted);
+		opacity: 1;
+	}
+
+	&:not(:placeholder-shown) {
+		border-color: var(--fa-override-border);
+		background-color: var(--fa-override-bg);
+		color: var(--fa-heading, var(--fa-text));
+		font-weight: 500;
+	}
+
+	&.is-invalid:not(:placeholder-shown) {
+		border-color: var(--bs-form-invalid-border-color);
+	}
+}
+
+.fa-fallback-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .5rem 1.25rem;
+	margin: 0 0 .75rem;
+	padding: 0;
+	list-style: none;
+	font-size: .8125rem;
+	color: var(--fa-text-muted);
+
+	&__item {
+		display: inline-flex;
+		align-items: center;
+		gap: .5rem;
+	}
+
+	&__swatch {
+		width: 1.75rem;
+		height: 1rem;
+		border: 1px solid var(--bs-border-color);
+		border-radius: var(--bs-border-radius-xxs);
+		background: var(--fa-surface);
+
+		&--override {
+			border-color: var(--fa-override-border);
+			background: var(--fa-override-bg);
+		}
+	}
+}
