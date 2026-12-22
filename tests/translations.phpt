@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use ADT\DoctrineAuthenticator\DoctrineAuthenticator;
 use ADT\FancyAdmin\DI\FancyAdminExtension;
 use Symfony\Component\Yaml\Yaml;
 use Tester\Assert;
@@ -136,6 +137,21 @@ test('prefixy skladane za behu maji v katalogu svou vetev', function () {
 		}
 
 		Assert::type('array', $node, $key);
+	}
+});
+
+
+test('kazdy typ udalosti auth logu ma preklad', function () {
+	// Klic se sklada za behu z typu, ktery pridava doctrine-authenticator
+	$types = array_filter(
+		new ReflectionClass(DoctrineAuthenticator::class)->getConstants(),
+		fn(string $name) => str_starts_with($name, 'TYPE_'),
+		ARRAY_FILTER_USE_KEY,
+	);
+	Assert::contains('account_locked', $types);
+
+	foreach ($types as $type) {
+		Assert::true(array_key_exists('grids.authLog.types.' . $type, catalogue('cs')), $type);
 	}
 });
 
