@@ -139,8 +139,7 @@ trait MailerTrait
 	{
 		if (! $mail->getFrom() && $this->from) {
 			$mail->setFrom($this->from, $this->fromName);
-			// prázdný supportEmail (projekt ho nemá nebo ho bere z nevyplněného nastavení) = bez Reply-To,
-			// addReplyTo('') vyhodí Nette\Utils\AssertionException a zpráva neodejde
+			// addReplyTo('') vyhodí AssertionException a zpráva neodejde
 			if ($this->supportEmail !== '') {
 				$mail->addReplyTo($this->supportEmail, $this->fromName);
 			}

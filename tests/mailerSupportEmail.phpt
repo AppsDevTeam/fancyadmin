@@ -12,7 +12,7 @@ use Tester\Assert;
 
 /**
  * supportEmail v MailerTrait: Reply-To systémových e-mailů (processSend) a adresa podpory v patičce
- * (templates/@layout.latte). Prázdný supportEmail (adt-dent ho bere z nevyplněného e-mailu kliniky) nesmí
+ * (templates/@layout.latte). Prázdný supportEmail (projekt ho může brát z nevyplněného nastavení) nesmí
  * odeslání shodit - addReplyTo('') vyhodí Nette\Utils\AssertionException.
  */
 
