@@ -138,8 +138,11 @@ trait MailerTrait
 	public function processSend(Message $mail): void
 	{
 		if (! $mail->getFrom() && $this->from) {
-			$mail->setFrom($this->from, $this->fromName)
-				->addReplyTo($this->supportEmail, $this->fromName);
+			$mail->setFrom($this->from, $this->fromName);
+			// addReplyTo('') vyhodí AssertionException a zpráva neodejde
+			if ($this->supportEmail !== '') {
+				$mail->addReplyTo($this->supportEmail, $this->fromName);
+			}
 		}
 
 		if (! empty($this->singleRecipient)) {
