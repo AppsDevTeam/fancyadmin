@@ -1,0 +1,6 @@
+// Nabídky a dialogy editoru HugeRte leží v <body>, skin jim dává z-index 1300 - otevíraly se pod bočním panelem (9020)
+// i modalem (9030). Skin se načítá až s editorem, tedy za tímhle; :root body kvůli jeho pravidlu pro celou obrazovku
+// (.tox-fullscreen .tox.tox-hugerte-aux).
+:root body .tox.tox-hugerte-aux {
+	z-index: 9050;
+}
