@@ -156,7 +156,7 @@
                   <div style="font-family:Roboto, Helvetica, Arial, sans-serif, Helvetica, Arial, sans-serif;font-size:13px;line-height:1;text-align:left;color:#555555;">
                       {_fcadmin.mailer.base.signature|noescape}
                       <strong>{$title}</strong><br>
-                      <a href="mailto:{$supportEmail}" style="color: {$backgroundColor|noescape}">{$supportEmail}</a>
+                      <a n:if="$supportEmail" href="mailto:{$supportEmail}" style="color: {$backgroundColor|noescape}">{$supportEmail}</a>
                   </div>
                 </td>
               </tr>
