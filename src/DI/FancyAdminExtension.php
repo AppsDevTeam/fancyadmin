@@ -62,6 +62,8 @@ use ADT\FancyAdmin\Model\AiChat\AuditPiiCheckListener;
 use ADT\FancyAdmin\Model\Audit\AuditActor;
 use ADT\DoctrineAuthenticator\DoctrineAuthenticator;
 use ADT\DoctrineAuthenticator\OTP\OnetimeTokenService;
+use ADT\DoctrineComponents\DI\DoctrineComponentsExtension;
+use ADT\DoctrineComponents\Listeners\TraitIndexListener;
 use ADT\FancyAdmin\Model\Audit\AuditLogger;
 use ADT\FancyAdmin\Model\Audit\ChangeLogAuditSubscriber;
 use ADT\FancyAdmin\Model\Audit\AccessDeniedSubscriber;
@@ -587,6 +589,15 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 
 		$builder->addDefinition($this->prefix('fancyAdminRouter'))
 			->setFactory(FancyAdminRouter::class);
+
+		// Indexy a unikátní omezení nesou traity entit (ProfileTrait, AuditLogTrait ...) a Doctrine je bez listeneru
+		// ignoruje - migrations-diff by je smazal. Tady, ne v beforeCompile: nettrine/orm sbírá subscribery ve svém
+		// beforeCompile, který může proběhnout dřív.
+		if ($this->compiler->getExtensions(DoctrineComponentsExtension::class) === []) {
+			$builder->addDefinition($this->prefix('traitIndexListener'))
+				->setFactory(TraitIndexListener::class)
+				->setAutowired(false);
+		}
 
 		// Projekty bez config/common.neon fancyadminu by jinak po aktualizaci nesestavily kontejner
 		if (!$builder->hasDefinition($this->prefix('sessionMaxDurationCallback'))) {

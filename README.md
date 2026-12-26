@@ -1641,9 +1641,9 @@ extensions:
 
 **Poznámka:** DBAL extension je `ADT\DoctrineComponents\DI\DbalExtension` (ne `Nettrine\DBAL\DI\DbalExtension`). Tato extension rozšiřuje Nettrine DBAL o další funkce.
 
-`DoctrineComponentsExtension` registruje `TraitIndexListener` - indexy deklarované na traitech
-fancyadminu (`AuditLogTrait`, `ApiLogTrait`) Doctrine sama ignoruje a bez něj by je
-migrations-diff smazal. Projekt, který extension nemá, dostane listener od `FancyAdminExtension`.
+`DoctrineComponentsExtension` registruje `TraitIndexListener` - indexy a unikátní omezení deklarované
+na traitech fancyadminu (`AuditLogTrait`, `ApiLogTrait`, `ProfileTrait`, `GridColumnSettingTrait`) Doctrine
+sama ignoruje a bez něj by je migrations-diff smazal. Projekt, který extension nemá, dostane listener od `FancyAdminExtension`.
 
 ### common.neon — search (auto-registrace services)
 
