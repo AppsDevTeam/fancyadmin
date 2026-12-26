@@ -399,6 +399,15 @@ $toggleKnob: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' v
     flex: 0 0 auto;
   }
 
+  // V DOM je mazání až za hlavním tlačítkem (Enter odesílá první submit), na obrazovce stojí vlevo
+  .side-panel-actions-toggle {
+    order: -2;
+  }
+
+  .side-panel-actions-secondary {
+    order: -1;
+  }
+
   // Tlačítka drží u pravé hrany i bez přepínače - samotná položka by se jinak
   // postavila doleva; odsazení jen u první z nich, další stojí hned vedle
   .side-panel-actions-submit {

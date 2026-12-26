@@ -370,13 +370,16 @@ onDomReady(() => {
 				toggle.querySelector('.form-check').classList.add('form-switch');
 				actions.append(toggle);
 			}
-			const secondary = wraps.filter((element) => element !== mainWrap && Array.from(element.querySelectorAll('[type="submit"]')).every(isDanger));
-			secondary.forEach((element) => {
-				element.classList.add('side-panel-actions-secondary');
-				actions.append(element);
-			});
+			const isDangerWrap = (element) => (element.matches('[type="submit"]') ? [element] : Array.from(element.querySelectorAll('[type="submit"]'))).every(isDanger);
+			const secondary = wraps.filter((element) => element !== mainWrap && isDangerWrap(element));
 			wraps.filter((element) => !secondary.includes(element)).forEach((element) => {
 				element.classList.add('side-panel-actions-submit');
+				actions.append(element);
+			});
+			// Až za hlavní tlačítko: Enter v poli odešle formulář prvním submitem v DOM a jinak by mazal.
+			// Vlevo ho drží order v _layout.scss.
+			secondary.forEach((element) => {
+				element.classList.add('side-panel-actions-secondary');
 				actions.append(element);
 			});
 

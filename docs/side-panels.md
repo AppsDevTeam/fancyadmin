@@ -40,7 +40,7 @@ public function handleEditCountry(int $id): void
 - Spodní lištu panelu skládá `sidePanel.js` z konce formuláře: všechna tlačítka za posledním polem a přepínač
   `isActive` těsně nad nimi. Hlavní tlačítko (poslední bez `btn-danger` / `btn-outline-danger`) je vpravo, mazání
   a podobné akce s `btn-danger` / `btn-outline-danger` vlevo, takže nezáleží na tom, v jakém pořadí je formulář
-  přidá. Tlačítko mezi poli (načtení souboru, vyhledání) v liště není a zůstává u svých polí.
+  přidá. V DOM je hlavní tlačítko vždy první, Enter v poli proto ukládá a nemaže. Tlačítko mezi poli (načtení souboru, vyhledání) v liště není a zůstává u svých polí.
 
 ## Práva panelu
 
