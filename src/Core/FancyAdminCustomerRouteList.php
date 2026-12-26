@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ADT\FancyAdmin\Core;
 
 use ADT\FancyAdmin\Model\Entities\Account;
+use ADT\FancyAdmin\Model\UrlIdentifier;
 use ADT\Routing\Route;
 use Doctrine\ORM\NoResultException;
 use Nette\Application\BadRequestException;
@@ -20,8 +21,10 @@ class FancyAdminCustomerRouteList extends FancyAdminRouteList
 				[
 					'selectedAccount' => [
 						RouteAlias::FilterIn => function (string $selectedAccount) {
-							// nette vse natvrdo pretypovava na string
-							$selectedAccount = (int) $selectedAccount;
+							$selectedAccount = $this->accountIdFromUrl($selectedAccount);
+							if ($selectedAccount === null) {
+								return null;
+							}
 
 							// Single-tenant účet nevybírá - adresa ho identitě nesmí podstrčit
 							if ($this->administration->isMultiTenant() && $this->securityUser->isLoggedIn()) {
@@ -35,7 +38,9 @@ class FancyAdminCustomerRouteList extends FancyAdminRouteList
 			);
 		}
 
-		return parent::createRoute('<selectedAccount \d+>/' . $mask, $metadata, $flags);
+		$pattern = $this->isAccountIdentifiable() ? UrlIdentifier::PATTERN : '\d+';
+
+		return parent::createRoute('<selectedAccount ' . $pattern . '>/' . $mask, $metadata, $flags);
 	}
 
 	/**

@@ -873,6 +873,40 @@ class RouterFactory
 }
 ```
 
+### Identifikátory v adresách místo id
+
+Id v adrese prozradí počet záznamů a jde z něj uhodnout sousední. Entita, která má být v adrese jinak, řekne, pod kterým
+svým sloupcem - čím ho plnit (číslo zákazníka, slug, název), je na projektu. Entity bez rozhraní, i jednotlivé záznamy
+s prázdným sloupcem, mají v adrese dál id.
+
+```php
+class Account extends BaseEntity implements \ADT\FancyAdmin\Model\Entities\Account, UrlIdentifiable
+{
+	use AccountTrait;
+
+	#[ORM\Column(length: 10, unique: true)]
+	protected string $customerNumber;
+
+	public static function getUrlIdentifierField(): string
+	{
+		return 'customerNumber';
+	}
+
+	public function getCustomerNumber(): string { … }
+}
+```
+
+- **Účet** (`/<účet>/...` i `?selectedAccount=`) převádějí routy: parametr `selectedAccount` je v kódu dál id a odkazy se
+  nemění. Zákaznické routy jsou před backoffice, identifikátor účtu proto nesmí být jméno backoffice presenteru
+  (`/users/5`) - u hodnot, které si volí zákazník, je projekt musí zakázat.
+- **Ostatní entity**: odkaz skládá `UrlIdentifier::of($entity)`, presenter má `actionDetail(string $id)` a entitu hledá
+  `$query->byUrlIdentifier($id)`. Výchozí routy berou v `<id>` jen číslice, pro jiný tvar projekt přidá vlastní:
+
+  ```php
+  $fancyAdminRouter->getCustomerRouteList()->addRoute('apps/<id ' . UrlIdentifier::PATTERN . '>/<action>', ['presenter' => 'Apps']);
+  ```
+- Hodnota jen z písmen, číslic, pomlčky a podtržítka, v databázi unikátní.
+
 ---
 
 > **Výchozí formuláře a gridy.** Stejně jako query: pro továrny z `FancyAdminExtension::DEFAULT_COMPONENTS`

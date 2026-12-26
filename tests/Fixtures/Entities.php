@@ -32,6 +32,7 @@ use ADT\FancyAdmin\Model\Entities\ProfileTrait;
 use ADT\FancyAdmin\Model\Entities\Sso;
 use ADT\FancyAdmin\Model\Entities\SsoTrait;
 use ADT\FancyAdmin\Model\Entities\Traits\HasPasskeys;
+use ADT\FancyAdmin\Model\Entities\UrlIdentifiable;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -63,6 +64,30 @@ final class TestAccount implements Account
 	{
 		$this->id = $id;
 		return $this;
+	}
+}
+
+/** Ucet, ktery je v adrese pod cislem zakaznika (UrlIdentifiable) */
+final class TestNumberedAccount implements Account, UrlIdentifiable
+{
+	use Identifier;
+	use AccountTrait;
+
+	public function __construct(int $id, private ?string $customerNumber)
+	{
+		$this->id = $id;
+		$this->name = 'Account ' . $id;
+		$this->accounts = new ArrayCollection();
+	}
+
+	public static function getUrlIdentifierField(): string
+	{
+		return 'customerNumber';
+	}
+
+	public function getCustomerNumber(): ?string
+	{
+		return $this->customerNumber;
 	}
 }
 

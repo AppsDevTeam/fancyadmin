@@ -10,12 +10,13 @@ use ADT\FancyAdmin\Model\Entities\Account;
 use ADT\FancyAdmin\Model\Queries\AccountQuery;
 use ADT\FancyAdmin\Model\Queries\Factories\AccountQueryFactory;
 use ADT\FancyAdmin\Model\Security\SecurityUser;
+use ADT\FancyAdmin\Model\UrlIdentifier;
 use Doctrine\ORM\NoResultException;
 use Generator;
 use LogicException;
 
 /**
- * Tovarna bez uctu se v testovanych cestach nema k cemu dostat - kdyz se prece jen zavola,
+ * Dotaz tovarny bez uctu nema v testovanych cestach co hledat - kdyz se prece jen spusti,
  * je to chyba. S ucty vraci dotaz, ktery mezi nimi hleda podle id.
  */
 final class TestAccountQueryFactory implements AccountQueryFactory
@@ -28,22 +29,20 @@ final class TestAccountQueryFactory implements AccountQueryFactory
 
 	public function create(): AccountQuery
 	{
-		if ($this->accounts === null) {
-			throw new LogicException('AccountQuery se v tomhle testu nema pouzit.');
-		}
-
 		return new TestAccountQuery($this->accounts);
 	}
 }
 
-/** Dotaz na ucty drzene v pameti - umi jen hledani podle id. */
+/** Dotaz na ucty drzene v pameti - umi jen hledani podle id a identifikatoru z adresy. */
 final class TestAccountQuery implements AccountQuery
 {
 	private mixed $id = null;
 
-	/** @param list<Account> $accounts */
+	private ?string $urlIdentifier = null;
+
+	/** @param list<Account>|null $accounts */
 	public function __construct(
-		private readonly array $accounts,
+		private readonly ?array $accounts,
 	) {
 	}
 
@@ -55,13 +54,24 @@ final class TestAccountQuery implements AccountQuery
 
 	public function fetchOneOrNull(bool $strict = true): ?object
 	{
-		foreach ($this->accounts as $account) {
-			if ($account->getId() === (int) $this->id) {
+		foreach ($this->accounts ?? throw new LogicException('AccountQuery se v tomhle testu nema pouzit.') as $account) {
+			if ($this->urlIdentifier !== null ? UrlIdentifier::of($account) === $this->urlIdentifier : $account->getId() === (int) $this->id) {
 				return $account;
 			}
 		}
 
 		return null;
+	}
+
+	public function getEntityClass(): string
+	{
+		return isset($this->accounts[0]) ? $this->accounts[0]::class : TestAccount::class;
+	}
+
+	public function byUrlIdentifier(string $value): static
+	{
+		$this->urlIdentifier = $value;
+		return $this;
 	}
 
 	public function fetchOne(bool $strict = true): object
@@ -86,12 +96,12 @@ final class TestAccountQuery implements AccountQuery
 
 	public function fetch(?int $limit = null): array
 	{
-		return $this->accounts;
+		return $this->accounts ?? [];
 	}
 
 	public function fetchIterable(): Generator
 	{
-		yield from $this->accounts;
+		yield from $this->accounts ?? [];
 	}
 
 	public function fetchPairs(?string $value = 'name', ?string $key = 'id'): array

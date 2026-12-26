@@ -9,7 +9,9 @@ use ADT\FancyAdmin\Tests\Fixtures\Queries\InvoiceQuery;
 use ADT\FancyAdmin\Tests\Fixtures\Queries\OrderQuery;
 use ADT\FancyAdmin\Tests\Fixtures\TestAccount;
 use ADT\FancyAdmin\Tests\Fixtures\TestApiKey;
+use ADT\FancyAdmin\Tests\Fixtures\TestEntityManager;
 use ADT\FancyAdmin\Tests\Fixtures\TestIdentity;
+use ADT\FancyAdmin\Tests\Fixtures\TestNumberedAccount;
 use ADT\FancyAdmin\Tests\Fixtures\TestSecurityUser;
 use Doctrine\ORM\QueryBuilder;
 use Tester\Assert;
@@ -224,4 +226,33 @@ test('prihlaseny uzivatel se da precist zpatky', function () {
 
 	Assert::same($query, $query->setSecurityUser($securityUser));
 	Assert::same($securityUser, new ReflectionMethod($query, 'getSecurityUser')->invoke($query));
+});
+
+
+test('hledani podle identifikatoru z adresy', function () {
+	$dql = function (string $entityClass, string $value): array {
+		$query = new class($entityClass) extends OrderQuery {
+			public function __construct(private readonly string $testedEntityClass)
+			{
+			}
+
+			public function getEntityClass(): string
+			{
+				return $this->testedEntityClass;
+			}
+		};
+		$query->byUrlIdentifier($value);
+		$qb = new QueryBuilder(new TestEntityManager())->select('e')->from('Entity', 'e');
+		foreach ($query->filter as $filter) {
+			$filter($qb);
+		}
+
+		return [explode(' WHERE ', $qb->getDQL())[1], array_map(fn($parameter) => $parameter->getValue(), $qb->getParameters()->toArray())];
+	};
+
+	Assert::same(['e.customerNumber = :urlIdentifier OR (e.customerNumber IS NULL AND e.id = :urlIdentifierId)', ['6', 6]], $dql(TestNumberedAccount::class, '6'));
+	// vetsi cislo nez INT by databaze odmitla
+	Assert::same(['e.customerNumber = :urlIdentifier', ['4839201746']], $dql(TestNumberedAccount::class, '4839201746'));
+	Assert::same(['e.id = :urlIdentifierId', [6]], $dql(TestAccount::class, '6'));
+	Assert::same(['1 = 0', []], $dql(TestAccount::class, 'firma'));
 });

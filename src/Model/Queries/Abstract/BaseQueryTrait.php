@@ -9,6 +9,7 @@ use ADT\DoctrineComponents\QueryObject\Filters\IsActiveFilter;
 use ADT\DoctrineComponents\QueryObject\Filters\IsActiveFilterTrait;
 use ADT\DoctrineComponents\QueryObject\QueryObjectByMode;
 use ADT\FancyAdmin\Model\Entities\Account;
+use ADT\FancyAdmin\Model\Entities\UrlIdentifiable;
 use ADT\FancyAdmin\Model\Security\SecurityUser;
 use Doctrine\ORM\QueryBuilder;
 
@@ -123,6 +124,32 @@ trait BaseQueryTrait
 		}
 
 		return parent::byId($id);
+	}
+
+	/** Entita podle hodnoty z adresy (UrlIdentifier::of()): sloupec UrlIdentifiable, bez něj nebo s prázdným id */
+	public function byUrlIdentifier(string $value): static
+	{
+		if ($this instanceof IsActiveFilter) {
+			$this->disableIsActiveFilter();
+		}
+
+		$entityClass = $this->getEntityClass();
+		$field = is_a($entityClass, UrlIdentifiable::class, true) ? 'e.' . $entityClass::getUrlIdentifierField() : null;
+		// větší číslo by databáze s INT id odmítla chybou
+		$id = ctype_digit($value) && (int) $value <= 2_147_483_647 ? (int) $value : null;
+
+		return $this->addFilter(function (QueryBuilder $qb) use ($field, $value, $id) {
+			$conditions = [];
+			if ($field !== null) {
+				$conditions[] = "$field = :urlIdentifier";
+				$qb->setParameter('urlIdentifier', $value);
+			}
+			if ($id !== null) {
+				$conditions[] = $field !== null ? "($field IS NULL AND e.id = :urlIdentifierId)" : 'e.id = :urlIdentifierId';
+				$qb->setParameter('urlIdentifierId', $id);
+			}
+			$qb->andWhere($conditions !== [] ? implode(' OR ', $conditions) : '1 = 0');
+		});
 	}
 
 	final protected function addFilter(callable $callback, ?string $name = null): static
