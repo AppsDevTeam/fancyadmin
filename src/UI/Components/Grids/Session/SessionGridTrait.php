@@ -25,7 +25,7 @@ trait SessionGridTrait
 		foreach ($sessions as $session) {
 			/** @var StorageEntity $session */
 			$data[] = [
-				'id' => $session->getId(),
+				'id' => self::getSessionKey($session),
 				'ip' => $session->getIp(),
 				'userAgent' => $this->parseUserAgent($session->getUserAgent()),
 				'createdAt' => $session->getCreatedAt()->format('d.m.Y H:i'),
@@ -63,15 +63,22 @@ trait SessionGridTrait
 			});
 	}
 
-	public function handleInvalidate(int $id): void
+	/** Místo id - pořadové číslo relace by uživateli prozradilo, kolik přihlášení systém celkem má. */
+	private static function getSessionKey(StorageEntity $session): string
 	{
-		// jen relace prihlaseneho uzivatele, ktere grid zobrazuje - id relace je sekvencni cislo
-		// a clearSession() vlastnika neoveruje, takze by kdokoli odhlasil kohokoli
+		// ne platnost, tu pouzivani relace posouva
+		return substr(hash('sha256', $session->getCreatedAt()->format('U.u') . $session->getUserAgent()), 0, 16);
+	}
+
+	public function handleInvalidate(string $id): void
+	{
+		// jen relace prihlaseneho uzivatele, ktere grid zobrazuje - clearSession() vlastnika neoveruje,
+		// takze by kdokoli odhlasil kohokoli
 		$objectId = $this->getSecurityUser()->getIdentity()->getAuthObjectId();
 		foreach ($this->_authenticator->getActiveSessions($objectId) as $session) {
 			/** @var StorageEntity $session */
-			if ($session->getId() === $id) {
-				$this->_authenticator->clearSession($id);
+			if (self::getSessionKey($session) === $id) {
+				$this->_authenticator->clearSession($session->getId());
 				break;
 			}
 		}

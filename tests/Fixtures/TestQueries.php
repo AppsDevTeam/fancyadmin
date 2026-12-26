@@ -81,7 +81,7 @@ abstract class QueryObjectStub
 }
 
 /** Dotaz na entitu Order - nazev tridy urcuje, na jakou entitu se pta. */
-final class OrderQuery extends QueryObjectStub
+class OrderQuery extends QueryObjectStub
 {
 	use BaseQueryTrait;
 
