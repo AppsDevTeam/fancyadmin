@@ -92,6 +92,7 @@ use ADT\FancyAdmin\Model\Push\NullPush;
 use ADT\FancyAdmin\Model\Push\Push;
 use ADT\FancyAdmin\Model\Security\LastLoginSubscriber;
 use ADT\FancyAdmin\Model\Security\Passkey\PasskeyService;
+use ADT\FancyAdmin\Model\Security\PasswordRecovery;
 use ADT\FancyAdmin\Model\Security\ReturnPath;
 use ADT\FancyAdmin\Model\Security\SecretCipher;
 use ADT\FancyAdmin\Model\Security\SecurityUser;
@@ -659,6 +660,9 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		$builder->addDefinition($this->prefix('onetimeTokenSettings'))
 			->setFactory(OnetimeTokenSettings::class, ['fixedValues' => $this->config->onetimeTokens]);
 
+		$builder->addDefinition($this->prefix('passwordRecovery'))
+			->setFactory(PasswordRecovery::class);
+
 		$builder->addDefinition($this->prefix('passkeyService'))
 			->setFactory(PasskeyService::class);
 
@@ -1188,6 +1192,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		$builder = $this->getContainerBuilder();
 
 		$this->registerMailQueue($builder);
+		$this->registerPasswordRecoveryQueue($builder);
 
 		self::removeOverriddenDefaults($builder, [$this->prefix('defaultQuery.'), $this->prefix('defaultComponent.')]);
 		foreach ($this->ambiguousDefaultQueries as $factory => $message) {
@@ -1722,6 +1727,33 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		$queueDefinition->setArguments($arguments);
 
 		$mailerDefinition->addSetup('setBackgroundQueue', [new \Nette\DI\Definitions\Reference($queueName)]);
+	}
+
+	/**
+	 * Zapomenuté heslo přes frontu (README 34). Na rozdíl od registerMailQueue() platí i pro projekt s vlastním
+	 * callbackem sendEmail - jde o hledání účtu, ne o odeslání zprávy.
+	 */
+	private function registerPasswordRecoveryQueue(ContainerBuilder $builder): void
+	{
+		$queueClass = 'ADT\BackgroundQueue\BackgroundQueue';
+		$queueName = $this->config->mailQueue !== false && class_exists($queueClass) ? $builder->getByType($queueClass) : null;
+		$queueDefinition = $queueName !== null ? $builder->getDefinition($queueName) : null;
+		if (!$queueDefinition instanceof \Nette\DI\Definitions\ServiceDefinition) {
+			return;
+		}
+
+		$arguments = $queueDefinition->getFactory()->arguments;
+		$key = array_key_exists('config', $arguments) ? 'config' : 0;
+		$arguments[$key]['callbacks'][PasswordRecovery::QUEUE_CALLBACK] = [
+			'callback' => [new \Nette\DI\Definitions\Reference($this->prefix('passwordRecovery')), 'process'],
+			'queue' => null,
+			'priority' => null,
+			// e-mail zadal kdokoli, po zpracování ho není proč držet
+			'clearParametersOnFinish' => true,
+		];
+		$queueDefinition->setArguments($arguments);
+
+		$builder->getDefinition($this->prefix('passwordRecovery'))->setArgument('queued', true);
 	}
 
 	public function getTranslationResources(): array

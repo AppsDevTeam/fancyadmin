@@ -2,13 +2,11 @@
 
 namespace ADT\FancyAdmin\UI\Components\Forms\LostPassword;
 
-use ADT\DoctrineAuthenticator\OTP\OnetimeToken;
-use ADT\DoctrineAuthenticator\OTP\TooManyTokenAttemptsException;
 use ADT\FancyAdmin\DI\Injects\AuthenticatorInject;
 use ADT\FancyAdmin\DI\Injects\FancyAdminInject;
 use ADT\FancyAdmin\DI\Injects\IdentityQueryFactoryInject;
 use ADT\FancyAdmin\DI\Injects\MailerInject;
-use ADT\FancyAdmin\Model\Entities\Identity;
+use ADT\FancyAdmin\DI\Injects\PasswordRecoveryInject;
 use ADT\FancyAdmin\UI\Components\ControlTrait;
 use ADT\Forms\Form;
 
@@ -19,6 +17,7 @@ trait LostPasswordFormTrait
 	use MailerInject;
 	use AuthenticatorInject;
 	use FancyAdminInject;
+	use PasswordRecoveryInject;
 
 	public function initForm(Form $form): void
 	{
@@ -34,29 +33,13 @@ trait LostPasswordFormTrait
 
 	public function processForm(array $values): never
 	{
-		/** @var Identity $identity */
-		if (!$identity = $this->_authenticator->findIdentity($values['email'], $this->_fancyAdmin->getContext())) {
-			$this->processFormRedirect($values['email']);
-		}
-
-		// Pokud má identita SSO vazbu a Keycloak je zapnutý, pošle reset email přes Keycloak
-		if ($this->_fancyAdmin->isKeycloakEnabled() && $identity->getSso() !== null) {
-			// Deaktivovaná instance vrátí null a uživatel dostane lokální recovery mail jako každý jiný.
-			$keycloak = $this->_fancyAdmin->getKeycloakManager()?->getInstanceForIdentity($identity);
-			if ($keycloak !== null) {
-				$redirectUri = $this->getPresenter()->link('//:Portal:Sign:in');
-				$keycloak->sendPasswordResetEmail($identity, $redirectUri);
-				$this->processFormRedirect($values['email']);
-			}
-		}
-
-		try {
-			$this->_mailer->sendPasswordRecoveryMail($identity, OnetimeToken::PASSWORD_RECOVERY_VALID_FOR);
-		} catch (TooManyTokenAttemptsException) {
-			// Limit tokenů na IP se týká jen existujících účtů - pro neexistující se žádný
-			// token nezakládá. Kdyby se projevil v odpovědi, stačí ho vyčerpat a existenci
-			// účtu pak prozradí rozdíl mezi chybou a potvrzením.
-		}
+		$httpRequest = $this->getPresenter()->getHttpRequest();
+		$this->_passwordRecovery->request(
+			$values['email'],
+			$httpRequest->getRemoteAddress(),
+			$httpRequest->getUrl()->getBaseUrl(),
+			$this->_fancyAdmin->isKeycloakEnabled() ? $this->getPresenter()->link('//:Portal:Sign:in') : null,
+		);
 
 		$this->processFormRedirect($values['email']);
 	}

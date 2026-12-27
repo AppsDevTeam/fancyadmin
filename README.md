@@ -5008,3 +5008,36 @@ Odkaz je jednorázový token na `:Portal:Sign:newPassword` s platností `Onetime
 
 Trvalý zámek žádný není: všechny čítače jsou klouzavá okna a úspěšné přihlášení smaže neúspěšné
 pokusy účtu.
+
+---
+
+## 34. Zapomenuté heslo
+
+Formulář (`LostPasswordFormTrait`) na každý e-mail odpoví stejně: „Pokud u nás máte účet, poslali jsme vám
+e-mail s dalším postupem.“ Co přijde, rozhoduje `PasswordRecovery`:
+
+| Účet | E-mail |
+|---|---|
+| s přístupem do aplikace | odkaz na nové heslo s dobou platnosti (`passwordRecovery.latte`) |
+| bez přístupu (neaktivní, bez role nebo účtu) | vysvětlení bez odkazu (`noAccess.latte`, `sendNoAccessMail()`) |
+| spravovaný Keycloakem | e-mail z Keycloaku |
+| neexistuje | nic |
+
+O přístupu rozhoduje `AuthenticatorTrait::canSignInWithToken()`, tedy stejná kontrola (`isIdentityActive()`
+a `validateIdentity()` projektu) jako po kliknutí na odkaz. Autentizátor bez tohoto traitu pošle odkaz vždy.
+
+**S frontou** (projekt má adt/background-queue a nemá `mailQueue: false`, sekce 32) požadavek účet nehledá, jen
+zařadí úlohu `sendPasswordRecovery` - doba odpovědi tak neprozradí, jestli účet existuje (ASVS 6.3.8). Callback
+registruje rozšíření samo, i projektu s vlastním callbackem `sendEmail`. Úloha nese e-mail, IP, jazyk a adresu
+požadavku; konzumer z nich obnoví jazyk, odkazy (`Mailer::setLinkReferenceUrl()`) a limit tokenů na IP.
+Projekt, který frontu zpracovává jen cronem (bez brokeru), pošle e-mail až po dvou bězích cronu - nejdřív úloha,
+pak samotná zpráva.
+
+**Bez fronty** se e-mail odesílá v požadavku a existující účet jde poznat podle delší odpovědi. Chyba při
+odeslání jde do logu (Tracy), stránka ji neukáže.
+
+Žádostí je nejvýš 5 na e-mail a 20 na IP za 15 minut, počítají se i na neexistující účty. Nad limit formulář
+odpoví stejně, jen se nic neodešle.
+
+Projekt s vlastní implementací `Mailer` bez `MailerTrait` doplní metody `sendNoAccessMail()`
+a `setLinkReferenceUrl()`. Vlastní šablona `passwordRecovery.latte` dostává dobu platnosti v `$validHours`.

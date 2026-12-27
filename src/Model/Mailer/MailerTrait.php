@@ -41,7 +41,7 @@ trait MailerTrait
 		protected readonly TemplateFactory $templateFactory,
 		protected readonly Translator $translator,
 		protected readonly EntityManager $em,
-		protected readonly LinkGenerator $linkGenerator,
+		protected LinkGenerator $linkGenerator,
 		protected readonly FancyAdmin $administration,
 		protected readonly OnetimeTokenService $onetimeTokenService,
 	) {
@@ -53,6 +53,16 @@ trait MailerTrait
 	public function setBackgroundQueue(?BackgroundQueue $backgroundQueue): void
 	{
 		$this->backgroundQueue = $backgroundQueue;
+	}
+
+	private ?LinkGenerator $requestLinkGenerator = null;
+
+	public function setLinkReferenceUrl(?string $url): void
+	{
+		$this->requestLinkGenerator ??= $this->linkGenerator;
+		$this->linkGenerator = $url !== null
+			? $this->requestLinkGenerator->withReferenceUrl($url)
+			: $this->requestLinkGenerator;
 	}
 
 	public function createMessage(): Message
@@ -198,6 +208,7 @@ trait MailerTrait
 				'Nové heslo',
 				[
 					'link' => $this->link(':Portal:Sign:newPassword', ['email' => $identity->getEmail(), 'token' => $token]),
+					'validHours' => $tokenLifetime,
 				]
 			);
 			$message->addTo($identity->getEmail());
@@ -208,6 +219,17 @@ trait MailerTrait
 			$this->em->rollback();
 			throw $e;
 		}
+	}
+
+	/**
+	 * @throws InvalidArgument
+	 * @throws Exception
+	 */
+	public function sendNoAccessMail(Identity $identity): void
+	{
+		$message = $this->createTemplateMessage('noAccess', 'fcadmin.mailer.noAccess.subject');
+		$message->addTo($identity->getEmail());
+		$this->send($message);
 	}
 
 	/**

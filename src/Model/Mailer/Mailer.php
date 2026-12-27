@@ -20,6 +20,15 @@ interface Mailer
 	 */
 	public function sendPasswordRecoveryMail(Identity $identity, int $tokenLifetime, bool $checkLimit = true): void;
 
+	/** Obnova hesla účtu, který se do aplikace nesmí přihlásit - odkaz na nové heslo by nefungoval (README 34) */
+	public function sendNoAccessMail(Identity $identity): void;
+
+	/**
+	 * Adresa, ze které se skládají odkazy v e-mailech - mimo web (konzumer fronty) není z čeho ji zjistit.
+	 * null = zpět adresa aktuálního požadavku.
+	 */
+	public function setLinkReferenceUrl(?string $url): void;
+
 	/**
 	 * Jednorázový kód pro druhý krok přihlášení při vynuceném 2FA (README 19.9).
 	 * Kód generuje implementace v transakci se zápisem tokenu — mail s kódem,
