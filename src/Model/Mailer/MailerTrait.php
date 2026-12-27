@@ -47,7 +47,7 @@ trait MailerTrait
 	) {
 	}
 
-	/** Fronta pro odesílání (FancyAdminExtension, když projekt má adt/background-queue), null = odesílá se hned */
+	/** Nastavuje FancyAdminExtension, null = projekt má vlastní callback sendEmail a frontu si řídí sám */
 	protected ?BackgroundQueue $backgroundQueue = null;
 
 	public function setBackgroundQueue(?BackgroundQueue $backgroundQueue): void

@@ -7,7 +7,6 @@ use ADT\BackgroundQueue\Entity\Enums\ModeEnum;
 use ADT\DoctrineAuthenticator\LoginThrottleStatus;
 use ADT\DoctrineAuthenticator\OTP\OnetimeToken;
 use ADT\DoctrineAuthenticator\OTP\TooManyTokenAttemptsException;
-use ADT\FancyAdmin\DI\FancyAdminExtension;
 use ADT\FancyAdmin\Model\Entities\Identity;
 use ADT\FancyAdmin\Model\Mailer\Mailer;
 use ADT\FancyAdmin\Model\Mailer\MailerTrait;
@@ -23,8 +22,6 @@ use Nette\Application\LinkGenerator;
 use Nette\Application\Routers\Route;
 use Nette\Caching\Storages\MemoryStorage;
 use Nette\DI\Container;
-use Nette\DI\ContainerBuilder;
-use Nette\DI\Definitions\Reference;
 use Nette\Http\UrlScript;
 use Nette\Security\AuthenticationException;
 use Nette\Security\IIdentity;
@@ -188,7 +185,7 @@ final class RecoverySetup
 	public Translator $translator;
 	public PasswordRecovery $recovery;
 
-	public function __construct(public RecoveryAuthenticator $authenticator = new RecoveryAccessAuthenticator(), bool $queued = false)
+	public function __construct(public RecoveryAuthenticator $authenticator = new RecoveryAccessAuthenticator())
 	{
 		$this->translator = new Translator(new LocaleResolver(new Container()), new FallbackResolver(), 'cs');
 		$this->translator->setLocale('cs');
@@ -202,20 +199,25 @@ final class RecoverySetup
 			queue: $this->queue,
 			translator: $this->translator,
 			fancyAdmin: FancyAdminFactory::create(),
-		), new MemoryStorage(), $queued);
+		), new MemoryStorage());
 	}
 
 	public function request(string $email, string $ipAddress = '192.0.2.1'): void
 	{
 		$this->recovery->request($email, $ipAddress, 'https://admin.example.com/');
 	}
+
+	public function process(string $email): void
+	{
+		$this->recovery->process($email, '192.0.2.1', 'https://admin.example.com/', 'cs');
+	}
 }
 
 const RECOVERY_MAIL = 'recovery:novak@example.com:' . OnetimeToken::PASSWORD_RECOVERY_VALID_FOR . ':true';
 
 
-test('s frontou se účet v požadavku vůbec nehledá, úloha je pro každý e-mail stejná', function () {
-	$setup = new RecoverySetup(queued: true);
+test('účet se v požadavku vůbec nehledá, úloha je pro každý e-mail stejná', function () {
+	$setup = new RecoverySetup();
 	$setup->request('novak@example.com');
 	$setup->request('nikdo@example.com');
 
@@ -233,7 +235,7 @@ test('s frontou se účet v požadavku vůbec nehledá, úloha je pro každý e-
 
 
 test('konzumer pošle e-mail s adresou, IP a jazykem požadavku a pak je vrátí', function () {
-	$setup = new RecoverySetup(queued: true);
+	$setup = new RecoverySetup();
 	unset($_SERVER['REMOTE_ADDR']);
 	$setup->recovery->process('novak@example.com', '192.0.2.1', 'https://admin.example.com/', 'sk');
 
@@ -246,7 +248,7 @@ test('konzumer pošle e-mail s adresou, IP a jazykem požadavku a pak je vrátí
 
 
 test('chyba e-mailu v konzumeru projde ven, fronta úlohu zopakuje', function () {
-	$setup = new RecoverySetup(queued: true);
+	$setup = new RecoverySetup();
 	$setup->mailer->failure = new RuntimeException('SMTP nedostupné');
 
 	Assert::exception(fn() => $setup->recovery->process('novak@example.com', '192.0.2.1', 'https://admin.example.com/', 'sk'), RuntimeException::class, 'SMTP nedostupné');
@@ -255,21 +257,13 @@ test('chyba e-mailu v konzumeru projde ven, fronta úlohu zopakuje', function ()
 });
 
 
-test('bez fronty se e-mail pošle hned a jeho chyba požadavek neshodí', function () {
+test('neexistující účet nic nedostane, vyčerpaný limit tokenů není chyba', function () {
 	$setup = new RecoverySetup();
-	$setup->request('novak@example.com');
-	$setup->request('nikdo@example.com');
-	Assert::same([RECOVERY_MAIL], $setup->mailer->sent);
+	$setup->process('nikdo@example.com');
+	$setup->mailer->failure = new TooManyTokenAttemptsException();
+	Assert::noError(fn() => $setup->process('novak@example.com'));
 
-	Tracy\Debugger::setLogger(new class implements Tracy\ILogger {
-		public function log(mixed $value, string $level = self::INFO): void
-		{
-		}
-	});
-	foreach ([new RuntimeException('SMTP nedostupné'), new TooManyTokenAttemptsException()] as $failure) {
-		$setup->mailer->failure = $failure;
-		Assert::noError(fn() => $setup->request('novak@example.com'));
-	}
+	Assert::same([], $setup->mailer->sent);
 });
 
 
@@ -277,7 +271,7 @@ test('účet bez přístupu dostane vysvětlení místo odkazu', function () {
 	$authenticator = new RecoveryAccessAuthenticator();
 	$authenticator->allowed = false;
 	$setup = new RecoverySetup($authenticator);
-	$setup->request('novak@example.com');
+	$setup->process('novak@example.com');
 
 	Assert::same(['noAccess:novak@example.com'], $setup->mailer->sent);
 });
@@ -285,14 +279,14 @@ test('účet bez přístupu dostane vysvětlení místo odkazu', function () {
 
 test('autentizátor bez AuthenticatorTrait posílá odkaz vždy', function () {
 	$setup = new RecoverySetup(new RecoveryAuthenticator());
-	$setup->request('novak@example.com');
+	$setup->process('novak@example.com');
 
 	Assert::same([RECOVERY_MAIL], $setup->mailer->sent);
 });
 
 
 test('limit na e-mail nerozlišuje velikost písmen a platí i pro neexistující účet', function () {
-	$setup = new RecoverySetup(queued: true);
+	$setup = new RecoverySetup();
 	for ($i = 0; $i < PasswordRecovery::MAX_REQUESTS_PER_EMAIL; $i++) {
 		$setup->request('nikdo@example.com', "192.0.2.$i");
 	}
@@ -305,7 +299,7 @@ test('limit na e-mail nerozlišuje velikost písmen a platí i pro neexistujíc�
 
 
 test('limit na IP zastaví vymyšlené adresy, jiná IP pokračuje', function () {
-	$setup = new RecoverySetup(queued: true);
+	$setup = new RecoverySetup();
 	for ($i = 0; $i < PasswordRecovery::MAX_REQUESTS_PER_IP + 5; $i++) {
 		$setup->request("nikdo$i@example.com");
 	}
@@ -361,43 +355,4 @@ test('MailerTrait skládá odkazy z adresy požadavku a umí se vrátit', functi
 	Assert::same('https://admin.example.com/sign/new-password', $mailer->link('Sign:newPassword'));
 	$mailer->setLinkReferenceUrl(null);
 	Assert::same('http://admin.example.com/sign/new-password', $mailer->link('Sign:newPassword'));
-});
-
-
-function registerRecoveryQueue(ContainerBuilder $builder, ?bool $mailQueue = null): void
-{
-	$extension = new FancyAdminExtension();
-	$extension->setCompiler(new Nette\DI\Compiler(), 'fancyadmin');
-	$config = new ReflectionProperty($extension, 'config');
-	$config->setValue($extension, (object) ['mailQueue' => $mailQueue]);
-	$builder->addDefinition('fancyadmin.passwordRecovery')->setFactory(PasswordRecovery::class);
-	new ReflectionMethod($extension, 'registerPasswordRecoveryQueue')->invoke($extension, $builder);
-}
-
-function recoveryQueueBuilder(): ContainerBuilder
-{
-	$builder = new ContainerBuilder();
-	$builder->addDefinition('queue')->setType(BackgroundQueue::class)
-		->setFactory(BackgroundQueue::class, ['config' => ['callbacks' => [Mailer::QUEUE_CALLBACK => ['callback' => 'project']]]]);
-
-	return $builder;
-}
-
-test('rozšíření zaregistruje callback i projektu s vlastním sendEmail', function () {
-	$builder = recoveryQueueBuilder();
-	registerRecoveryQueue($builder);
-
-	$callbacks = $builder->getDefinition('queue')->getFactory()->arguments['config']['callbacks'];
-	Assert::same(['callback' => 'project'], $callbacks[Mailer::QUEUE_CALLBACK]);
-	Assert::equal([new Reference('fancyadmin.passwordRecovery'), 'process'], $callbacks[PasswordRecovery::QUEUE_CALLBACK]['callback']);
-	Assert::true($callbacks[PasswordRecovery::QUEUE_CALLBACK]['clearParametersOnFinish']);
-	Assert::same(['queued' => true], $builder->getDefinition('fancyadmin.passwordRecovery')->getFactory()->arguments);
-});
-
-
-test('bez fronty nebo s mailQueue: false se odesílá v požadavku', function () {
-	foreach ([[new ContainerBuilder(), null], [recoveryQueueBuilder(), false]] as [$builder, $mailQueue]) {
-		registerRecoveryQueue($builder, $mailQueue);
-		Assert::same([], $builder->getDefinition('fancyadmin.passwordRecovery')->getFactory()->arguments);
-	}
 });

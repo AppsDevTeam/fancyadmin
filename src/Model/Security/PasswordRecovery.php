@@ -14,13 +14,10 @@ use Contributte\Translation\Translator;
 use Nette\Caching\Cache;
 use Nette\Caching\Storage;
 use Nette\DI\Container;
-use Throwable;
-use Tracy\Debugger;
-use Tracy\ILogger;
 
 /**
- * Zapomenuté heslo (README 34). Požadavek se od jiného nesmí lišit podle toho, jestli účet existuje, ani
- * dobou odpovědi (ASVS 6.3.8) - s frontou se proto jen zařadí a účet se hledá až v konzumeru.
+ * Zapomenuté heslo (README 34). Požadavek se nesmí lišit podle toho, jestli účet existuje, ani dobou
+ * odpovědi (ASVS 6.3.8) - proto se jen zařadí do fronty a účet se hledá až v konzumeru.
  *
  * Služby se berou z kontejneru až při zpracování: callback drží fronta a mailer frontu, přímá závislost
  * by byla kruhová.
@@ -36,7 +33,6 @@ final readonly class PasswordRecovery
 	public function __construct(
 		private Container $container,
 		private Storage $storage,
-		private bool $queued = false,
 	) {
 	}
 
@@ -50,23 +46,13 @@ final readonly class PasswordRecovery
 			return;
 		}
 
-		if ($this->queued) {
-			$this->container->getByType(BackgroundQueue::class)->publish(self::QUEUE_CALLBACK, [
-				'email' => $email,
-				'ipAddress' => $ipAddress,
-				'referenceUrl' => $referenceUrl,
-				'locale' => $this->container->getByType(Translator::class)->getLocale(),
-				'signInUrl' => $signInUrl,
-			]);
-			return;
-		}
-
-		// Chyba e-mailu vzniká jen u existujícího účtu, v odpovědi by ho prozradila
-		try {
-			$this->send($email, $signInUrl);
-		} catch (Throwable $e) {
-			Debugger::log($e, ILogger::EXCEPTION);
-		}
+		$this->container->getByType(BackgroundQueue::class)->publish(self::QUEUE_CALLBACK, [
+			'email' => $email,
+			'ipAddress' => $ipAddress,
+			'referenceUrl' => $referenceUrl,
+			'locale' => $this->container->getByType(Translator::class)->getLocale(),
+			'signInUrl' => $signInUrl,
+		]);
 	}
 
 	/** Callback fronty: odešle e-mail v jazyce, s doménou a s limitem tokenů původního požadavku. */
