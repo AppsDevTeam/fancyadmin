@@ -7,6 +7,7 @@ use ADT\BackgroundQueue\Entity\Enums\ModeEnum;
 use ADT\FancyAdmin\DI\FancyAdminExtension;
 use ADT\FancyAdmin\Model\Mailer\Mailer;
 use ADT\FancyAdmin\Model\Mailer\MailerTrait;
+use ADT\FancyAdmin\Model\Security\PasswordRecovery;
 use Nette\DI\ContainerBuilder;
 use Nette\DI\Definitions\Reference;
 use Nette\Mail\Message;
@@ -14,8 +15,8 @@ use Nette\Mail\MimePart;
 use Tester\Assert;
 
 /**
- * E-maily přes frontu (README 32): MailerTrait::send() zprávu zařadí, když má frontu, processSend() ji odešle;
- * rozšíření registruje callback jen projektu s frontou a bez vlastního callbacku sendEmail.
+ * E-maily přes frontu (README 32): MailerTrait::send() zprávu zařadí, processSend() ji odešle;
+ * rozšíření registruje callbacky fronty, vlastní callback sendEmail projektu nechá být.
  */
 
 require __DIR__ . '/bootstrap.php';
@@ -68,7 +69,7 @@ function message(): Message
 }
 
 
-test('bez fronty se zpráva odešle hned s From a Reply-To', function () {
+test('mailer bez fronty (projekt s vlastním callbackem) odešle zprávu hned s From a Reply-To', function () {
 	$transport = new RecordingTransport();
 	new QueueMailerHost($transport)->send(message());
 
@@ -105,18 +106,17 @@ function builderWith(array $queueConfig, bool $withQueue = true): ContainerBuild
 	return $builder;
 }
 
-function registerMailQueue(ContainerBuilder $builder, ?bool $mailQueue = null): void
+function registerQueueCallbacks(ContainerBuilder $builder): void
 {
 	$extension = new FancyAdminExtension();
-	$config = new ReflectionProperty($extension, 'config');
-	$config->setValue($extension, (object) ['mailQueue' => $mailQueue]);
-	new ReflectionMethod($extension, 'registerMailQueue')->invoke($extension, $builder);
+	$extension->setCompiler(new Nette\DI\Compiler(), 'fancyadmin');
+	new ReflectionMethod($extension, 'registerQueueCallbacks')->invoke($extension, $builder);
 }
 
 
 test('rozšíření zaregistruje callback, povolené třídy a frontu maileru', function () {
 	$builder = builderWith(['callbacks' => ['processExport' => ['callback' => 'x']], 'allowedParameterClasses' => ['App\Foo']]);
-	registerMailQueue($builder);
+	registerQueueCallbacks($builder);
 
 	$config = $builder->getDefinition('queue')->getFactory()->arguments['config'];
 	Assert::equal([new Reference('mailer'), 'processSend'], $config['callbacks'][Mailer::QUEUE_CALLBACK]['callback']);
@@ -128,24 +128,25 @@ test('rozšíření zaregistruje callback, povolené třídy a frontu maileru', 
 
 test('vlastní callback sendEmail projektu zůstane a mailer frontu nedostane', function () {
 	$builder = builderWith(['callbacks' => [Mailer::QUEUE_CALLBACK => ['callback' => 'project']]]);
-	registerMailQueue($builder);
+	registerQueueCallbacks($builder);
 
 	Assert::same(['callback' => 'project'], $builder->getDefinition('queue')->getFactory()->arguments['config']['callbacks'][Mailer::QUEUE_CALLBACK]);
 	Assert::same([], $builder->getDefinition('mailer')->getSetup());
 });
 
 
-test('bez fronty v projektu se nic neregistruje, mailQueue: true je chyba', function () {
-	$builder = builderWith([], withQueue: false);
-	registerMailQueue($builder);
-	Assert::same([], $builder->getDefinition('mailer')->getSetup());
+test('callback zapomenutého hesla dostane i projekt s vlastním sendEmail', function () {
+	foreach ([[], ['callbacks' => [Mailer::QUEUE_CALLBACK => ['callback' => 'project']]]] as $queueConfig) {
+		$builder = builderWith($queueConfig);
+		registerQueueCallbacks($builder);
 
-	Assert::exception(fn() => registerMailQueue(builderWith([], withQueue: false), true), RuntimeException::class, '%a%mailQueue%a%');
+		$callback = $builder->getDefinition('queue')->getFactory()->arguments['config']['callbacks'][PasswordRecovery::QUEUE_CALLBACK];
+		Assert::equal([new Reference('fancyadmin.passwordRecovery'), 'process'], $callback['callback']);
+		Assert::true($callback['clearParametersOnFinish']);
+	}
 });
 
 
-test('mailQueue: false nechá odesílání hned i s frontou', function () {
-	$builder = builderWith([]);
-	registerMailQueue($builder, false);
-	Assert::same([], $builder->getDefinition('mailer')->getSetup());
+test('projekt bez fronty se nesestaví', function () {
+	Assert::exception(fn() => registerQueueCallbacks(builderWith([], withQueue: false)), RuntimeException::class, '%a%adt/background-queue%a%');
 });

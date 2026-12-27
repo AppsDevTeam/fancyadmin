@@ -30,4 +30,20 @@ trait AuthenticatorTrait
 		}
 	}
 
+	/** Stejná kontrola identity jako v authenticate() s jednorázovým tokenem, bez tokenu. */
+	public function canSignInWithToken(Identity $identity): bool
+	{
+		if (!$this->isIdentityActive($identity)) {
+			return false;
+		}
+
+		try {
+			$this->validateIdentity($identity);
+		} catch (AuthenticationException) {
+			return false;
+		}
+
+		return true;
+	}
+
 }

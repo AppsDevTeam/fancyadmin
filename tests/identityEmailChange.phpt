@@ -52,6 +52,14 @@ final class EmailRecordingMailer implements Mailer
 		$this->passwordRecoveryEmails[] = $identity->getEmail();
 	}
 
+	public function sendNoAccessMail(Identity $identity): void
+	{
+	}
+
+	public function setLinkReferenceUrl(?string $url): void
+	{
+	}
+
 	public function sendTwoFactorCodeMail(Identity $identity, int $tokenLifetimeMinutes, bool $checkLimit = true): void
 	{
 	}

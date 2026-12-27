@@ -408,6 +408,11 @@ mailer:
 
   passwordRecovery:
     text: 'pro nastavení nového hesla do aplikace <strong>%projectName%</strong> klikněte na odkaz níže. <strong>Pokud jste o nové heslo nežádali, e-mail ignorujte.</strong><br><br>'
+    validity: '<br><br>Odkaz platí %validHours% h a použít ho lze jen jednou.<br><br>'
+
+  noAccess:
+    subject: Obnova hesla - účet nemá přístup
+    text: 'požádali jste o nové heslo do aplikace <strong>%projectName%</strong>. Váš účet do ní ale nemá přístup, proto vám odkaz na nové heslo neposíláme. <strong>Pokud přístup potřebujete, obraťte se na správce aplikace.</strong> Pokud jste o nové heslo nežádali, e-mail ignorujte.<br><br>'
 
   accountLocked:
     subject: Přihlášení k účtu je dočasně zablokované
@@ -679,7 +684,7 @@ forms:
       email: E-mail
       submit: Odeslat link pro obnovu
     messages:
-      success: E-mail pro obnovu odeslán
+      success: Pokud u nás máte účet, poslali jsme vám e-mail s dalším postupem.
     errors:
       emailRequired: E-mail je povinný
 

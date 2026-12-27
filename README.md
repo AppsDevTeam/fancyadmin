@@ -14,6 +14,7 @@ Projekt musí mít nainstalováno:
 - `kdyby/autowired ^3.1`
 - `contributte/console ^0.10`
 - MySQL 8.0 nebo PostgreSQL
+- `adt/background-queue ^6.1` se službou `ADT\BackgroundQueue\BackgroundQueue` a zpracováním úloh (sekce 32)
 
 ---
 
@@ -4884,28 +4885,32 @@ nastavuje ještě přes `$fa-font-path`); ikony přidané až v 7 v něm ale nej
 
 ---
 
-## 32. E-maily přes frontu (volitelné)
+## 32. E-maily přes frontu
 
-Když projekt má adt/background-queue (fancyadmin na ní nezávisí), `MailerTrait::send()` zprávu neodešle
-v requestu, ale zařadí do fronty - výpadek nebo pomalost transportu (mailapi) request nezdrží ani neshodí
-a neodeslanou zprávu fronta zkusí znovu. Rozšíření samo:
+Fronta adt/background-queue je povinná: bez služby `ADT\BackgroundQueue\BackgroundQueue` se kontejner
+nesestaví. `MailerTrait::send()` zprávu neodešle v requestu, ale zařadí - výpadek nebo pomalost transportu
+request nezdrží ani neshodí a neodeslanou zprávu fronta zkusí znovu. Rozšíření samo:
 
 - zaregistruje callback fronty `sendEmail` (`Mailer::QUEUE_CALLBACK`) na `processSend()` mailer služby,
   která zprávu odešle hned (From, Reply-To, `singleRecipient`), s `clearParametersOnFinish` - zpráva nese
   odkazy na nastavení hesla a kódy,
-- přidá `Nette\Mail\Message` a `Nette\Mail\MimePart` do `allowedParameterClasses` fronty (adt/background-queue
-  ≥ 6 jiné třídy z parametrů jobu nevyrobí),
-- mailer službě nastaví frontu (`setBackgroundQueue()`).
-
-```neon
-fancyadmin:
-	mailQueue: false   # null (výchozí) = přes frontu, když ji projekt má; false = vždy hned; true = fronta povinná
-```
+- přidá `Nette\Mail\Message` a `Nette\Mail\MimePart` do `allowedParameterClasses` fronty (jiné třídy
+  z parametrů jobu nevyrobí),
+- mailer službě nastaví frontu (`setBackgroundQueue()`),
+- zaregistruje callback `sendPasswordRecovery` zapomenutého hesla (sekce 34).
 
 Projekt, který má callback `sendEmail` v `backgroundQueue.callbacks` sám (vlastní `send()` a `processSend()`
-Maileru), zůstává beze změny - rozšíření pak nic neregistruje. Tabulku fronty zakládá
-`background-queue:update-schema` (adt/make po migracích, `BACKGROUND_QUEUE_SCHEMA`) a zprávy odesílají
-konzumery fronty (recept `background-queue` adt/recipes).
+Maileru), si odesílání řídí dál sám.
+
+Kdo úlohy zpracovává, volí projekt (README adt/background-queue):
+
+| Zpracování | Prodleva | Kdy |
+|---|---|---|
+| konzumer nad databází (`Broker\Dbal`) | hned (PostgreSQL), krátký interval (MySQL) | výchozí volba, žádná další služba |
+| konzumer nad RabbitMQ (`Broker\PhpAmqpLib`) | hned | projekt, který RabbitMQ má nebo má hodně úloh |
+| jen cron `background-queue:process` | až minuta, úloha založená jinou úlohou další běh | bez konzumeru; přihlašovací kódy a obnova hesla na něj čekají |
+
+Cron běží i s konzumerem - vrací do oběhu zaseknuté a ztracené úlohy.
 
 ---
 
@@ -4989,8 +4994,7 @@ Odkaz je jednorázový token na `:Portal:Sign:newPassword` s platností `Onetime
   instance, žádná role s `needsSso`), e-mail dostane.
 - Token se zakládá bez limitu na IP — požadavek, ve kterém k zamčení dojde, je útočníkův.
 - Chyba při odeslání jde do logu (Tracy) a přihlášení neshodí.
-- S frontou (sekce 32) se e-mail odesílá mimo request. Bez ní se posílá v requestu, ve kterém účet
-  zamkl — ten je pak delší, jen jednou na zamčení a jen u existujícího účtu.
+- E-mail se odesílá přes frontu (sekce 32), mimo request, ve kterém se účet zamkl.
 - Projekt s vlastní implementací `Mailer` bez `MailerTrait` metodu `sendAccountLockedMail()` doplní.
   Text e-mailu přepíše vlastní šablonou `accountLocked.latte` v adresáři `templates/` vedle maileru projektu.
 
@@ -5008,3 +5012,31 @@ Odkaz je jednorázový token na `:Portal:Sign:newPassword` s platností `Onetime
 
 Trvalý zámek žádný není: všechny čítače jsou klouzavá okna a úspěšné přihlášení smaže neúspěšné
 pokusy účtu.
+
+---
+
+## 34. Zapomenuté heslo
+
+Formulář (`LostPasswordFormTrait`) na každý e-mail odpoví stejně: „Pokud u nás máte účet, poslali jsme vám
+e-mail s dalším postupem.“ Co přijde, rozhoduje `PasswordRecovery`:
+
+| Účet | E-mail |
+|---|---|
+| s přístupem do aplikace | odkaz na nové heslo s dobou platnosti (`passwordRecovery.latte`) |
+| bez přístupu (neaktivní, bez role nebo účtu) | vysvětlení bez odkazu (`noAccess.latte`, `sendNoAccessMail()`) |
+| spravovaný Keycloakem | e-mail z Keycloaku |
+| neexistuje | nic |
+
+O přístupu rozhoduje `AuthenticatorTrait::canSignInWithToken()`, tedy stejná kontrola (`isIdentityActive()`
+a `validateIdentity()` projektu) jako po kliknutí na odkaz. Autentizátor bez tohoto traitu pošle odkaz vždy.
+
+Požadavek účet nehledá, jen zařadí úlohu `sendPasswordRecovery` - doba odpovědi tak neprozradí, jestli účet
+existuje (ASVS 6.3.8). Úloha nese e-mail, IP, jazyk a adresu požadavku; konzumer z nich obnoví jazyk, odkazy
+(`Mailer::setLinkReferenceUrl()`) a limit tokenů na IP. Projekt, který frontu zpracovává jen cronem, pošle e-mail
+až po dvou bězích - nejdřív úloha, pak samotná zpráva.
+
+Žádostí je nejvýš 5 na e-mail a 20 na IP za 15 minut, počítají se i na neexistující účty. Nad limit formulář
+odpoví stejně, jen se nic neodešle.
+
+Projekt s vlastní implementací `Mailer` bez `MailerTrait` doplní metody `sendNoAccessMail()`
+a `setLinkReferenceUrl()`. Vlastní šablona `passwordRecovery.latte` dostává dobu platnosti v `$validHours`.

@@ -105,6 +105,14 @@ final class QueueMailer implements Mailer
 		}
 	}
 
+	public function sendNoAccessMail(Identity $identity): void
+	{
+	}
+
+	public function setLinkReferenceUrl(?string $url): void
+	{
+	}
+
 	public function sendTwoFactorCodeMail(Identity $identity, int $tokenLifetimeMinutes, bool $checkLimit = true): void
 	{
 	}
