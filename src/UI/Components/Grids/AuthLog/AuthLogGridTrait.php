@@ -7,6 +7,7 @@ namespace ADT\FancyAdmin\UI\Components\Grids\AuthLog;
 use ADT\Datagrid\Component\DataGrid;
 use ADT\DoctrineAuthenticator\AuthLog;
 use ADT\DoctrineAuthenticator\DoctrineAuthenticator;
+use ADT\FancyAdmin\UI\Components\Grids\Traits\DateRangeFilter;
 use ADT\FancyAdmin\UI\Components\Grids\Traits\SearchFilter;
 
 /**
@@ -19,6 +20,7 @@ use ADT\FancyAdmin\UI\Components\Grids\Traits\SearchFilter;
  */
 trait AuthLogGridTrait
 {
+	use DateRangeFilter;
 	use SearchFilter;
 
 	public function initGrid(DataGrid $grid): void
@@ -28,8 +30,10 @@ trait AuthLogGridTrait
 		$grid->setDefaultSort(['createdAt' => 'DESC']);
 
 		// v logu se hleda skoro vzdycky "co se delo v ten a ten den"
-		$grid->addColumnDateTime('createdAt', 'fcadmin.grids.authLog.createdAt')
-			->setFilterDateRange();
+		$this->setDateRangeCondition(
+			$grid->addColumnDateTime('createdAt', 'fcadmin.grids.authLog.createdAt')
+				->setFilterDateRange()
+		);
 
 		$grid->addColumnText('type', 'fcadmin.grids.authLog.type')
 			->setRenderer(function (AuthLog $authLog) {
