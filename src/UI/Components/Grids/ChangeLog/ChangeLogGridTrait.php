@@ -13,6 +13,7 @@ use ADT\DoctrineLoggable\Entity\ChangeLog;
 use ADT\FancyAdmin\Model\Attributes\Label;
 use ADT\FancyAdmin\Model\Entities\Identity;
 use ADT\FancyAdmin\Model\Queries\Factories\ChangeLogQueryFactory;
+use ADT\FancyAdmin\UI\Components\Grids\Traits\DateRangeFilter;
 use ADT\FancyAdmin\UI\Components\Grids\Traits\SearchFilter;
 use Nette\Utils\Html;
 use Nette\Utils\Strings;
@@ -20,6 +21,7 @@ use ReflectionClass;
 
 trait ChangeLogGridTrait
 {
+	use DateRangeFilter;
 	use SearchFilter;
 
 	public function initGrid(DataGrid $grid): void
@@ -29,8 +31,10 @@ trait ChangeLogGridTrait
 		$grid->setDefaultSort(['createdAt' => 'DESC']);
 
 		// v logu se hleda skoro vzdycky "co se delo v ten a ten den"
-		$grid->addColumnDateTime('createdAt', 'fcadmin.grids.changeLog.createdAt')
-			->setFilterDateRange();
+		$this->setDateRangeCondition(
+			$grid->addColumnDateTime('createdAt', 'fcadmin.grids.changeLog.createdAt')
+				->setFilterDateRange()
+		);
 
 		// klíč ne `action`: datagrid dává sloupci třídu `col-<klíč>` a `col-action` patří sloupci s akcemi řádku
 		$grid->addColumnText('changeAction', 'fcadmin.grids.changeLog.action', 'action')
