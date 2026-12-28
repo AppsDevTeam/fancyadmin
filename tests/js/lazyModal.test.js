@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 let naja;
 
 function snippetUpdated(snippet) {
-	naja.snippetHandler.dispatchEvent(new CustomEvent('afterUpdate', { detail: { snippet } }));
+	naja.snippetHandler.dispatchEvent(new CustomEvent('afterUpdate', { detail: { snippet, content: snippet.innerHTML } }));
 }
 
 function openModal(modal) {

@@ -48,7 +48,7 @@ describe('sbalené filtry gridu', () => {
 		document.body.innerHTML = grid(false);
 		const snippet = document.getElementById('snippet-grid-grid');
 		snippet.innerHTML = grid(true);
-		naja.snippetHandler.dispatchEvent(new CustomEvent('afterUpdate', { detail: { snippet } }));
+		naja.snippetHandler.dispatchEvent(new CustomEvent('afterUpdate', { detail: { snippet, content: snippet.innerHTML } }));
 
 		expect(filters().classList.contains('show')).toBe(false);
 	});
