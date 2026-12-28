@@ -115,7 +115,7 @@ describe('otevřená sekce', () => {
 
 		const errors = wrap.querySelector('#snippet-frm-b-errors');
 		errors.textContent = 'Vyplňte předmět';
-		naja.snippetHandler.dispatchEvent(new CustomEvent('afterUpdate', { detail: { snippet: errors } }));
+		naja.snippetHandler.dispatchEvent(new CustomEvent('afterUpdate', { detail: { snippet: errors, content: errors.innerHTML } }));
 
 		expect(openIds(wrap)).toEqual(['b']);
 	});

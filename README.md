@@ -4882,6 +4882,8 @@ nastavuje ještě přes `$fa-font-path`); ikony přidané až v 7 v něm ale nej
   simulují přes `window.fetch`. jsdom nemá layout, takže co závisí na rozměrech (scroll),
   si test emuluje sám. Chování v opravdovém prohlížeči pokrývají akceptační testy projektů
   (např. `AjaxNavigationCest` v adt-dent).
+- **CI**: obojí pouští GitHub Actions (`.github/workflows/tests.yml`) u každého pull requestu a po pushi
+  do `main`, PHP na 8.4 i 8.5.
 
 ---
 
