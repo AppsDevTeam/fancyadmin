@@ -438,6 +438,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 				'enabled' => Expect::bool()->default(false),
 				// místo => [šířka, výška, cover|fit, popisek] v CSS px; náhledy 1× a 2× vzniknou jen pro tyto rozměry
 				'places' => Expect::arrayOf(Expect::array(), Expect::string())->default([]),
+				// šířky variant v px pro srcset s `w` (web určí velikost atributem sizes, API pro jiné weby), [] = bez variant
+				'widths' => Expect::listOf(Expect::int())->default([]),
 				// úložiště náhledů (služba ADT\Files\Storage\Storage), null = %wwwDir%/data/thumbnails s adresou /data/thumbnails
 				'thumbnailStorage' => Expect::mixed()->default(null),
 				// úložiště originálů, null = veřejné úložiště adt/files FileListener (getDataStorage())
@@ -1103,7 +1105,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 			throw new RuntimeException('fancyadmin: images.enabled je zapnuté, ale adt/files nemá úložiště (ADT\\Files\\Storage\\Storage, adt/files >= 7.0). Viz docs/images.md.');
 		}
 		try {
-			new ImagePlaces($images->places);
+			new ImagePlaces($images->places, $images->widths);
 		} catch (\InvalidArgumentException $e) {
 			throw new RuntimeException('fancyadmin: ' . $e->getMessage() . ' Viz docs/images.md.', previous: $e);
 		}
@@ -1119,7 +1121,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		$tempDir = $images->tempDir ?? $builder->parameters['tempDir'] . '/fancyadmin-images';
 
 		$builder->addDefinition($this->prefix('images.places'))
-			->setFactory(ImagePlaces::class, [$images->places]);
+			->setFactory(ImagePlaces::class, [$images->places, $images->widths]);
 
 		$builder->addDefinition($this->prefix('images.upload'))
 			->setFactory(ImageUpload::class, [
@@ -1154,7 +1156,7 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 	}
 
 	/**
-	 * Latte filtry náhledů (thumbnail, thumbnailSrcset, thumbnailFocus) pro všechny šablony projektu - web
+	 * Latte filtry náhledů (thumbnail, thumbnailSrcset, thumbnailFocus, thumbnailWidths) pro všechny šablony projektu - web
 	 * i administraci. Továrnu Latte zaregistruje nette/application, proto až v beforeCompile.
 	 */
 	private function registerImageFilters(ContainerBuilder $builder): void
@@ -1168,7 +1170,8 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		$definition->getResultDefinition()
 			->addSetup('addFilter', ['thumbnail', [$thumbnails, 'url']])
 			->addSetup('addFilter', ['thumbnailSrcset', [$thumbnails, 'srcset']])
-			->addSetup('addFilter', ['thumbnailFocus', [$thumbnails, 'focus']]);
+			->addSetup('addFilter', ['thumbnailFocus', [$thumbnails, 'focus']])
+			->addSetup('addFilter', ['thumbnailWidths', [$thumbnails, 'widthSrcset']]);
 	}
 
 	/**

@@ -7,8 +7,9 @@ namespace ADT\FancyAdmin\Model\Images;
 use InvalidArgumentException;
 
 /**
- * Místa fotek z konfigurace (`fancyadmin.images.places`) a místa administrace. Náhled vznikne jen pro rozměry
- * některého z nich (1× nebo 2×) - adresa náhledu se tak nedá zneužít k výrobě libovolných velikostí.
+ * Místa fotek z konfigurace (`fancyadmin.images.places`), místa administrace a šířky variant pro srcset s `w`
+ * (`fancyadmin.images.widths`). Náhled vznikne jen pro rozměry některého místa (1× nebo 2×) nebo pro některou šířku -
+ * adresa náhledu se tak nedá zneužít k výrobě libovolných velikostí.
  */
 final class ImagePlaces
 {
@@ -27,19 +28,34 @@ final class ImagePlaces
 	/** @var list<int> hustoty pixelů náhledů (srcset 1x a 2x) */
 	public const array DENSITIES = [1, 2];
 
+	/** Varianty šířek jako místo v #[Thumbnails] a ve fancyadmin:images:warm (`--place=widths`) */
+	public const string WIDTHS = 'widths';
+
 	/** @var array<string, ImagePlace> */
 	private array $places = [];
+
+	/** @var list<int> */
+	private array $widths;
 
 
 	/**
 	 * @param array<string, array<int|string, mixed>> $places místo => [šířka, výška, způsob, popisek] (způsob cover|fit,
 	 *        výchozí cover; popisek volitelný)
+	 * @param list<mixed> $widths šířky variant v px pro srcset s `w`
 	 */
-	public function __construct(array $places)
+	public function __construct(array $places, array $widths = [])
 	{
 		foreach ($places + self::DEFAULTS as $name => $place) {
 			$this->places[$name] = self::create((string) $name, $place);
 		}
+		foreach ($widths as $width) {
+			if (!is_int($width) || $width < 1 || $width > 99999) {
+				throw new InvalidArgumentException('Šířky variant: čekám kladná celá čísla v px do 99999 (fancyadmin.images.widths).');
+			}
+		}
+		$widths = array_values(array_unique($widths));
+		sort($widths);
+		$this->widths = $widths;
 	}
 
 
@@ -59,6 +75,13 @@ final class ImagePlaces
 	public function all(): array
 	{
 		return $this->places;
+	}
+
+
+	/** @return list<int> šířky variant vzestupně, prázdné = varianty šířek vypnuté */
+	public function getWidths(): array
+	{
+		return $this->widths;
 	}
 
 
@@ -83,6 +106,9 @@ final class ImagePlaces
 		[$width, $height] = [$place[0] ?? null, $place[1] ?? null];
 		if (!preg_match('~^[A-Za-z][A-Za-z0-9_-]*$~', $name)) {
 			throw new InvalidArgumentException("Místo fotky '$name': název jen z písmen, číslic, _ a - (fancyadmin.images.places).");
+		}
+		if ($name === self::WIDTHS) {
+			throw new InvalidArgumentException("Místo fotky '$name': název patří variantám šířek (fancyadmin.images.widths).");
 		}
 		if (!is_int($width) || !is_int($height) || $width < 1 || $height < 1) {
 			throw new InvalidArgumentException("Místo fotky '$name': čekám [šířka, výška] v kladných celých px (fancyadmin.images.places).");

@@ -67,6 +67,7 @@ test('výchozí konfigurace: fotky vypnuté, rozumné limity', function () {
 	$config = imagesExtension([])[0]->getConfig();
 	Assert::false($config->images->enabled);
 	Assert::same([], $config->images->places);
+	Assert::same([], $config->images->widths);
 	Assert::null($config->images->thumbnailStorage);
 	Assert::same(82, $config->images->quality);
 	Assert::same(4000, $config->images->maxEdge);
@@ -131,7 +132,7 @@ test('filtry Latte, callback fronty a presenter Portal:Thumbnail', function () {
 	callPrivate($extension, 'registerDefaultPresenters');
 
 	$filters = array_map(fn($setup) => $setup->arguments[0], $builder->getDefinition('latte.latteFactory')->getResultDefinition()->getSetup());
-	Assert::same(['thumbnail', 'thumbnailSrcset', 'thumbnailFocus'], $filters);
+	Assert::same(['thumbnail', 'thumbnailSrcset', 'thumbnailFocus', 'thumbnailWidths'], $filters);
 	$callback = $builder->getDefinition('queue')->getFactory()->arguments['config']['callbacks'][Thumbnails::QUEUE_CALLBACK];
 	Assert::equal([new Reference('fancyadmin.images.thumbnails'), 'process'], $callback['callback']);
 	$map = $builder->getDefinition('presenterFactory')->getSetup()[0]->arguments[0];
@@ -145,4 +146,15 @@ test('chybná místa nebo chybějící wwwDir kontejner nesestaví', function ()
 	}
 	Assert::exception(fn() => callPrivate(imagesExtension(['enabled' => true, 'places' => ['team' => [0, 10]]])[0], 'loadImagesConfiguration'), RuntimeException::class, "fancyadmin: Místo fotky 'team'%a%docs/images.md.");
 	Assert::exception(fn() => callPrivate(imagesExtension(['enabled' => true], ['tempDir' => '/t'])[0], 'loadImagesConfiguration'), RuntimeException::class, '%a%chybí parametr wwwDir%a%');
+	Assert::exception(fn() => callPrivate(imagesExtension(['enabled' => true, 'widths' => [800, 0]])[0], 'loadImagesConfiguration'), RuntimeException::class, "fancyadmin: Šířky variant%a%docs/images.md.");
+});
+
+
+test('šířky variant z konfigurace dostane registr míst', function () {
+	if (!extension_loaded('imagick')) {
+		Tester\Environment::skip('images.enabled vyžaduje imagick');
+	}
+	[$extension, $builder] = imagesExtension(['enabled' => true, 'widths' => [800, 480]]);
+	callPrivate($extension, 'loadImagesConfiguration');
+	Assert::same([[], [800, 480]], $builder->getDefinition('fancyadmin.images.places')->getFactory()->arguments);
 });
