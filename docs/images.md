@@ -7,8 +7,8 @@ rozlišením). Bez zapnutí modul nic nezaregistruje a projekt se nezmění.
 | Část | Co dělá |
 |---|---|
 | `Model\Images\ImageUpload` | nahraná fotka: HEIC na JPEG, delší strana nad `maxEdge` se zmenší, orientace z EXIF se otočí do pixelů, jinak beze změny; i obrázky z editoru HugeRte |
-| `Model\Images\Thumbnails` | adresa náhledu (filtry `thumbnail`, `thumbnailSrcset`, `thumbnailFocus`), výroba, mazání |
-| `Model\Images\ImagePlaces` | místa z konfigurace (+ `preview` a `focus` pro administraci) |
+| `Model\Images\Thumbnails` | adresa náhledu (filtry `thumbnail`, `thumbnailSrcset`, `thumbnailFocus`, `thumbnailWidths`), varianty šířek, rozměry fotky, výroba, mazání |
+| `Model\Images\ImagePlaces` | místa z konfigurace (+ `preview` a `focus` pro administraci) a šířky variant |
 | `#[Thumbnails]` | u vlastnosti entity: pro která místa náhledy vyrobit po uložení a hromadně |
 | `FileImageFocusTrait` | bod ořezu na souborové entitě (sloupce `focus_x`, `focus_y`) |
 | `UI\Components\Forms\Image\ImageFieldsTrait` | pole fotky ve formuláři: nahrání, náhled, odebrání, výběr bodu ořezu |
@@ -45,6 +45,7 @@ fancyadmin:
 			profile: [550, 300, cover, 'Medailonek']  # popisek se ukáže u náhledu ořezu
 			logo: [145, 65, fit]                     # fit: vejde se celé
 		# volitelné:
+		widths: [480, 800, 1200, 1600, 2560]  # varianty šířek pro srcset s `w` (API, sizes), výchozí [] = bez nich
 		thumbnailStorage: null    # služba ADT\Files\Storage\Storage, null = %wwwDir%/data/thumbnails (/data/thumbnails)
 		originalStorage: null     # null = veřejné úložiště adt/files FileListener
 		quality: 82               # WebP
@@ -147,6 +148,36 @@ souboru, který se archivoval nebo zneveřejnil později, smaže `fancyadmin:ima
 Stránka s CSP `style-src` bez `'unsafe-inline'` atribut `style` zahodí: hodnotu `Thumbnails::objectPosition()`
 („30% 70%“) dát do data atributu a nastavit přes CSSOM (`el.style.objectPosition`) - tak to dělá administrace.
 
+## Varianty šířek (srcset s `w`, API)
+
+Místo pevného rozměru určí velikost zobrazení web atributem `sizes` - typicky jiný web, kterému administrace posílá
+obsah přes API. Fotka má varianty v šířkách z `widths`: každou užší, než je fotka, a k nim fotku v plné šířce (nejvýš
+nejširší varianta). Výška podle poměru stran, nic se nezvětšuje, bez ořezu. Originál WebP v plné šířce se použije, jak
+je (nová WebP by byla často větší). SVG, GIF (animace) a PDF varianty nemají.
+
+```php
+// API: adresy pro jiný web, rozměry pro atributy width a height
+[$width, $height] = $thumbnails->dimensions($file) ?? [null, null];
+$srcset = $thumbnails->widthSrcset($file, 'https://admin.example.com');   // „https://…_480w_jpg.webp 480w, …“, null = bez variant
+$variants = $thumbnails->widthVariants($file);                           // [480 => '/data/thumbnails/…_480w_jpg.webp', …]
+```
+
+```latte
+<img src={$file->getUrl()} srcset={$file|thumbnailWidths} sizes="(min-width: 992px) 50vw, 100vw" alt="">
+```
+
+- Adresy vrací hned, varianta vznikne při prvním požadavku (presenter `Portal:Thumbnail`, stejná routa jako náhledy
+  míst), po uložení (místo `widths` v `#[Thumbnails]`) nebo `fancyadmin:images:warm --place=widths`.
+- `dimensions()` vrací rozměry po otočení z EXIF, u SVG z `viewBox`. Měří se jednou (bez dekódování fotky) a drží
+  v cache aplikace (`Nette\Caching\Storage`) podle jména souboru; soubor, který nejde přečíst, se zkusí znovu za hodinu.
+- Jména: `<originál>_<šířka>w_<přípona>.webp`, fotka v plné šířce `<originál>_full_<přípona>.webp`. Vzniknou jen šířky
+  z konfigurace; po jejich změně staré uklidí `fancyadmin:images:cleanup --exec`.
+
+```php
+#[Thumbnails(['card', ImagePlaces::WIDTHS])]   // náhled místa card a varianty šířek hned po uložení
+protected ?File $image = null;
+```
+
 ## Formulář
 
 ```php
@@ -201,9 +232,9 @@ HEIC editor nepřijímá.
 ## Příkazy
 
 - `fancyadmin:images:warm [--place=…] [--dry-run]` - náhledy všech fotek ve vlastnostech s `#[Thumbnails]`, hotové
-  přeskočí. Po nasazení nových rozměrů míst nebo po jednorázovém importu fotek.
-- `fancyadmin:images:cleanup [--exec] [--min-age=86400]` - smaže náhledy bez originálu a náhledy rozměrů, které už
-  žádné místo nemá. Bez `--exec` jen vypíše, soubory s jiným jménem než náhled nechá.
+  přeskočí (`--place=widths` = varianty šířek). Po nasazení nových rozměrů míst nebo po jednorázovém importu fotek.
+- `fancyadmin:images:cleanup [--exec] [--min-age=86400]` - smaže náhledy bez originálu a náhledy rozměrů nebo šířek,
+  které už konfigurace nemá. Bez `--exec` jen vypíše, soubory s jiným jménem než náhled nechá.
 
 ## Přechod z vlastního řešení projektu
 

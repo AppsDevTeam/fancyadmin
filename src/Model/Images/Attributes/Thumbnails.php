@@ -14,6 +14,7 @@ use Attribute;
  *     #[Thumbnails(['team', 'profile'])]
  *     protected ?File $photo = null;
  *
+ * Místo ImagePlaces::WIDTHS ('widths') = varianty šířek (images.widths) pro srcset s `w` (API).
  * async: náhledy po uložení vyrobí fronta (galerie s mnoha fotkami), formulář na ně nečeká.
  */
 #[Attribute(Attribute::TARGET_PROPERTY)]

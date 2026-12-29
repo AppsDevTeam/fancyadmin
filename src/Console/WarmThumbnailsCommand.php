@@ -7,6 +7,7 @@ namespace ADT\FancyAdmin\Console;
 use ADT\DoctrineComponents\EntityManager;
 use ADT\FancyAdmin\Model\Entities\File;
 use ADT\FancyAdmin\Model\Images\Attributes\Thumbnails as ThumbnailsAttribute;
+use ADT\FancyAdmin\Model\Images\ImagePlaces;
 use ADT\FancyAdmin\Model\Images\Thumbnails;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use ReflectionClass;
@@ -37,7 +38,7 @@ class WarmThumbnailsCommand extends Command
 
 	protected function configure(): void
 	{
-		$this->addOption('place', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Jen tato místa (fancyadmin.images.places)');
+		$this->addOption('place', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Jen tato místa (fancyadmin.images.places, varianty šířek: ' . ImagePlaces::WIDTHS . ')');
 		$this->addOption('dry-run', null, InputOption::VALUE_NONE, 'Jen vypíše, které vlastnosti a kolik fotek projde');
 	}
 
@@ -48,7 +49,9 @@ class WarmThumbnailsCommand extends Command
 		/** @var list<string> $only */
 		$only = $input->getOption('place');
 		foreach ($only as $place) {
-			$this->thumbnails->getPlaces()->get($place);
+			if ($place !== ImagePlaces::WIDTHS) {
+				$this->thumbnails->getPlaces()->get($place);
+			}
 		}
 
 		$targets = self::targets($this->em);

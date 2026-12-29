@@ -12,6 +12,8 @@ use ADT\Files\Storage\Storage;
 use Imagick;
 use ImagickException;
 use LogicException;
+use Nette\Caching\Cache;
+use Nette\Caching\Storage as CacheStorage;
 use Nette\DI\Container;
 use Nette\Utils\FileSystem;
 use Throwable;
@@ -31,6 +33,9 @@ use Tracy\ILogger;
  * Náhled se jen zmenšuje (nikdy nezvětšuje ani neořezává) a má stejný poměr stran jako originál, ořez a bod ořezu dělá
  * CSS. Otočení z EXIF se použije i u fotek uložených beze změny. Soukromé a archivované soubory náhledy nemají (byly by
  * veřejné) - adresa vede na originál jako bez modulu.
+ *
+ * Varianty šířek (images.widths) jsou pro srcset s `w` a atribut sizes, kde velikost zobrazení určuje web (API pro
+ * jiné weby): fotka zmenšená na šířku z konfigurace, výška podle poměru stran, a fotka v plné šířce.
  */
 final class Thumbnails
 {
@@ -40,8 +45,17 @@ final class Thumbnails
 	/** Přípony originálů, ze kterých vzniká náhled; ostatní (SVG, PDF) web ukazuje jako originál */
 	public const array SOURCE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif'];
 
-	/** <jméno originálu bez přípony>_<šířka>x<výška>_<způsob>_<přípona originálu>.webp */
-	private const string NAME = '~^(?<original>[A-Za-z0-9_][A-Za-z0-9_./-]*)_(?<width>[1-9]\d{0,4})x(?<height>[1-9]\d{0,4})_(?<mode>cover|fit)_(?<extension>[A-Za-z0-9]+)\.webp$~D';
+	/**
+	 * <jméno originálu bez přípony>_<šířka>x<výška>_<způsob>_<přípona originálu>.webp (místo),
+	 * <…>_<šířka>w_<přípona>.webp (varianta šířky), <…>_full_<přípona>.webp (fotka v plné šířce)
+	 */
+	private const string NAME = '~^(?<original>[A-Za-z0-9_][A-Za-z0-9_./-]*)_(?:(?<width>[1-9]\d{0,4})x(?<height>[1-9]\d{0,4})_(?<mode>cover|fit)|(?<variant>[1-9]\d{0,4})w|(?<full>full))_(?<extension>[A-Za-z0-9]+)\.webp$~D';
+
+	/** Originály s variantami šířek - GIF ne, web by přišel o animaci */
+	private const array WIDTH_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'];
+
+	/** Orientace EXIF, u kterých otočení prohodí šířku s výškou */
+	private const array ROTATED = [Imagick::ORIENTATION_LEFTTOP, Imagick::ORIENTATION_RIGHTTOP, Imagick::ORIENTATION_RIGHTBOTTOM, Imagick::ORIENTATION_LEFTBOTTOM];
 
 	/** Paměť ImageMagicku na jeden náhled, zbytek na disk do tempDir */
 	private const int MEMORY = 256 * 1024 * 1024;
@@ -54,6 +68,11 @@ final class Thumbnails
 	/** @var list<array{File, list<string>, bool}> náhledy k výrobě po flush */
 	private array $scheduled = [];
 
+	private ?Cache $dimensionsCache;
+
+	/** @var array<string, array{int, int}|null> rozměry fotek v rámci požadavku */
+	private array $dimensions = [];
+
 
 	public function __construct(
 		private readonly ImagePlaces $places,
@@ -64,7 +83,9 @@ final class Thumbnails
 		private readonly EntityManager $em,
 		// fronta až při použití: služby fronty můžou záviset na službách, které chtějí náhledy (filtry v šablonách e-mailů)
 		private readonly Container $container,
+		?CacheStorage $cacheStorage = null,
 	) {
+		$this->dimensionsCache = $cacheStorage !== null ? new Cache($cacheStorage, 'ADT.FancyAdmin.ImageDimensions') : null;
 		// náhledy uvnitř úložiště originálů: adresa náhledu náhledu by byla platná a dala by se zanořovat donekonečna
 		$originals = rtrim($originalStorage->getPath(''), '/') . '/';
 		if (str_starts_with(rtrim($thumbnailStorage->getPath(''), '/') . '/', $originals)) {
@@ -97,6 +118,68 @@ final class Thumbnails
 			return null;
 		}
 		return implode(', ', array_map(fn(int $density) => $this->url($file, $place, $density) . ' ' . $density . 'x', ImagePlaces::DENSITIES));
+	}
+
+
+	/**
+	 * Varianty šířek fotky [šířka v px => adresa] (images.widths): šířky menší než fotka a fotka v plné šířce, nejvýš
+	 * nejširší varianta - nic se nezvětšuje. Originál WebP v plné šířce se nepřevádí, nová WebP by byla často větší.
+	 * Prázdné bez images.widths, u SVG, GIF, PDF, soukromého souboru a fotky, kterou nejde přečíst.
+	 *
+	 * @return array<int, string>
+	 */
+	public function widthVariants(?File $file): array
+	{
+		if ($file === null) {
+			return [];
+		}
+		$variants = [];
+		foreach ($this->widthPlan($file) as $width => $name) {
+			$url = $name !== null ? $this->thumbnailStorage->getUrl($name) : null;
+			$variants[$width] = $url ?? $file->getUrl();
+		}
+		return $variants;
+	}
+
+
+	/**
+	 * Latte filtr thumbnailWidths: „<adresa> 480w, <adresa> 800w, …“ pro atribut srcset s sizes; null = bez srcset.
+	 * $baseUrl = začátek adres pro jiné weby (API), adresy úložiště bývají bez hostu.
+	 */
+	public function widthSrcset(?File $file, string $baseUrl = ''): ?string
+	{
+		$parts = [];
+		foreach ($this->widthVariants($file) as $width => $url) {
+			$parts[] = $baseUrl . $url . ' ' . $width . 'w';
+		}
+		return $parts ? implode(', ', $parts) : null;
+	}
+
+
+	/**
+	 * Rozměry fotky v px po otočení z EXIF ([šířka, výška]), SVG z viewBox, jinak z width a height; null = soubor
+	 * nejde přečíst nebo to není obrázek. Pro atributy width a height u <img> (prohlížeč zná poměr stran předem) a pro
+	 * varianty šířek. Měří se jednou (ping bez dekódování, u SVG začátek souboru) a drží v cache podle jména souboru -
+	 * obsah uloženého souboru adt/files nemění, nový obsah je nový soubor. Nečitelný soubor se zkusí znovu za hodinu.
+	 *
+	 * @return array{int, int}|null
+	 */
+	public function dimensions(?File $file): ?array
+	{
+		$filename = $file?->getFilename() ?? '';
+		if ($filename === '') {
+			return null;
+		}
+		if (array_key_exists($filename, $this->dimensions)) {
+			return $this->dimensions[$filename];
+		}
+		$size = $this->dimensionsCache?->load($filename);
+		if (!is_array($size) && $size !== false) {
+			$size = $this->measure($filename) ?? false;
+			$this->dimensionsCache?->save($filename, $size, $size === false ? [Cache::Expire => '1 hour'] : []);
+		}
+		/** @var array{int, int}|false $size */
+		return $this->dimensions[$filename] = $size !== false ? $size : null;
 	}
 
 
@@ -135,22 +218,36 @@ final class Thumbnails
 
 
 	/**
-	 * Rozbor jména náhledu (adresa z url()).
+	 * Rozbor jména náhledu (adresa z url() nebo widthVariants()). Varianta šířky má výšku null (podle poměru stran),
+	 * fotka v plné šířce šířku nejširší varianty (víc se nezmenší).
 	 *
-	 * @return array{original: string, width: int, height: int, mode: ImageMode}|null null = není to náhled některého místa
+	 * @return array{original: string, width: int, height: ?int, mode: ImageMode}|null null = není to náhled některého
+	 *         místa ani šířky
 	 */
 	public function parse(string $thumbnail): ?array
 	{
-		if (!preg_match(self::NAME, $thumbnail, $m) || str_contains($thumbnail, '..') || str_contains($thumbnail, '/.')
-			|| !in_array(strtolower($m['extension']), self::SOURCE_EXTENSIONS, true)
+		if (!preg_match(self::NAME, $thumbnail, $m, PREG_UNMATCHED_AS_NULL) || str_contains($thumbnail, '..') || str_contains($thumbnail, '/.')
+			|| !in_array(strtolower((string) $m['extension']), self::SOURCE_EXTENSIONS, true)
 		) {
 			return null;
 		}
-		$mode = ImageMode::from($m['mode']);
-		if (!$this->places->matches((int) $m['width'], (int) $m['height'], $mode)) {
+		$original = $m['original'] . '.' . $m['extension'];
+		$widths = $this->places->getWidths();
+		if ($m['mode'] !== null) {
+			$mode = ImageMode::from($m['mode']);
+			return $this->places->matches((int) $m['width'], (int) $m['height'], $mode)
+				? ['original' => $original, 'width' => (int) $m['width'], 'height' => (int) $m['height'], 'mode' => $mode]
+				: null;
+		}
+		if (!in_array(strtolower((string) $m['extension']), self::WIDTH_EXTENSIONS, true)) {
 			return null;
 		}
-		return ['original' => $m['original'] . '.' . $m['extension'], 'width' => (int) $m['width'], 'height' => (int) $m['height'], 'mode' => $mode];
+		if ($m['variant'] !== null) {
+			return in_array((int) $m['variant'], $widths, true)
+				? ['original' => $original, 'width' => (int) $m['variant'], 'height' => null, 'mode' => ImageMode::Fit]
+				: null;
+		}
+		return $widths !== [] ? ['original' => $original, 'width' => max($widths), 'height' => null, 'mode' => ImageMode::Fit] : null;
 	}
 
 
@@ -202,6 +299,10 @@ final class Thumbnails
 	public function warm(File $file, array $places): void
 	{
 		foreach (array_unique($places) as $placeName) {
+			if ($placeName === ImagePlaces::WIDTHS) {
+				$this->warmWidths($file);
+				continue;
+			}
 			foreach (ImagePlaces::DENSITIES as $density) {
 				$name = null;
 				try {
@@ -268,22 +369,29 @@ final class Thumbnails
 	}
 
 
-	/** Smaže náhledy souboru pro všechna místa z konfigurace (ThumbnailListener po smazání souboru) */
+	/** Smaže náhledy souboru pro všechna místa a šířky z konfigurace (ThumbnailListener po smazání souboru) */
 	public function deleteFor(string $filename): void
 	{
+		$names = [];
 		foreach ($this->places->all() as $place) {
 			foreach (ImagePlaces::DENSITIES as $density) {
-				$name = $this->nameFor($filename, $place, $density);
-				if ($name === null) {
-					return;
-				}
-				try {
-					$this->thumbnailStorage->delete($name);
-				} catch (Throwable $e) {
-					Debugger::log('Náhled ' . $name . ' se nepodařilo smazat: ' . $e->getMessage(), ILogger::WARNING);
-				}
+				$names[] = $this->nameFor($filename, $place, $density);
 			}
 		}
+		if ($this->places->getWidths() !== []) {
+			foreach ([...$this->places->getWidths(), null] as $width) {
+				$names[] = $this->widthName($filename, $width);
+			}
+		}
+		foreach (array_filter($names) as $name) {
+			try {
+				$this->thumbnailStorage->delete($name);
+			} catch (Throwable $e) {
+				Debugger::log('Náhled ' . $name . ' se nepodařilo smazat: ' . $e->getMessage(), ILogger::WARNING);
+			}
+		}
+		unset($this->dimensions[$filename]);
+		$this->dimensionsCache?->remove($filename);
 	}
 
 
@@ -315,6 +423,67 @@ final class Thumbnails
 	}
 
 
+	/**
+	 * Varianty šířek fotky [šířka => jméno náhledu, null = originál], viz widthVariants().
+	 *
+	 * @return array<int, string|null>
+	 */
+	private function widthPlan(File $file): array
+	{
+		$widths = $this->places->getWidths();
+		if ($widths === [] || $file->getIsPrivate() || $file->getIsArchived() || $this->widthName($file->getFilename(), null) === null) {
+			return [];
+		}
+		$size = $this->dimensions($file);
+		if ($size === null) {
+			return [];
+		}
+		$plan = [];
+		foreach ($widths as $width) {
+			if ($width < $size[0]) {
+				$plan[$width] = $this->widthName($file->getFilename(), $width);
+			}
+		}
+		if ($size[0] <= max($widths)) {
+			$plan[$size[0]] = strtolower(pathinfo($file->getFilename(), PATHINFO_EXTENSION)) === 'webp' ? null : $this->widthName($file->getFilename(), null);
+		}
+		return $plan;
+	}
+
+
+	/** Varianty šířek fotky, které ještě nejsou (warm s místem ImagePlaces::WIDTHS) */
+	private function warmWidths(File $file): void
+	{
+		try {
+			$plan = $this->widthPlan($file);
+		} catch (Throwable $e) {
+			Debugger::log('Varianty šířek ' . $file->getFilename() . ' se nepodařilo naplánovat: ' . $e->getMessage(), ILogger::WARNING);
+			return;
+		}
+		foreach (array_filter($plan) as $name) {
+			try {
+				$parsed = $this->parse($name);
+				if ($parsed !== null && !$this->exists($name)) {
+					$this->generate($parsed['original'], $name, $parsed['width'], $parsed['height'], $parsed['mode']);
+				}
+			} catch (Throwable $e) {
+				Debugger::log('Náhled ' . $name . ' se nepodařilo vytvořit: ' . $e->getMessage(), ILogger::WARNING);
+			}
+		}
+	}
+
+
+	/** Jméno varianty šířky, null šířka = fotka v plné šířce; null = z tohoto souboru varianty nevznikají */
+	private function widthName(string $filename, ?int $width): ?string
+	{
+		$extension = pathinfo($filename, PATHINFO_EXTENSION);
+		if ($filename === '' || !in_array(strtolower($extension), self::WIDTH_EXTENSIONS, true)) {
+			return null;
+		}
+		return substr($filename, 0, -strlen($extension) - 1) . '_' . ($width !== null ? $width . 'w' : 'full') . '_' . $extension . '.webp';
+	}
+
+
 	private function nameFor(string $filename, ImagePlace $place, int $density): ?string
 	{
 		$extension = pathinfo($filename, PATHINFO_EXTENSION);
@@ -326,8 +495,11 @@ final class Thumbnails
 	}
 
 
-	/** @throws ImagickException */
-	private function generate(string $original, string $thumbnail, int $width, int $height, ImageMode $mode): void
+	/**
+	 * @param ?int $height null = jen šířka, výška podle poměru stran (varianta šířky)
+	 * @throws ImagickException
+	 */
+	private function generate(string $original, string $thumbnail, int $width, ?int $height, ImageMode $mode): void
 	{
 		ImagickLimits::apply($this->tempDir, self::MEMORY, self::TEMP_DISK);
 		$target = $this->tempDir . '/' . bin2hex(random_bytes(8)) . '.webp';
@@ -373,9 +545,17 @@ final class Thumbnails
 
 
 	/** Zmenšení fotky na náhled: cover pokryje místo, fit se do něj vejde; nad 1 = fotka je menší než místo */
-	private static function ratio(Imagick $image, int $width, int $height, ImageMode $mode): float
+	private static function ratio(Imagick $image, int $width, ?int $height, ImageMode $mode): float
 	{
-		[$sourceWidth, $sourceHeight] = [$image->getImageWidth(), $image->getImageHeight()];
+		return self::scale($image->getImageWidth(), $image->getImageHeight(), $width, $height, $mode);
+	}
+
+
+	private static function scale(int $sourceWidth, int $sourceHeight, int $width, ?int $height, ImageMode $mode): float
+	{
+		if ($height === null) {
+			return $width / $sourceWidth;
+		}
 		return $mode === ImageMode::Cover
 			? max($width / $sourceWidth, $height / $sourceHeight)
 			: min($width / $sourceWidth, $height / $sourceHeight);
@@ -388,7 +568,7 @@ final class Thumbnails
 	 * (aspoň v obou rozměrech, nebo v jednom), u celé fotky vyjde obojí stejně. Kdyby i tak dekódoval menší, generate()
 	 * fotku přečte celou.
 	 */
-	private static function decodeSize(string $source, int $width, int $height, ImageMode $mode): ?string
+	private static function decodeSize(string $source, int $width, ?int $height, ImageMode $mode): ?string
 	{
 		$ping = new Imagick();
 		try {
@@ -397,17 +577,85 @@ final class Thumbnails
 				return null;
 			}
 			[$sourceWidth, $sourceHeight] = [$ping->getImageWidth(), $ping->getImageHeight()];
-			$rotated = in_array($ping->getImageOrientation(), [Imagick::ORIENTATION_LEFTTOP, Imagick::ORIENTATION_RIGHTTOP, Imagick::ORIENTATION_RIGHTBOTTOM, Imagick::ORIENTATION_LEFTBOTTOM], true);
+			$rotated = in_array($ping->getImageOrientation(), self::ROTATED, true);
 		} catch (ImagickException) {
 			return null;
 		} finally {
 			$ping->clear();
 		}
-		[$orientedWidth, $orientedHeight] = $rotated ? [$sourceHeight, $sourceWidth] : [$sourceWidth, $sourceHeight];
-		$ratio = $mode === ImageMode::Cover
-			? max($width / $orientedWidth, $height / $orientedHeight)
-			: min($width / $orientedWidth, $height / $orientedHeight);
+		$ratio = $rotated
+			? self::scale($sourceHeight, $sourceWidth, $width, $height, $mode)
+			: self::scale($sourceWidth, $sourceHeight, $width, $height, $mode);
 		return $ratio < 1 ? (int) ceil($sourceWidth * $ratio) . 'x' . (int) ceil($sourceHeight * $ratio) : null;
+	}
+
+
+	/**
+	 * Rozměry souboru v úložišti originálů, viz dimensions().
+	 *
+	 * @return array{int, int}|null
+	 */
+	private function measure(string $filename): ?array
+	{
+		$extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+		try {
+			if ($this->originalStorage->getSize($filename) === null) {
+				return null;
+			}
+			if ($extension === 'svg') {
+				$stream = $this->originalStorage->read($filename);
+				try {
+					return self::svgSize((string) stream_get_contents($stream, 8192));
+				} finally {
+					fclose($stream);
+				}
+			}
+			if (!in_array($extension, self::SOURCE_EXTENSIONS, true)) {
+				return null;
+			}
+			FileSystem::createDir($this->tempDir);
+			$path = $this->originalStorage->getPath($filename);
+			$copy = str_contains($path, '://') ? $this->download($filename) : null;
+			$ping = new Imagick();
+			try {
+				$ping->pingImage(ImagickImage::source($copy ?? $path, $extension));
+				[$width, $height] = [$ping->getImageWidth(), $ping->getImageHeight()];
+				$rotated = in_array($ping->getImageOrientation(), self::ROTATED, true);
+			} finally {
+				$ping->clear();
+				if ($copy !== null) {
+					@unlink($copy);
+				}
+			}
+			return $width > 0 && $height > 0 ? ($rotated ? [$height, $width] : [$width, $height]) : null;
+		} catch (Throwable) {
+			return null;
+		}
+	}
+
+
+	/**
+	 * Rozměry SVG z viewBox kořenového <svg>, jinak z jeho width a height (bez jednotek nebo v px).
+	 *
+	 * @return array{int, int}|null
+	 */
+	public static function svgSize(string $svg): ?array
+	{
+		if (!preg_match('~<svg\b[^>]*>~is', $svg, $tag)) {
+			return null;
+		}
+		$number = '([0-9]*\.?[0-9]+)';
+		if (preg_match('~\sviewBox\s*=\s*["\']\s*-?[0-9.]+[\s,]+-?[0-9.]+[\s,]+' . $number . '[\s,]+' . $number . '~i', $tag[0], $m)) {
+			[$width, $height] = [(int) round((float) $m[1]), (int) round((float) $m[2])];
+		} elseif (
+			preg_match('~\swidth\s*=\s*["\']' . $number . '(?:px)?["\']~i', $tag[0], $w)
+			&& preg_match('~\sheight\s*=\s*["\']' . $number . '(?:px)?["\']~i', $tag[0], $h)
+		) {
+			[$width, $height] = [(int) round((float) $w[1]), (int) round((float) $h[1])];
+		} else {
+			return null;
+		}
+		return $width > 0 && $height > 0 ? [$width, $height] : null;
 	}
 
 

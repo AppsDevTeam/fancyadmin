@@ -5050,5 +5050,6 @@ z EXIF do pixelů) a web i administrace ukazují jen její WebP náhledy pro mí
 (`<img src={$file|thumbnail:team} srcset={$file|thumbnailSrcset:team} style={$file|thumbnailFocus}>`). Náhled vznikne
 po uložení ve formuláři (`ImageFieldsTrait`, místa z `#[Thumbnails]` u vlastnosti entity, galerie přes frontu), při
 prvním požadavku (presenter `Portal:Thumbnail`, routa projektu) nebo příkazem `fancyadmin:images:warm`; se smazaným
-souborem zmizí i jeho náhledy. Bod ořezu (`FileImageFocusTrait`), sloupec gridu (`ImageColumn`), obrázky z editoru,
+souborem zmizí i jeho náhledy. Varianty šířek pro srcset s `w` a API (`images.widths`, `Thumbnails::widthSrcset()`,
+rozměry fotky `dimensions()`), bod ořezu (`FileImageFocusTrait`), sloupec gridu (`ImageColumn`), obrázky z editoru,
 úložiště (disk, S3) a přechod z vlastního řešení: [docs/images.md](docs/images.md). Potřebuje `ext-imagick`.
