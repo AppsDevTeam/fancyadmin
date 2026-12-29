@@ -344,10 +344,16 @@ final class Thumbnails
 			}
 			$image->readImage($source);
 			$image->autoOrient();
+			$ratio = self::ratio($image, $width, $height, $mode);
+			if ($decodeSize !== null && $ratio > 1) {
+				// sestavení ImageMagicku jpeg:size chápou různě a některé dekódují menší, než je potřeba - pak celé
+				$image->clear();
+				$image = new Imagick();
+				$image->readImage($source);
+				$image->autoOrient();
+				$ratio = self::ratio($image, $width, $height, $mode);
+			}
 			[$sourceWidth, $sourceHeight] = [$image->getImageWidth(), $image->getImageHeight()];
-			$ratio = $mode === ImageMode::Cover
-				? max($width / $sourceWidth, $height / $sourceHeight)
-				: min($width / $sourceWidth, $height / $sourceHeight);
 			if ($ratio < 1) {
 				$image->resizeImage(max(1, (int) round($sourceWidth * $ratio)), max(1, (int) round($sourceHeight * $ratio)), Imagick::FILTER_LANCZOS, 1);
 			}
@@ -366,10 +372,21 @@ final class Thumbnails
 	}
 
 
+	/** Zmenšení fotky na náhled: cover pokryje místo, fit se do něj vejde; nad 1 = fotka je menší než místo */
+	private static function ratio(Imagick $image, int $width, int $height, ImageMode $mode): float
+	{
+		[$sourceWidth, $sourceHeight] = [$image->getImageWidth(), $image->getImageHeight()];
+		return $mode === ImageMode::Cover
+			? max($width / $sourceWidth, $height / $sourceHeight)
+			: min($width / $sourceWidth, $height / $sourceHeight);
+	}
+
+
 	/**
-	 * jpeg:size pro JPEG: celá fotka zmenšená na velikost, kterou náhled potřebuje (po otočení z EXIF), libjpeg ji pak
-	 * dekóduje rovnou zmenšenou (po osminách), nikdy menší. Rozměry celé fotky, ne náhledu - verze ImageMagicku chápou
-	 * jpeg:size různě (aspoň v obou rozměrech, nebo v jednom), u celé fotky vyjde obojí stejně.
+	 * jpeg:size pro JPEG: celá fotka zmenšená na velikost, kterou náhled potřebuje (po otočení z EXIF) - libjpeg ji
+	 * dekóduje rovnou zmenšenou (po osminách). Rozměry celé fotky, ne náhledu: verze ImageMagicku chápou jpeg:size různě
+	 * (aspoň v obou rozměrech, nebo v jednom), u celé fotky vyjde obojí stejně. Kdyby i tak dekódoval menší, generate()
+	 * fotku přečte celou.
 	 */
 	private static function decodeSize(string $source, int $width, int $height, ImageMode $mode): ?string
 	{
