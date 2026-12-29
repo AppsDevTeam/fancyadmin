@@ -1,0 +1,97 @@
+// Fotky v administraci (ImageFieldsTrait, ImageColumn, docs/images.md): náhled, buňka gridu a výběr bodu ořezu
+
+// rozměry z atributů width a height (místo preview / polovina místa v gridu), ořez dělá object-fit
+.fa-image-preview {
+	display: block;
+	margin-top: 0.5rem;
+	border-radius: var(--control-radius-sm);
+	object-fit: cover;
+}
+
+.fa-image-cell {
+	border-radius: var(--control-radius-sm);
+	object-fit: cover;
+}
+
+.fa-image-focus {
+	margin-top: 0.5rem;
+
+	&[hidden] {
+		display: none;
+	}
+
+	&__body {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 1rem;
+	}
+
+	// celá fotka (bez ořezu) - sem se kliká
+	&__source {
+		position: relative;
+		flex: none;
+		overflow: hidden;
+		border-radius: var(--control-radius-md);
+		cursor: crosshair;
+		user-select: none;
+
+		img {
+			display: block;
+			width: auto;
+			max-width: 100%;
+			height: auto;
+			max-height: 15rem;
+		}
+	}
+
+	&__marker {
+		position: absolute;
+		width: 1.75rem;
+		height: 1.75rem;
+		border: 2px solid #fff;
+		border-radius: 50%;
+		background-color: color-mix(in srgb, var(--primaryColor) 60%, transparent);
+		box-shadow: 0 0 0 1px rgb(0 0 0 / 40%);
+		transform: translate(-50%, -50%);
+		pointer-events: none;
+
+		// bez vybraného bodu = střed fotky
+		&.is-default {
+			border-style: dashed;
+			background-color: rgb(0 0 0 / 25%);
+		}
+	}
+
+	// náhledy míst, do kterých web fotku ořízne (stejný poměr stran, nižší)
+	&__crops {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 0.75rem;
+	}
+
+	&__crop {
+		margin: 0;
+
+		figcaption {
+			margin-top: 0.25rem;
+			font-size: 0.75rem;
+			color: var(--fa-text-muted);
+		}
+	}
+
+	&__frame {
+		height: 7.5rem;
+		overflow: hidden;
+		border-radius: var(--control-radius-sm);
+		background-color: var(--fa-surface-hover);
+
+		img {
+			display: block;
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+		}
+	}
+}

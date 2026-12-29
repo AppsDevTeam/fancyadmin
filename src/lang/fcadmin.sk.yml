@@ -1200,6 +1200,20 @@ biometricSignature:
   clear: "Vymazať podpis"
   invalid: "Podpis sa nepodarilo zachytiť. Vymažte ho, prosím, a podpíšte sa znova."
 
+# Fotky ve formulári (ImageFieldsTrait, ImageUpload, docs/images.md)
+images:
+  labels:
+    remove: Odstrániť fotku
+    focusReset: "Zrušiť bod (stred fotky)"
+  descriptions:
+    upload: "Nahrajte originál v plnej kvalite (najviac %size% MB) - menšie náhľady pre web aj displeje s vyšším rozlíšením vzniknú samy."
+    focus: "Kliknite do fotky na miesto, ktoré má zostať viditeľné, keď sa fotka oreže (náhľady vpravo)."
+  errors:
+    image: "Nahrajte, prosím, obrázok (JPEG, PNG, WebP, GIF alebo HEIC z iPhonu)."
+    tooLarge: Súbor je príliš veľký.
+    pixels: Obrázok má príliš veľa pixelov.
+    required: Nahrajte, prosím, fotku.
+
 # Výchozí presentery a menu balíčku (UI/Presenters/Defaults)
 defaults:
   menu:

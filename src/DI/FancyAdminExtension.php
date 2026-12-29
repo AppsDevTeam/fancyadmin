@@ -111,6 +111,16 @@ use ADT\BiometricSignature\BiometricSigning;
 use ADT\BiometricSignature\Evidence\EvidenceVerifier;
 use ADT\BiometricSignature\SigningPolicy;
 use ADT\LogSanitizer\SensitiveDataSanitizer;
+use ADT\FancyAdmin\Console\CleanupThumbnailsCommand;
+use ADT\FancyAdmin\Console\WarmThumbnailsCommand;
+use ADT\FancyAdmin\Model\Images\ImagePlaces;
+use ADT\FancyAdmin\Model\Images\ImageUpload;
+use ADT\FancyAdmin\Model\Images\ThumbnailListener;
+use ADT\FancyAdmin\Model\Images\Thumbnails;
+use ADT\FancyAdmin\UI\Presenters\Defaults\Portal\ThumbnailPresenter;
+use ADT\Files\Listeners\FileListener;
+use ADT\Files\Storage\LocalStorage;
+use ADT\Files\Storage\Storage;
 use Contributte\Translation\DI\TranslationProviderInterface;
 use Doctrine\Migrations\DependencyFactory;
 use Nette\DI\CompilerExtension;
@@ -422,6 +432,23 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 					'resendCooldownSeconds' => Expect::int()->nullable()->default(null),
 					'codeLength' => Expect::int()->nullable()->default(null),
 				]),
+			]),
+			// Fotky: zpracování při nahrání a WebP náhledy podle míst (docs/images.md)
+			'images' => Expect::structure([
+				'enabled' => Expect::bool()->default(false),
+				// místo => [šířka, výška, cover|fit, popisek] v CSS px; náhledy 1× a 2× vzniknou jen pro tyto rozměry
+				'places' => Expect::arrayOf(Expect::array(), Expect::string())->default([]),
+				// úložiště náhledů (služba ADT\Files\Storage\Storage), null = %wwwDir%/data/thumbnails s adresou /data/thumbnails
+				'thumbnailStorage' => Expect::mixed()->default(null),
+				// úložiště originálů, null = veřejné úložiště adt/files FileListener (getDataStorage())
+				'originalStorage' => Expect::mixed()->default(null),
+				'quality' => Expect::int()->min(1)->max(100)->default(82),
+				// delší strana uložené fotky v px, větší se při nahrání zmenší
+				'maxEdge' => Expect::int()->min(1)->default(4000),
+				'maxPixels' => Expect::int()->min(1)->default(100_000_000),
+				'maxFileSize' => Expect::int()->min(1)->default(45 * 1024 * 1024),
+				// pracovní adresář ImageMagicku, null = %tempDir%/fancyadmin-images
+				'tempDir' => Expect::string()->nullable()->default(null),
 			]),
 			// AI asistent nad daty projektu (adt/ai-chat), README, AI asistent
 			'ai' => Expect::structure([
@@ -808,6 +835,10 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 				->setArgument('verifySsl', $this->config->keycloakVerifySsl);
 		}
 
+		if ($this->config->images->enabled) {
+			$this->loadImagesConfiguration();
+		}
+
 		if ($this->config->ai->enabled) {
 			$this->loadAiConfiguration();
 		}
@@ -1053,6 +1084,93 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 		}
 	}
 
+	/** Konfigurace ještě nemusí být zpracovaná (testy volají jednotlivé kroky rozšíření samostatně) */
+	private function imagesEnabled(): bool
+	{
+		return is_object($this->config) && $this->config->images->enabled;
+	}
+
+	/** Fotky (docs/images.md): zpracování při nahrání, náhledy, úklid náhledů, příkazy, presenter Portal:Thumbnail */
+	private function loadImagesConfiguration(): void
+	{
+		$builder = $this->getContainerBuilder();
+		$images = $this->config->images;
+
+		if (!extension_loaded('imagick')) {
+			throw new RuntimeException('fancyadmin: images.enabled je zapnuté, ale chybí rozšíření PHP imagick (zpracování fotek i náhledy dělá ImageMagick). Viz docs/images.md.');
+		}
+		if (!interface_exists(Storage::class)) {
+			throw new RuntimeException('fancyadmin: images.enabled je zapnuté, ale adt/files nemá úložiště (ADT\\Files\\Storage\\Storage, adt/files >= 7.0). Viz docs/images.md.');
+		}
+		try {
+			new ImagePlaces($images->places);
+		} catch (\InvalidArgumentException $e) {
+			throw new RuntimeException('fancyadmin: ' . $e->getMessage() . ' Viz docs/images.md.', previous: $e);
+		}
+
+		$thumbnailStorage = $images->thumbnailStorage;
+		if ($thumbnailStorage === null) {
+			$wwwDir = $builder->parameters['wwwDir'] ?? null;
+			if (!is_string($wwwDir)) {
+				throw new RuntimeException('fancyadmin: images.thumbnailStorage není nastavené a chybí parametr wwwDir pro výchozí úložiště náhledů. Viz docs/images.md.');
+			}
+			$thumbnailStorage = new Statement(LocalStorage::class, [$wwwDir . '/data/thumbnails', '/data/thumbnails']);
+		}
+		$tempDir = $images->tempDir ?? $builder->parameters['tempDir'] . '/fancyadmin-images';
+
+		$builder->addDefinition($this->prefix('images.places'))
+			->setFactory(ImagePlaces::class, [$images->places]);
+
+		$builder->addDefinition($this->prefix('images.upload'))
+			->setFactory(ImageUpload::class, [
+				'tempDir' => $tempDir,
+				'maxEdge' => $images->maxEdge,
+				'maxPixels' => $images->maxPixels,
+				'maxFileSize' => $images->maxFileSize,
+			]);
+
+		$builder->addDefinition($this->prefix('images.thumbnails'))
+			->setFactory(Thumbnails::class, [
+				'thumbnailStorage' => $thumbnailStorage,
+				'originalStorage' => $images->originalStorage ?? new Statement([new Reference(FileListener::class), 'getDataStorage']),
+				'tempDir' => $tempDir,
+				'quality' => $images->quality,
+			]);
+
+		// EventSubscriber - nettrine/orm je sbírá podle typu ve svém beforeCompile, proto už tady
+		$builder->addDefinition($this->prefix('images.listener'))
+			->setFactory(ThumbnailListener::class)
+			->setAutowired(false);
+
+		foreach (['warmThumbnails' => WarmThumbnailsCommand::class, 'cleanupThumbnails' => CleanupThumbnailsCommand::class] as $name => $class) {
+			$builder->addDefinition($this->prefix($name))
+				->setFactory($class)
+				->setAutowired(false)
+				->addSetup('setLocksDir', [$this->config->locksDir]);
+		}
+
+		$builder->addDefinition($this->prefix('defaultPresenter.portal.Thumbnail'))
+			->setType(ThumbnailPresenter::class);
+	}
+
+	/**
+	 * Latte filtry náhledů (thumbnail, thumbnailSrcset, thumbnailFocus) pro všechny šablony projektu - web
+	 * i administraci. Továrnu Latte zaregistruje nette/application, proto až v beforeCompile.
+	 */
+	private function registerImageFilters(ContainerBuilder $builder): void
+	{
+		$name = $builder->getByType(\Nette\Bridges\ApplicationLatte\LatteFactory::class);
+		$definition = $name !== null ? $builder->getDefinition($name) : null;
+		if (!$definition instanceof FactoryDefinition) {
+			return;
+		}
+		$thumbnails = new Reference($this->prefix('images.thumbnails'));
+		$definition->getResultDefinition()
+			->addSetup('addFilter', ['thumbnail', [$thumbnails, 'url']])
+			->addSetup('addFilter', ['thumbnailSrcset', [$thumbnails, 'srcset']])
+			->addSetup('addFilter', ['thumbnailFocus', [$thumbnails, 'focus']]);
+	}
+
 	/**
 	 * Pseudonymizace textu uživatele (adt/ai-chat Pseudonymizer): detektor qwen, kotvy
 	 * v projektové entitě, audit ai_pii_check.
@@ -1207,6 +1325,10 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 
 		$this->registerDefaultPresenters();
 		$this->checkSignalCsrfRouter();
+
+		if ($this->imagesEnabled()) {
+			$this->registerImageFilters($builder);
+		}
 
 		$builder->getDefinition($this->prefix('gridExports'))
 			->setArguments([array_map(static fn(string $name): string => '@' . $name, array_keys($builder->findByType(GridExport::class)))]);
@@ -1466,7 +1588,9 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 
 		$definition->setCreator(FancyAdminPresenterFactory::class, $definition->getCreator()->arguments)
 			->setType(FancyAdminPresenterFactory::class)
-			->addSetup('setDefaultPresenters', [self::defaultPresenterMap($this->config->defaultBackofficeRoute, $this->config->defaultCustomerRoute) + ($this->config->mcpOAuth->enabled ? self::mcpOAuthPresenterMap() : [])]);
+			->addSetup('setDefaultPresenters', [self::defaultPresenterMap($this->config->defaultBackofficeRoute, $this->config->defaultCustomerRoute)
+				+ ($this->config->mcpOAuth->enabled ? self::mcpOAuthPresenterMap() : [])
+				+ ($this->imagesEnabled() ? ['Portal:Thumbnail' => ThumbnailPresenter::class] : [])]);
 	}
 
 	/**
@@ -1711,6 +1835,11 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 				[Message::class, MimePart::class],
 			)));
 			$mailerDefinition->addSetup('setBackgroundQueue', [new Reference($queueName)]);
+		}
+
+		// náhledy galerií po uložení (#[Thumbnails(async: true)])
+		if ($this->imagesEnabled()) {
+			$queueConfig['callbacks'][Thumbnails::QUEUE_CALLBACK] = self::queueCallback($this->prefix('images.thumbnails'), 'process');
 		}
 
 		$arguments[$key] = $queueConfig;
