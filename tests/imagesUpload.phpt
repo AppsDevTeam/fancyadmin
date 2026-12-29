@@ -205,8 +205,11 @@ test('pixely souboru (editor): nad limit ne, co getimagesize nepřečte, projde'
 
 
 test('HEIC z iPhonu na JPEG', function () {
-	// na konci souboru: skip ukončí celý soubor
-	if (!Imagick::queryFormats('HEIC')) {
+	// na konci souboru: skip ukončí celý soubor. Formát HEIC může být v seznamu i bez dekodéru HEVC (libheif bez pluginu)
+	try {
+		(new Imagick())->pingImage('HEIC:' . __DIR__ . '/Fixtures/images/solid.heic');
+		(new Imagick())->readImage('HEIC:' . __DIR__ . '/Fixtures/images/solid.heic');
+	} catch (ImagickException) {
 		Environment::skip('ImageMagick bez čtení HEIC.');
 	}
 	$heic = uploadDir() . '/IMG_0001.heic';

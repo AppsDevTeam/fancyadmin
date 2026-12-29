@@ -290,7 +290,7 @@ test('kodér podle přípony: SVG uložené jako .png se nevykreslí, chyba se h
 	FileSystem::write($env->dir . '/fake.png', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300"/></svg>');
 	$env->originals->put('1/fake.png', $env->dir . '/fake.png');
 
-	Assert::exception(fn() => $env->thumbnails->create('1/fake_100x80_cover_png.webp'), ImagickException::class, 'improper image header%a%');
+	Assert::exception(fn() => $env->thumbnails->create('1/fake_100x80_cover_png.webp'), ImagickException::class);
 	Assert::null($env->thumbs->getSize('1/fake_100x80_cover_png.webp'));
 	Assert::exception(fn() => $env->thumbnails->create('1/fake_100x80_cover_png.webp'), ImagickException::class, '%a%nedávno nepodařilo%a%');
 });

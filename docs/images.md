@@ -50,7 +50,7 @@ fancyadmin:
 		quality: 82               # WebP
 		maxEdge: 4000             # delší strana uložené fotky
 		maxPixels: 100000000
-		maxFileSize: 47185920     # 45 MB
+		maxFileSize: 47185920     # 45 MB, nejvýš upload_max_filesize PHP
 		tempDir: null             # null = %tempDir%/fancyadmin-images
 ```
 

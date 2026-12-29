@@ -335,12 +335,14 @@ final class Thumbnails
 		// ImageMagick nečte s3:// ani jiné proudy - originál z takového úložiště jde nejdřív do tempDir
 		$copy = str_contains($path, '://') ? $this->download($original) : null;
 
+		$source = ImagickImage::source($copy ?? $path, pathinfo($original, PATHINFO_EXTENSION));
 		$image = new Imagick();
 		try {
-			// JPEG rovnou zmenšený, aspoň na delší stranu náhledu v obou směrech - otočení z EXIF prohodí šířku s výškou
-			$edge = max($width, $height);
-			$image->setOption('jpeg:size', $edge . 'x' . $edge);
-			$image->readImage(ImagickImage::source($copy ?? $path, pathinfo($original, PATHINFO_EXTENSION)));
+			$decodeSize = self::decodeSize($source, $width, $height, $mode);
+			if ($decodeSize !== null) {
+				$image->setOption('jpeg:size', $decodeSize);
+			}
+			$image->readImage($source);
 			$image->autoOrient();
 			[$sourceWidth, $sourceHeight] = [$image->getImageWidth(), $image->getImageHeight()];
 			$ratio = $mode === ImageMode::Cover
@@ -361,6 +363,34 @@ final class Thumbnails
 				@unlink($copy);
 			}
 		}
+	}
+
+
+	/**
+	 * jpeg:size pro JPEG: celá fotka zmenšená na velikost, kterou náhled potřebuje (po otočení z EXIF), libjpeg ji pak
+	 * dekóduje rovnou zmenšenou (po osminách), nikdy menší. Rozměry celé fotky, ne náhledu - verze ImageMagicku chápou
+	 * jpeg:size různě (aspoň v obou rozměrech, nebo v jednom), u celé fotky vyjde obojí stejně.
+	 */
+	private static function decodeSize(string $source, int $width, int $height, ImageMode $mode): ?string
+	{
+		$ping = new Imagick();
+		try {
+			$ping->pingImage($source);
+			if ($ping->getImageFormat() !== 'JPEG') {
+				return null;
+			}
+			[$sourceWidth, $sourceHeight] = [$ping->getImageWidth(), $ping->getImageHeight()];
+			$rotated = in_array($ping->getImageOrientation(), [Imagick::ORIENTATION_LEFTTOP, Imagick::ORIENTATION_RIGHTTOP, Imagick::ORIENTATION_RIGHTBOTTOM, Imagick::ORIENTATION_LEFTBOTTOM], true);
+		} catch (ImagickException) {
+			return null;
+		} finally {
+			$ping->clear();
+		}
+		[$orientedWidth, $orientedHeight] = $rotated ? [$sourceHeight, $sourceWidth] : [$sourceWidth, $sourceHeight];
+		$ratio = $mode === ImageMode::Cover
+			? max($width / $orientedWidth, $height / $orientedHeight)
+			: min($width / $orientedWidth, $height / $orientedHeight);
+		return $ratio < 1 ? (int) ceil($sourceWidth * $ratio) . 'x' . (int) ceil($sourceHeight * $ratio) : null;
 	}
 
 

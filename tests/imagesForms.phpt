@@ -179,7 +179,9 @@ test('nová fotka: povinné pole bez odebrání, popis s limitem v MB', function
 	Assert::same('photoUpload', $upload->getName());
 	Assert::true($upload->isRequired());
 	Assert::false(isset($form['photoRemove']));
-	Assert::contains('Nejvýš 10 MB', (string) $upload->getOption('description'));
+	// limit nejvýš upload_max_filesize PHP (výchozí php.ini 2 MB)
+	$limit = min(10 * 1024 * 1024, Nette\Forms\Helpers::iniGetSize('upload_max_filesize'));
+	Assert::contains('Nejvýš ' . round($limit / 1024 / 1024) . ' MB', (string) $upload->getOption('description'));
 });
 
 

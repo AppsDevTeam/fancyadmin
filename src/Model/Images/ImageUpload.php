@@ -10,6 +10,7 @@ use finfo;
 use Imagick;
 use Nette\Forms\Controls\UploadControl;
 use Nette\Forms\Form;
+use Nette\Forms\Helpers;
 use Nette\Http\FileUpload;
 use Nette\Utils\FileSystem;
 use Nette\Utils\Strings;
@@ -67,9 +68,11 @@ final class ImageUpload
 	}
 
 
+	/** maxFileSize, nejvýš upload_max_filesize - větší soubor PHP nepřijme a na vyšší pravidlo by Nette varovalo */
 	public function getMaxFileSize(): int
 	{
-		return $this->maxFileSize;
+		$ini = Helpers::iniGetSize('upload_max_filesize');
+		return $ini > 0 ? min($this->maxFileSize, $ini) : $this->maxFileSize;
 	}
 
 
@@ -82,7 +85,7 @@ final class ImageUpload
 		$types = [...self::IMAGE_MIME_TYPES, ...self::HEIC_MIME_TYPES, ...($svg ? [self::SVG_MIME_TYPE] : [])];
 		return $control
 			->addRule(Form::MimeType, 'fcadmin.images.errors.image', $types)
-			->addRule(Form::MaxFileSize, 'fcadmin.images.errors.tooLarge', $this->maxFileSize)
+			->addRule(Form::MaxFileSize, 'fcadmin.images.errors.tooLarge', $this->getMaxFileSize())
 			->addRule($this->fitsPixels(...), 'fcadmin.images.errors.pixels')
 			->setHtmlAttribute('accept', implode(',', [...$types, '.heic', '.heif']));
 	}
