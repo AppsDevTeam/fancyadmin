@@ -40,7 +40,8 @@
     "setasign/fpdi": "Stamps tablet signatures into the places marked in the PDF (with setasign/fpdf or tecnickcom/tcpdf), see docs/tablets.md",
     "guzzlehttp/guzzle": "Required for Keycloak SSO integration and the AI chat (ADT\\AiChat\\Client\\GuzzleManagedAgentsClient)",
     "firebase/php-jwt": "Required for Keycloak SSO integration (backchannel logout token validation)",
-    "doctrine/migrations": "Used by fancyadmin:generate-missing-acl-resources to find the migrations namespace and directory"
+    "doctrine/migrations": "Used by fancyadmin:generate-missing-acl-resources to find the migrations namespace and directory",
+    "ext-imagick": "Photo processing on upload and WebP thumbnails (fancyadmin: images), see docs/images.md"
   },
   "require-dev": {
     "nette/tester": "^2.5",

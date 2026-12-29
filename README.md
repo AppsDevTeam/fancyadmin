@@ -5042,3 +5042,13 @@ odpoví stejně, jen se nic neodešle.
 
 Projekt s vlastní implementací `Mailer` bez `MailerTrait` doplní metody `sendNoAccessMail()`
 a `setLinkReferenceUrl()`. Vlastní šablona `passwordRecovery.latte` dostává dobu platnosti v `$validHours`.
+
+## 35. Fotky (volitelné)
+
+`fancyadmin.images.enabled`: fotka se nahraje v originální kvalitě (HEIC na JPEG, nad `maxEdge` zmenšená, otočení
+z EXIF do pixelů) a web i administrace ukazují jen její WebP náhledy pro místa z `fancyadmin.images.places`, 1× a 2×
+(`<img src={$file|thumbnail:team} srcset={$file|thumbnailSrcset:team} style={$file|thumbnailFocus}>`). Náhled vznikne
+po uložení ve formuláři (`ImageFieldsTrait`, místa z `#[Thumbnails]` u vlastnosti entity, galerie přes frontu), při
+prvním požadavku (presenter `Portal:Thumbnail`, routa projektu) nebo příkazem `fancyadmin:images:warm`; se smazaným
+souborem zmizí i jeho náhledy. Bod ořezu (`FileImageFocusTrait`), sloupec gridu (`ImageColumn`), obrázky z editoru,
+úložiště (disk, S3) a přechod z vlastního řešení: [docs/images.md](docs/images.md). Potřebuje `ext-imagick`.

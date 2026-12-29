@@ -24,7 +24,8 @@ jobs:
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
-          extensions: pdo_sqlite
+          # imagick: testy fotek (docs/images.md), bez něj se přeskočí
+          extensions: pdo_sqlite, imagick
           coverage: none
         env:
           GITHUB_TOKEN: ${{ github.token }}

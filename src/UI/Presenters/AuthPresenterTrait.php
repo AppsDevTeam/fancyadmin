@@ -13,6 +13,7 @@ use ADT\FancyAdmin\DI\Injects\ReturnPathInject;
 use ADT\FancyAdmin\DI\Injects\SecurityUserInject;
 use ADT\FancyAdmin\Model\Entities\File;
 use ADT\FancyAdmin\Model\FileUploadRules;
+use ADT\FancyAdmin\Model\Images\ImageUpload;
 use ADT\FancyAdmin\Model\Menu\NavbarMenuFactory;
 use ADT\FancyAdmin\Model\Menu\NavbarMenuState;
 use ADT\FancyAdmin\Model\Menu\UserMenuFactory;
@@ -493,10 +494,21 @@ trait AuthPresenterTrait
 		// Jmeno jen z casti pred priponou, webalize primo - FileUpload::getSanitizedName() vola isImage(),
 		// ktere potrebuje ext-gd, a bez nej kazdy upload skoncil vyjimkou.
 		$name = Strings::webalize(pathinfo($file->getUntrustedName(), PATHINFO_FILENAME), lower: false);
+		$path = $file->getTemporaryFile();
+		$name = ($name === '' ? 'file' : $name) . '.' . $extension;
+		// se zapnutými fotkami (images.enabled) jako fotka z formuláře: otočení z EXIF, zmenšení nad maxEdge, bez metadat
+		$imageUpload = $this->_container->getByType(ImageUpload::class, false);
+		if ($imageUpload instanceof ImageUpload) {
+			if (!$imageUpload->fitsPixelsFile($path)) {
+				$this->getHttpResponse()->setCode(IResponse::S400_BadRequest);
+				$this->sendJson([]);
+			}
+			[$path, $name] = $imageUpload->prepare($path, $name, (string) $file->getContentType());
+		}
 		$fileEntityClass = $this->_em->findEntityClassByInterface(File::class);
 		/** @var File $fileEntity */
 		$fileEntity = (new $fileEntityClass)
-			->setTemporaryFile($file->getTemporaryFile(), ($name === '' ? 'file' : $name) . '.' . $extension);
+			->setTemporaryFile($path, $name);
 
 		$this->_em->persist($fileEntity);
 		$this->_em->flush();
