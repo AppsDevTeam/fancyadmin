@@ -20,12 +20,15 @@ use Nette\HtmlStringable;
  */
 final readonly class PersistentNotice
 {
+	public const string TYPE_DANGER = 'danger';
+
 	/**
 	 * @param array<string, mixed> $parameters parametry prekladu textu
 	 * @param string|null $link hotova adresa odkazu, napr. `$this->link('sendNow!')`
 	 * @param bool $ajax odkaz se posle ajaxem (trida `ajax`); panel i flash zpravy se pak prekresli samy
 	 * @param DateTimeInterface|null $expiresAt kdy panel prestane platit: na otevrene strance v ten
 	 *     okamzik zmizi sam (assets/js/persistentNotice.js), i kdyz se stranka mezitim neprekresli
+	 * @param self::TYPE_*|null $type barva panelu, null = neutralni
 	 */
 	public function __construct(
 		public string|HtmlStringable $message,
@@ -34,6 +37,7 @@ final readonly class PersistentNotice
 		public ?string $linkLabel = null,
 		public bool $ajax = false,
 		public ?DateTimeInterface $expiresAt = null,
+		public ?string $type = null,
 	) {
 		if ($this->link !== null && $this->linkLabel === null) {
 			throw new InvalidArgumentException('PersistentNotice: odkaz potrebuje popisek (linkLabel).');

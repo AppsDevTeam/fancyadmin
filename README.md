@@ -1621,6 +1621,16 @@ abstract class AuthPresenter extends BasePresenter implements \ADT\FancyAdmin\UI
 }
 ```
 
+- **Víc panelů najednou**: přepište `getPersistentNotices()`, který vrací jejich seznam. Kreslí se pod
+  sebou v daném pořadí, každý má vlastní odkaz i platnost. Výchozí implementace vrací panel
+  z `getPersistentNotice()`.
+
+  ```php
+  protected function getPersistentNotices(): array
+  {
+  	return array_values(array_filter([$this->getExpiredCertificateNotice(), $this->getCatalogueUpdateNotice()]));
+  }
+  ```
 - **Text a popisek odkazu jsou klíče překladu**, stejně jako u flash zpráv. Text dostane
   parametry `$parameters`. Výsledek se escapuje. Panel s HTML dostanete jen předáním
   `Nette\Utils\Html` místo řetězce, to se nepřekládá ani neescapuje.
@@ -1654,6 +1664,8 @@ abstract class AuthPresenter extends BasePresenter implements \ADT\FancyAdmin\UI
   Panel se v obou případech obnoví sám.
 - **Vzhled** je třída `.persistent-notice` v `assets/scss/_layout.scss`: bílý pruh přes šířku
   obsahu, text vlevo, tlačítko vpravo, barva textu z `--bs-body-color`.
+  `type: PersistentNotice::TYPE_DANGER` udělá panel červený (třída `persistent-notice--danger`), pro chyby,
+  které má uživatel opravit.
 
 ---
 

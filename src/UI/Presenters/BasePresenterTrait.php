@@ -36,10 +36,14 @@ trait BasePresenterTrait
 
 	protected bool $primaryTemplate = false;
 
-	/** Trvaly panel tak, jak ho nasel signal, a jak se vykreslil - viz afterRender(). */
-	private ?PersistentNotice $persistentNoticeBeforeSignal = null;
-	private bool $persistentNoticeBeforeSignalKnown = false;
-	private ?PersistentNotice $renderedPersistentNotice = null;
+	/**
+	 * Trvale panely tak, jak je nasel signal (null = zadny signal nebyl), a jak se vykreslily - viz afterRender().
+	 *
+	 * @var list<PersistentNotice>|null
+	 */
+	private ?array $persistentNoticesBeforeSignal = null;
+	/** @var list<PersistentNotice> */
+	private array $renderedPersistentNotices = [];
 
 	#[Persistent]
 	public string $backlink = '';
@@ -81,7 +85,7 @@ trait BasePresenterTrait
 		$this->getTemplate()->pushSubscription = $pushSubscription !== null
 			? Json::encode($pushSubscription + ['refreshUrl' => $this->link('this', ['do' => 'pushSubscription'])])
 			: null;
-		$this->getTemplate()->persistentNotice = $this->loadRenderedPersistentNotice();
+		$this->getTemplate()->persistentNotices = $this->loadRenderedPersistentNotices();
 		$this->_jsComponents->setProjectComponents($this->getJsComponentsConfig());
 		$this->getTemplate()->jsComponentsConfig = $this->_jsComponents->generateConfig();
 
@@ -323,7 +327,7 @@ trait BasePresenterTrait
 				$this->redrawControl('quickbarNavPanels');
 			}
 			$this->redrawControl('modals');
-		} elseif ($this->primaryTemplate && $this->isPersistentNoticeChangedBySignal()) {
+		} elseif ($this->primaryTemplate && $this->arePersistentNoticesChangedBySignal()) {
 			// Ajax, ktery prekresluje jen cast stranky (pretazeny radek gridu, ulozeny bocni panel),
 			// muze panel zalozit i zrusit. Prekresli se ale jen pri zmene: nektere castecne odpovedi
 			// nejsou stranka - strom gridu vlozi kazdy snippet odpovedi getChildren mezi radky jako
@@ -348,7 +352,7 @@ trait BasePresenterTrait
 	public function processSignal(): void
 	{
 		if ($this->getSignal() !== null && $this->isAjax()) {
-			$this->rememberPersistentNoticeBeforeSignal();
+			$this->rememberPersistentNoticesBeforeSignal();
 		}
 
 		$this->signalCsrfProcessSignal();
@@ -363,30 +367,42 @@ trait BasePresenterTrait
 		return null;
 	}
 
-	private function rememberPersistentNoticeBeforeSignal(): void
+	/**
+	 * Vsechny trvale panely v poradi, v jakem se maji zobrazit pod sebou. Projekt s vice panely
+	 * prepise tuhle metodu, s jednim staci {@see self::getPersistentNotice()}.
+	 *
+	 * @return list<PersistentNotice>
+	 */
+	protected function getPersistentNotices(): array
+	{
+		$notice = $this->getPersistentNotice();
+
+		return $notice ? [$notice] : [];
+	}
+
+	private function rememberPersistentNoticesBeforeSignal(): void
 	{
 		if ($this->primaryTemplate) {
-			$this->persistentNoticeBeforeSignal = $this->getPersistentNotice();
-			$this->persistentNoticeBeforeSignalKnown = true;
+			$this->persistentNoticesBeforeSignal = $this->getPersistentNotices();
 		}
 	}
 
 	/** Jen prihlasena cast ma layout, ktery panel kresli - jinde se projekt na nic nepta. */
-	private function loadRenderedPersistentNotice(): ?PersistentNotice
+	private function loadRenderedPersistentNotices(): array
 	{
-		$this->renderedPersistentNotice = $this->primaryTemplate ? $this->getPersistentNotice() : null;
+		$this->renderedPersistentNotices = $this->primaryTemplate ? $this->getPersistentNotices() : [];
 
-		return $this->renderedPersistentNotice;
+		return $this->renderedPersistentNotices;
 	}
 
 	/**
 	 * Hodnotove porovnani (text, parametry, odkaz, popisek, ajax). Odkaz na signal nese token
 	 * `_sec`, ktery je v ramci relace stejny, takze porovnani nerozbije.
 	 */
-	private function isPersistentNoticeChangedBySignal(): bool
+	private function arePersistentNoticesChangedBySignal(): bool
 	{
-		return $this->persistentNoticeBeforeSignalKnown
-			&& $this->persistentNoticeBeforeSignal != $this->renderedPersistentNotice;
+		return $this->persistentNoticesBeforeSignal !== null
+			&& $this->persistentNoticesBeforeSignal != $this->renderedPersistentNotices;
 	}
 
 	/**
