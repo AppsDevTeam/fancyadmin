@@ -167,6 +167,11 @@ body:has(.side-panel) .container {
   font-weight: 500;
   line-height: normal;
 
+  &--danger {
+    background: var(--bs-danger);
+    color: #fff;
+  }
+
   .btn {
     flex-shrink: 0;
     white-space: nowrap;

@@ -38,9 +38,14 @@ final class NoticeTranslator implements Translator
  */
 final class NoticePresenter extends Presenter
 {
-	use BasePresenterTrait;
+	use BasePresenterTrait {
+		getPersistentNotices as getDefaultPersistentNotices;
+	}
 
 	public ?PersistentNotice $notice = null;
+
+	/** @var list<PersistentNotice> */
+	public array $moreNotices = [];
 
 	public function setPrimaryTemplate(bool $primaryTemplate): void
 	{
@@ -50,13 +55,13 @@ final class NoticePresenter extends Presenter
 	/** Ajaxovy signal, ktery muze panel zmenit. */
 	public function ajaxSignal(callable $handler): void
 	{
-		$this->rememberPersistentNoticeBeforeSignal();
+		$this->rememberPersistentNoticesBeforeSignal();
 		$handler($this);
 	}
 
 	public function renderPage(): void
 	{
-		$this->loadRenderedPersistentNotice();
+		$this->loadRenderedPersistentNotices();
 		$this->afterRender();
 	}
 
@@ -64,21 +69,26 @@ final class NoticePresenter extends Presenter
 	{
 		return $this->notice;
 	}
+
+	protected function getPersistentNotices(): array
+	{
+		return [...$this->getDefaultPersistentNotices(), ...$this->moreNotices];
+	}
 }
 
 
-function renderNotice(?PersistentNotice $notice): string
+function renderNotice(PersistentNotice ...$notices): string
 {
 	$latte = new Engine();
 	$latte->setTempDirectory(null);
 	$latte->addExtension(new TranslatorExtension(new NoticeTranslator()));
 
-	return trim($latte->renderToString(NOTICE_TEMPLATE, ['persistentNotice' => $notice]));
+	return trim($latte->renderToString(NOTICE_TEMPLATE, ['persistentNotices' => $notices]));
 }
 
 
 test('bez panelu se nic nevykresli', function () {
-	Assert::same('', renderNotice(null));
+	Assert::same('', renderNotice());
 });
 
 
@@ -133,6 +143,39 @@ test('panely se stejnou platnosti se rovnaji, s jinou ne', function () {
 	Assert::true(new PersistentNotice('app.notice', expiresAt: $at) == new PersistentNotice('app.notice', expiresAt: new DateTimeImmutable('2026-11-11 14:30:00')));
 	Assert::false(new PersistentNotice('app.notice', expiresAt: $at) == new PersistentNotice('app.notice', expiresAt: $at->modify('+1 minute')));
 	Assert::false(new PersistentNotice('app.notice', expiresAt: $at) == new PersistentNotice('app.notice'));
+});
+
+
+test('vic panelu se kresli pod sebou v danem poradi, kazdy s vlastnim odkazem a platnosti', function () {
+	$html = renderNotice(
+		new PersistentNotice('app.first', link: '/portal/fix', linkLabel: 'app.fix'),
+		new PersistentNotice('app.second', expiresAt: new DateTimeImmutable('2026-11-11 14:30:00 UTC')),
+	);
+
+	Assert::same(2, substr_count($html, 'class="persistent-notice"'));
+	Assert::match('~\[app\.first].*\[app\.fix].*data-expires-at=.*\[app\.second]~s', $html);
+	Assert::same(1, substr_count($html, 'data-expires-at'));
+});
+
+
+test('typ panelu prida tridu', function () {
+	Assert::contains('class="persistent-notice persistent-notice--danger"', renderNotice(new PersistentNotice('app.notice', type: PersistentNotice::TYPE_DANGER)));
+});
+
+
+test('signal, ktery zmeni jen jeden z panelu, je prekresli', function () {
+	$presenter = new NoticePresenter();
+	$presenter->setPrimaryTemplate(true);
+	$presenter->notice = new PersistentNotice('app.first');
+	$presenter->moreNotices = [new PersistentNotice('app.second')];
+
+	$presenter->ajaxSignal(function (NoticePresenter $presenter) {
+		$presenter->moreNotices = [];
+		$presenter->redrawControl('flashes');
+	});
+	$presenter->renderPage();
+
+	Assert::true($presenter->isControlInvalid('persistentNotice'));
 });
 
 
@@ -244,7 +287,7 @@ test('mimo prihlasenou cast se panel neprekresluje', function () {
 test('panel pred signalem si pamatuje processSignal() traitu a CSRF kontrola zustava', function () {
 	$method = new ReflectionMethod(NoticePresenter::class, 'processSignal');
 
-	Assert::contains('rememberPersistentNoticeBeforeSignal', implode('', array_slice(
+	Assert::contains('rememberPersistentNoticesBeforeSignal', implode('', array_slice(
 		file($method->getFileName()),
 		$method->getStartLine() - 1,
 		$method->getEndLine() - $method->getStartLine() + 1,
