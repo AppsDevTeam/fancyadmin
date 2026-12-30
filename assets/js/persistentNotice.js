@@ -14,20 +14,25 @@ const check = () => {
 	clearTimeout(timer);
 	timer = null;
 
-	const notice = document.querySelector('.persistent-notice[data-expires-at]');
-	const expiresAt = notice ? parseInt(notice.getAttribute('data-expires-at'), 10) : NaN;
-	if (!notice || !expiresAt) {
-		return;
-	}
+	let nextRemaining = Infinity;
+	document.querySelectorAll('.persistent-notice[data-expires-at]').forEach(notice => {
+		const expiresAt = parseInt(notice.getAttribute('data-expires-at'), 10);
+		if (!expiresAt) {
+			return;
+		}
 
-	const remaining = expiresAt - Date.now();
-	if (remaining <= 0) {
-		notice.remove();
-		return;
-	}
+		const remaining = expiresAt - Date.now();
+		if (remaining <= 0) {
+			notice.remove();
+		} else {
+			nextRemaining = Math.min(nextRemaining, remaining);
+		}
+	});
 
-	// setTimeout uz delsi nez ~24,8 dne nepocka
-	timer = setTimeout(check, Math.min(remaining, 2147483647));
+	if (nextRemaining !== Infinity) {
+		// setTimeout uz delsi nez ~24,8 dne nepocka
+		timer = setTimeout(check, Math.min(nextRemaining, 2147483647));
+	}
 };
 
 $(document).ready(check);
