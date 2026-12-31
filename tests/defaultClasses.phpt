@@ -151,17 +151,27 @@ test('plán komponent: továrna projektu má přednost, bez entity se nic neregi
 
 
 test('kontejner: výchozí formulář a grid se vytvoří a dostanou injekci závislostí', function () {
-	$builder = new ContainerBuilder();
-	FancyAdminExtension::addDefaultComponentDefinitions($builder, 'fancyadmin.defaultComponent', [
+	$plan = [
 		\ADT\FancyAdmin\UI\Components\Forms\SignIn\SignInFormFactory::class => [\ADT\FancyAdmin\UI\Components\Forms\Defaults\SignInForm::class, null],
 		\ADT\FancyAdmin\UI\Components\Grids\ChangeLog\ChangeLogGridFactory::class => [\ADT\FancyAdmin\UI\Components\Grids\Defaults\ChangeLogGrid::class, null],
-	]);
+	];
 
+	// InjectExtension prochází getDefinitions(): značku hledá na definici továrny, na výsledné ji nevidí
+	$builder = new ContainerBuilder();
+	FancyAdminExtension::addDefaultComponentDefinitions($builder, 'fancyadmin.defaultComponent', $plan);
+	$inject = new \Nette\DI\Extensions\InjectExtension();
+	$inject->setCompiler(new Compiler($builder), 'inject');
+	$builder->resolve();
+	$inject->beforeCompile();
 	foreach (['signInForm', 'changeLogGrid'] as $name) {
-		$definition = $builder->getDefinition('fancyadmin.defaultComponent.' . $name);
-		Assert::true($definition->getResultDefinition()->getTag(\Nette\DI\Extensions\InjectExtension::TagInject));
+		$setup = $builder->getDefinition('fancyadmin.defaultComponent.' . $name)->getResultDefinition()->getSetup();
+		$methods = array_map(static fn($statement) => is_array($statement->getEntity()) ? $statement->getEntity()[1] : null, $setup);
+		Assert::notSame([], array_filter($methods, static fn($method) => is_string($method) && str_starts_with($method, 'inject')), "$name dostane inject metody");
 	}
 
+	// vytvoření komponenty bez služeb, které injekce potřebuje
+	$builder = new ContainerBuilder();
+	FancyAdminExtension::addDefaultComponentDefinitions($builder, 'fancyadmin.defaultComponent', $plan);
 	$container = compileContainer($builder);
 	Assert::type(\ADT\FancyAdmin\UI\Components\Forms\Defaults\SignInForm::class, $container->getByType(\ADT\FancyAdmin\UI\Components\Forms\SignIn\SignInFormFactory::class)->create());
 	Assert::type(\ADT\FancyAdmin\UI\Components\Grids\Defaults\ChangeLogGrid::class, $container->getByType(\ADT\FancyAdmin\UI\Components\Grids\ChangeLog\ChangeLogGridFactory::class)->create());

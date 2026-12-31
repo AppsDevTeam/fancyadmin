@@ -1561,11 +1561,13 @@ class FancyAdminExtension extends CompilerExtension implements TranslationProvid
 	public static function addDefaultComponentDefinitions(ContainerBuilder $builder, string $prefix, array $plan): void
 	{
 		foreach ($plan as $factory => [$class]) {
+			// Značka na továrně, ne na výsledné definici: InjectExtension prochází jen getDefinitions() a výsledek
+			// továrny zpracuje přes ni, jinak výchozí formulář ani grid nedostane závislosti (#[Autowire], inject*)
 			$builder->addFactoryDefinition($prefix . '.' . lcfirst(substr(strrchr($class, '\\'), 1)))
 				->setImplement($factory)
+				->addTag(InjectExtension::TagInject, true)
 				->getResultDefinition()
-				->setFactory($class)
-				->addTag(InjectExtension::TagInject, true);
+				->setFactory($class);
 		}
 	}
 
