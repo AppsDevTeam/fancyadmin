@@ -315,6 +315,47 @@ describe('řazení řádků tabulky', () => {
 		pointer('pointerup', document, 10, 5);
 		scroll.mockRestore();
 	});
+
+	it('u kraje posouvatelného předka posouvá jeho, ne okno, i když ukazatel stojí', () => {
+		// Administrace se neposouvá oknem, ale prvkem kolem obsahu (.container-main)
+		const main = document.createElement('div');
+		main.style.overflowY = 'auto';
+		document.body.appendChild(main);
+		main.appendChild(document.querySelector('table'));
+		Object.defineProperty(main, 'scrollHeight', { value: 5000 });
+		Object.defineProperty(main, 'clientHeight', { value: 400 });
+		main.getBoundingClientRect = () => ({ top: 0, bottom: 400, height: 400, left: 0, right: 300, width: 300 });
+		main.scrollTop = 1000;
+		const windowScroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+		const frames = [];
+		const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
+		tableSortable();
+
+		drag(rows[1], 45, 20, { finish: false });
+		expect(main.scrollTop).toBe(988);
+		expect(windowScroll).not.toHaveBeenCalled();
+
+		// Bez dalšího pohybu myši posouvá po snímcích dál
+		const now = performance.now();
+		frames.shift()(now);
+		frames.shift()(now);
+		expect(main.scrollTop).toBe(964);
+
+		// Držení u kraje posun zrychluje
+		frames.shift()(now + 5000);
+		expect(main.scrollTop).toBe(964 - 96);
+
+		// Mimo kraj se zastaví
+		pointer('pointermove', document, 10, 300);
+		const scrolled = main.scrollTop;
+		frames.shift()(now);
+		expect(main.scrollTop).toBe(scrolled);
+		expect(frames).toHaveLength(0);
+
+		pointer('pointerup', document, 10, 300);
+		windowScroll.mockRestore();
+		raf.mockRestore();
+	});
 });
 
 describe('řazení položek stromu', () => {
